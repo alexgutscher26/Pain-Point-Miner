@@ -45,6 +45,7 @@ describe("API keys", () => {
 
   it("rejects malformed key formats", () => {
     expect(isApiKeyFormat("")).toBe(false);
+    // Build the fake key from parts so secret scanners do not flag this test.
     const stripeKeySample = ["sk", "live", "sample"].join("_");
     expect(isApiKeyFormat(stripeKeySample)).toBe(false);
     expect(isApiKeyFormat("thq_short")).toBe(false);
