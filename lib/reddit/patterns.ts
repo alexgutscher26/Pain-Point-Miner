@@ -90,16 +90,6 @@ export function createPatternRegex(pattern: string) {
   const normalizedPattern = normalizePattern(pattern);
   if (!normalizedPattern) return null;
 
-  // Check if pattern contains explicit regex syntax like (a|b), [abc], etc.
-  const hasRegexSyntax = /[()[\]{}|\\^$+*?]/.test(pattern);
-  if (hasRegexSyntax) {
-    try {
-      return new RegExp(normalizedPattern, "gi");
-    } catch {
-      // If invalid as raw regex, fall back to tokenized word match
-    }
-  }
-
   const parts = normalizedPattern
     .split(" ")
     .map((part) => escapeRegExp(part))
