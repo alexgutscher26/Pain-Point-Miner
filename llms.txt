@@ -29,7 +29,7 @@ Use this file as the navigation index for understanding product architecture, pu
 - [Mining Search API](app/api/search/route.ts): Main search/mining orchestration endpoint (browser session or API-key Bearer auth).
 - [Scheduled Batch API](app/api/search/scheduled/route.ts): Background batch scheduler trigger endpoint for recurring scans.
 - [Live Stream API](app/api/search/stream/route.ts): Server-Sent Events (SSE) stream for real-time mining progress and results.
-- [Dynamic OpenGraph API](app/api/og/route.tsx): Edge-rendered dynamic social share images (1200x630).
+- [Dynamic OpenGraph API](app/og/route.tsx): Edge-rendered dynamic social share images (1200x630) with CDN caching. Legacy alias: [app/api/og/route.tsx](app/api/og/route.tsx).
 - [Search Status API](app/api/search/status/route.ts): Mining run status and progress verification endpoint (browser session or API-key Bearer auth).
 - [Subreddit Suggestions](app/api/search/suggest-subreddits/route.ts): Intelligent subreddit recommendations by keyword/vertical.
 - [Reports API](app/api/reports/route.ts): Report persistence and retrieval endpoints (browser session or API-key Bearer auth on report routes).

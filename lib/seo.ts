@@ -120,6 +120,7 @@ export const defaultMetadata: Metadata = {
     images: [
       {
         url: defaultShareImageUrl,
+        type: "image/png",
         width: 1200,
         height: 630,
         alt: "ThreddIQ — Reddit pain points to AI build spec",
@@ -151,7 +152,7 @@ export function constructOgImageUrl(options?: {
   badge?: string;
   category?: string;
 }): string {
-  const url = new URL(`${siteUrl}/api/og`);
+  const url = new URL(`${siteUrl}/og`);
   if (options?.title) url.searchParams.set("title", options.title);
   if (options?.description)
     url.searchParams.set("description", options.description);
@@ -198,6 +199,7 @@ export function constructMetadata({
       images: [
         {
           url: resolvedOgImage,
+          type: "image/png",
           width: 1200,
           height: 630,
           alt: title,

@@ -1,5 +1,5 @@
 import { BlogPostJsonLd, BreadcrumbJsonLd } from "@/components/seo/json-ld";
-import { siteUrl } from "@/lib/seo";
+import { constructOgImageUrl, siteUrl } from "@/lib/seo";
 
 interface BlogPostSeoProps {
   title: string;
@@ -19,7 +19,12 @@ export function BlogPostSeo({
   author = "ThreddIQ Research Team",
 }: BlogPostSeoProps) {
   const url = `${siteUrl}/blog/${slug}`;
-  const ogImageUrl = `${siteUrl}/api/og?title=${encodeURIComponent(title)}&description=${encodeURIComponent(description)}&badge=Blog+Post&category=ThreddIQ+Research`;
+  const ogImageUrl = constructOgImageUrl({
+    title,
+    description,
+    badge: "Blog Post",
+    category: "ThreddIQ Research",
+  });
 
   return (
     <>

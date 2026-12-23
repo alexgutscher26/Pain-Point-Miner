@@ -102,7 +102,7 @@ describe("SEO System", () => {
       ? robotRules.rules[0]
       : robotRules.rules;
 
-    expect(rules?.allow).toEqual(["/", "/api/og"]);
+    expect(rules?.allow).toEqual(["/", "/og", "/api/og"]);
     expect(rules?.disallow).toContain("/dashboard/");
     expect(rules?.disallow).toContain("/api/");
     expect(rules?.disallow).toContain("/onboarding/");
@@ -116,7 +116,8 @@ describe("SEO System", () => {
       category: "Intelligence",
     });
 
-    expect(ogUrl).toContain("/api/og");
+    expect(ogUrl).toContain("/og?");
+    expect(new URL(ogUrl).pathname).toBe("/og");
     expect(ogUrl).toContain("title=Test+Feature");
     expect(ogUrl).toContain("description=Test+Description");
     expect(ogUrl).toContain("badge=Feature");
@@ -144,9 +145,9 @@ describe("SEO System", () => {
     );
   });
 
-  it("uses /api/og and 2.0 build-spec copy for the homepage and sample report", () => {
+  it("uses the dynamic /og card and 2.0 build-spec copy for the homepage and sample report", () => {
     for (const meta of [homeMetadata, sampleReportMetadata]) {
-      expect(ogImage(meta)).toContain("/api/og");
+      expect(new URL(ogImage(meta)).pathname).toBe("/og");
       expect(ogImage(meta)).not.toContain("og-image.png");
     }
 
@@ -200,11 +201,16 @@ describe("SEO System", () => {
     ];
 
     for (const [name, meta, path] of publicPages) {
-      expect(ogImage(meta), `${name} og:image`).toMatch(
-        /^https?:\/\/.+\/api\/og/,
-      );
-      expect(twitterImage(meta), `${name} twitter:image`).toBe(ogImage(meta));
-      expect(ogImage(meta), `${name} legacy og-image.png`).not.toContain(
+      const image = ogImage(meta);
+      const parsed = new URL(image);
+      expect(parsed.origin, `${name} og:image origin`).toBe(siteUrl);
+      expect(parsed.pathname, `${name} og:image path`).toBe("/og");
+      expect(
+        parsed.searchParams.get("title"),
+        `${name} og:image title`,
+      ).toBeTruthy();
+      expect(twitterImage(meta), `${name} twitter:image`).toBe(image);
+      expect(image, `${name} legacy og-image.png`).not.toContain(
         "og-image.png",
       );
       if (name !== "default") {

@@ -9,7 +9,12 @@ import {
   getAllPreminedNiches,
   getRelatedNiches,
 } from "@/lib/premined-niches";
-import { constructMetadata, siteConfig, siteUrl } from "@/lib/seo";
+import {
+  constructMetadata,
+  constructOgImageUrl,
+  siteConfig,
+  siteUrl,
+} from "@/lib/seo";
 import { BreadcrumbJsonLd } from "@/components/seo/json-ld";
 import {
   ArrowLeft,
@@ -62,7 +67,12 @@ export async function generateMetadata({
     title: `${niche.title} - Reddit Pain Points & Opportunity Teardown`,
     description: niche.tagline,
     path: `/niches/${resolvedParams.slug}`,
-    ogImage: `${siteUrl}/api/og?title=${encodeURIComponent(niche.title)}&description=${encodeURIComponent(niche.tagline)}&badge=${encodeURIComponent(niche.category)}&category=Niche+Intelligence`,
+    ogImage: constructOgImageUrl({
+      title: niche.title,
+      description: niche.tagline,
+      badge: niche.category,
+      category: "Niche Intelligence",
+    }),
   });
 }
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Header } from "@/components/landing/Header";
 import { Footer } from "@/components/landing/Footer";
 import { NewsletterSignup } from "@/components/landing/NewsletterSignup";
-import { constructMetadata, siteUrl } from "@/lib/seo";
+import { constructMetadata, constructOgImageUrl, siteUrl } from "@/lib/seo";
 import { BlogPostJsonLd, BreadcrumbJsonLd } from "@/components/seo/json-ld";
 import {
   Brain,
@@ -37,7 +37,13 @@ export const metadata: Metadata = constructMetadata({
   description:
     "Learn the systematic 5-step framework to discover, score, and solve real customer pain points that users are desperate and willing to pay for in 2026.",
   path: "/blog/solving-customer-pain-points-saas-blueprint",
-  ogImage: `${siteUrl}/api/og?title=The+Founder's+Playbook%3A+Solving+Pain+Points&description=A+5-step+blueprint+for+turning+unmet+customer+friction+into+profitable+SaaS+products&badge=Playbook&category=Product+Strategy`,
+  ogImage: constructOgImageUrl({
+    title: "The Founder's Playbook: Solving Pain Points",
+    description:
+      "A 5-step blueprint for turning unmet customer friction into profitable SaaS products",
+    badge: "Playbook",
+    category: "Product Strategy",
+  }),
 });
 
 const keyStats = [

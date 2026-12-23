@@ -118,6 +118,7 @@ export const metadata: Metadata = {
     images: [
       {
         url: HOME_OG_IMAGE,
+        type: "image/png",
         width: 1200,
         height: 630,
         alt: "ThreddIQ 2.0 — Reddit pain points to AI build spec",

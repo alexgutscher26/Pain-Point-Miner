@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Header } from "@/components/landing/Header";
 import { Footer } from "@/components/landing/Footer";
-import { constructMetadata, siteConfig, siteUrl } from "@/lib/seo";
+import {
+  constructMetadata,
+  constructOgImageUrl,
+  siteConfig,
+  siteUrl,
+} from "@/lib/seo";
 import { BreadcrumbJsonLd } from "@/components/seo/json-ld";
 import {
   Target,
@@ -179,7 +184,12 @@ export async function generateMetadata({
     title: feature.title,
     description: feature.description,
     path: `/features/${slug}`,
-    ogImage: `${siteUrl}/api/og?title=${encodeURIComponent(feature.title)}&description=${encodeURIComponent(feature.description)}&badge=Feature&category=ThreddIQ+Features`,
+    ogImage: constructOgImageUrl({
+      title: feature.title,
+      description: feature.description,
+      badge: "Feature",
+      category: "ThreddIQ Features",
+    }),
   });
 }
 

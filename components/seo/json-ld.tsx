@@ -1,5 +1,5 @@
 import React from "react";
-import { siteConfig, siteUrl } from "@/lib/seo";
+import { constructOgImageUrl, siteConfig, siteUrl } from "@/lib/seo";
 import { LTD_PRICING, getMonthlyScanSummary } from "@/lib/ltd-pricing";
 
 /**
@@ -105,7 +105,7 @@ export function SoftwareAppJsonLd() {
     operatingSystem: "All (Cloud-based Web Application)",
     url: siteUrl,
     description: siteConfig.description,
-    screenshot: `${siteUrl}/og.png`,
+    screenshot: `${siteUrl}/og-image.png`,
     softwareVersion: "2.0.0",
     offers: [
       {
@@ -203,7 +203,7 @@ export function BlogPostJsonLd({
       "@id": url,
     },
     url,
-    image: imageUrl || `${siteUrl}/api/og?title=${encodeURIComponent(title)}`,
+    image: imageUrl || constructOgImageUrl({ title }),
     datePublished,
     dateModified: dateModified || datePublished,
     inLanguage: "en-US",

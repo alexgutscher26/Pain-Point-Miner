@@ -53,6 +53,7 @@ export const metadata: Metadata = {
     images: [
       {
         url: SAMPLE_REPORT_OG_IMAGE,
+        type: "image/png",
         width: 1200,
         height: 630,
         alt: "ThreddIQ 2.0 sample report preview",

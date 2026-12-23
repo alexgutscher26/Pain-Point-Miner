@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Header } from "@/components/landing/Header";
 import { Footer } from "@/components/landing/Footer";
 import { NewsletterSignup } from "@/components/landing/NewsletterSignup";
-import { constructMetadata, siteUrl } from "@/lib/seo";
+import { constructMetadata, constructOgImageUrl } from "@/lib/seo";
 import { BreadcrumbJsonLd } from "@/components/seo/json-ld";
 import {
   TrendingDown,
@@ -35,7 +35,13 @@ export const metadata: Metadata = constructMetadata({
   description:
     "Data studies, market research, and guides for SaaS founders discovering customer pain points and validating ideas on Reddit.",
   path: "/blog",
-  ogImage: `${siteUrl}/api/og?title=Blog+%26+Founder+Research&description=Data+studies%2C+pain+point+linguistics%2C+and+SaaS+validation+guides&badge=Research&category=ThreddIQ+Blog`,
+  ogImage: constructOgImageUrl({
+    title: "Blog & Founder Research",
+    description:
+      "Data studies, pain point linguistics, and SaaS validation guides",
+    badge: "Research",
+    category: "ThreddIQ Blog",
+  }),
 });
 
 const blogPosts = [

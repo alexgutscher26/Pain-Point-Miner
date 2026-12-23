@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Header } from "@/components/landing/Header";
 import { Footer } from "@/components/landing/Footer";
-import { constructMetadata, siteConfig, siteUrl } from "@/lib/seo";
+import { constructMetadata, constructOgImageUrl, siteConfig } from "@/lib/seo";
 import { BreadcrumbJsonLd } from "@/components/seo/json-ld";
 import {
   Search,
@@ -30,7 +30,12 @@ export const metadata: Metadata = constructMetadata({
   description:
     "Explore documentation, scoring methods, exports, and guides for ThreddIQ Reddit intelligence.",
   path: "/docs",
-  ogImage: `${siteUrl}/api/og?title=Documentation&description=Guides%2C+Mining+Engine+Specs%2C+and+Exports&badge=Docs&category=Developer+Center`,
+  ogImage: constructOgImageUrl({
+    title: "Documentation",
+    description: "Guides, Mining Engine Specs, and Exports",
+    badge: "Docs",
+    category: "Developer Center",
+  }),
 });
 
 const docSections = [
