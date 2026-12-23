@@ -1,0 +1,41 @@
+name: Scheduled Reddit Scan
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-reddit-scan
+  cancel-in-progress: false
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: high-volume
+    steps:
+      - name: Trigger scheduled scan endpoint
+        env:
+          APP_BASE_URL: ${{ secrets.APP_BASE_URL || vars.APP_BASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_BASE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Missing APP_BASE_URL or CRON_SECRET secrets"
+            exit 1
+          fi
+
+          BASE_URL="${APP_BASE_URL%/}"
+          if [[ "$BASE_URL" == http://localhost* ]] || [[ "$BASE_URL" == https://localhost* ]] || [[ "$BASE_URL" == http://127.0.0.1* ]] || [[ "$BASE_URL" == https://127.0.0.1* ]]; then
+            echo "APP_BASE_URL points to localhost/127.0.0.1, which is unreachable from GitHub-hosted runners. Set APP_BASE_URL to your deployed app URL."
+            exit 1
+          fi
+
+          curl --fail-with-body --show-error --silent \
+            --request POST \
+            --url "$BASE_URL/api/search/scheduled?limit=5" \
+            --header "Authorization: Bearer $CRON_SECRET" \
+            --header "Content-Type: application/json"
