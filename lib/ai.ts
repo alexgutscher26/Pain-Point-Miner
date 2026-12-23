@@ -30,6 +30,120 @@ export const DEFAULT_AI_MODEL: AiModelId =
 
 export const DEFAULT_AI_TIMEOUT_MS = 45_000;
 
+// ---------------------------------------------------------------------------
+// OpenRouter API response shapes
+// ---------------------------------------------------------------------------
+export interface OpenRouterContentPart {
+  type?: string;
+  text?: string;
+}
+
+export interface OpenRouterMessage {
+  role?: string;
+  content?: string | OpenRouterContentPart[] | null;
+}
+
+export interface OpenRouterUsage {
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  total_tokens?: number;
+}
+
+export interface OpenRouterChoice {
+  index?: number;
+  message?: OpenRouterMessage;
+  delta?: OpenRouterMessage;
+  finish_reason?: string | null;
+}
+
+export interface OpenRouterApiError {
+  message?: string;
+  code?: number | string;
+  type?: string;
+}
+
+export interface OpenRouterChatCompletionResponse {
+  id?: string;
+  model?: string;
+  choices?: OpenRouterChoice[];
+  usage?: OpenRouterUsage;
+  error?: OpenRouterApiError;
+}
+
+export interface OpenRouterStreamChunk {
+  id?: string;
+  model?: string;
+  choices?: Array<{
+    index?: number;
+    delta?: OpenRouterMessage;
+    finish_reason?: string | null;
+  }>;
+  usage?: OpenRouterUsage;
+  error?: OpenRouterApiError;
+}
+
+export interface OpenRouterChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+export interface OpenRouterResponseFormat {
+  type: "json_object" | "json_schema";
+  json_schema?: {
+    name: string;
+    strict?: boolean;
+    schema: Record<string, unknown>;
+  };
+}
+
+export interface OpenRouterChatCompletionRequest {
+  model: string;
+  messages: OpenRouterChatMessage[];
+  stream?: boolean;
+  response_format?: OpenRouterResponseFormat;
+  temperature?: number;
+}
+
+// ---------------------------------------------------------------------------
+// Structured output (JSON mode)
+// ---------------------------------------------------------------------------
+/** Models that reliably support OpenRouter `response_format: json_object`. */
+export const JSON_MODE_MODELS: ReadonlySet<string> = new Set<string>([
+  AI_MODELS.FREE,
+  AI_MODELS.GEMINI_FLASH,
+  AI_MODELS.DEEPSEEK_V3,
+  AI_MODELS.GPT4O,
+  AI_MODELS.CLAUDE_SONNET,
+  AI_MODELS.CLAUDE_HAIKU,
+]);
+
+export function supportsJsonMode(model: string | AiModelId): boolean {
+  if (process.env.OPENROUTER_DISABLE_JSON_MODE === "true") return false;
+  return JSON_MODE_MODELS.has(model);
+}
+
+export function buildChatCompletionRequest(params: {
+  model: string | AiModelId;
+  systemPrompt: string;
+  userPrompt: string;
+  stream: boolean;
+  jsonMode?: boolean;
+}): OpenRouterChatCompletionRequest {
+  const body: OpenRouterChatCompletionRequest = {
+    model: params.model,
+    messages: [
+      { role: "system", content: params.systemPrompt },
+      { role: "user", content: params.userPrompt },
+    ],
+  };
+  if (params.stream) body.stream = true;
+  const wantJsonMode = params.jsonMode ?? true;
+  if (wantJsonMode && supportsJsonMode(params.model)) {
+    body.response_format = { type: "json_object" };
+  }
+  return body;
+}
+
 /** Human-readable display label for each model, used in report metadata. */
 export const AI_MODEL_LABELS: Record<AiModelId, string> = {
   [AI_MODELS.FREE]: "Gemini 2.0 Flash (Free)",
@@ -196,6 +310,117 @@ export interface ExtractionOptions {
 export type WillingnessToPaySignal =
   "free_only" | "paid_signal" | "explicit_budget" | "unknown";
 
+export type ProblemCategory =
+  | "workflow"
+  | "pricing"
+  | "reliability"
+  | "onboarding"
+  | "integration"
+  | "performance"
+  | "support"
+  | "other";
+
+export const PROBLEM_CATEGORIES: readonly ProblemCategory[] = [
+  "workflow",
+  "pricing",
+  "reliability",
+  "onboarding",
+  "integration",
+  "performance",
+  "support",
+  "other",
+];
+
+export type PostSentiment = "negative" | "mixed" | "neutral";
+
+export const POST_SENTIMENTS: readonly PostSentiment[] = [
+  "negative",
+  "mixed",
+  "neutral",
+];
+
+export type UrgencySignalLevel = "acute" | "mild" | "none";
+
+export interface UrgencySignals {
+  level: UrgencySignalLevel;
+  acuteFrustration: boolean;
+  signals: string[];
+}
+
+export function normalizeProblemCategory(
+  value: unknown,
+): ProblemCategory | undefined {
+  if (typeof value !== "string") return undefined;
+  const normalized = value.trim().toLowerCase();
+  if ((PROBLEM_CATEGORIES as readonly string[]).includes(normalized)) {
+    return normalized as ProblemCategory;
+  }
+  return undefined;
+}
+
+export function normalizePostSentiment(
+  value: unknown,
+): PostSentiment | undefined {
+  if (typeof value !== "string") return undefined;
+  const normalized = value.trim().toLowerCase();
+  if ((POST_SENTIMENTS as readonly string[]).includes(normalized)) {
+    return normalized as PostSentiment;
+  }
+  return undefined;
+}
+
+export function normalizeUrgencySignals(
+  value: unknown,
+): UrgencySignals | undefined {
+  if (value === undefined || value === null) return undefined;
+
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (!normalized) return undefined;
+    const level: UrgencySignalLevel =
+      normalized === "acute"
+        ? "acute"
+        : normalized === "mild"
+          ? "mild"
+          : "none";
+    return {
+      level,
+      acuteFrustration: level === "acute",
+      signals: [],
+    };
+  }
+
+  if (typeof value !== "object" || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const rawLevel =
+    typeof record.level === "string" ? record.level.trim().toLowerCase() : "";
+  const acuteFlag = record.acuteFrustration === true;
+  let level: UrgencySignalLevel;
+  if (rawLevel === "acute" || rawLevel === "mild" || rawLevel === "none") {
+    level = rawLevel;
+  } else if (acuteFlag) {
+    level = "acute";
+  } else {
+    level = "mild";
+  }
+  if (acuteFlag && level === "mild") level = "acute";
+
+  const signals = Array.isArray(record.signals)
+    ? record.signals
+        .filter(
+          (signal): signal is string =>
+            typeof signal === "string" && signal.trim().length > 0,
+        )
+        .map((signal) => signal.trim())
+    : [];
+
+  return {
+    level,
+    acuteFrustration: level === "acute",
+    signals,
+  };
+}
+
 export interface PainPointData {
   title: string;
   body: string;
@@ -204,6 +429,9 @@ export interface PainPointData {
   monetizationScore: number;
   marketMaturity: number;
   confidenceScore?: number;
+  problemCategory?: ProblemCategory;
+  urgencySignals?: UrgencySignals;
+  postSentiment?: PostSentiment;
   targetUser?: string;
   competingProducts?: string[];
   willingnessToPay?: WillingnessToPaySignal;
@@ -221,6 +449,51 @@ export interface PainPointData {
   promptVersion?: string;
   rawResponse?: string;
   originalLanguage?: string;
+}
+
+/** Raw pain point object returned by the model before normalization. */
+export interface RawExtractedPainPoint {
+  title?: string;
+  body?: string;
+  painIntensity?: number;
+  urgency?: number;
+  monetizationScore?: number;
+  marketMaturity?: number;
+  confidenceScore?: number | null;
+  problemCategory?: string | null;
+  urgencySignals?: unknown;
+  postSentiment?: string | null;
+  targetUser?: string | null;
+  competingProducts?: string[] | null;
+  willingnessToPay?: WillingnessToPaySignal | string | null;
+  featureRequested?: string | null;
+  originalLanguage?: string | null;
+  budget?:
+    | Array<{
+        quote?: string;
+        amountMinUsd?: number | null;
+        amountMaxUsd?: number | null;
+        cadence?: BudgetCadence;
+        annualizedMidpointUsd?: number | null;
+        source?: "post" | "comment";
+      }>
+    | string;
+  switchingCosts?: string;
+  triedSolutions?: string[];
+  sentiment?: "frustrated" | "curious" | "desperate" | "neutral" | "angry";
+  difficulty?:
+    "weekend_project" | "side_project" | "startup_mvp" | "vc_scale_moat";
+}
+
+export interface RawBatchExtractionItem {
+  threadIndex?: number;
+  painPoints?: RawExtractedPainPoint[];
+}
+
+export interface OpenRouterExtractionResponse {
+  painPoints?: RawExtractedPainPoint[];
+  data?: RawExtractedPainPoint[];
+  extractions?: RawBatchExtractionItem[];
 }
 
 /* -------------------------------------------------------------------------- */
@@ -284,6 +557,9 @@ Field Rules:
 - switchingCosts: context string if vendor lock-in or migration pain is mentioned, otherwise ""
 - triedSolutions: string[] of past tools, manual scripts, or workarounds attempted
 - sentiment: choose exactly one: "frustrated" | "curious" | "desperate" | "neutral" | "angry"
+- problemCategory: choose exactly one: "workflow" | "pricing" | "reliability" | "onboarding" | "integration" | "performance" | "support" | "other"
+- urgencySignals: object { "level": "acute" | "mild" | "none", "signals": string[] }. Use "acute" for immediate frustration/churn/lost revenue language, "mild" for annoyance or wishlist, "none" when there is no urgency.
+- postSentiment: choose exactly one: "negative" | "mixed" | "neutral" (overall tone of the post, independent of the pain point)
 
 Return ONLY valid JSON matching:
 {
@@ -351,6 +627,9 @@ Field Specifications:
 - switchingCosts: string context if migration or legacy lock-in is mentioned
 - triedSolutions: string[] of past attempts or workarounds
 - sentiment: "frustrated" | "curious" | "desperate" | "neutral" | "angry"
+- problemCategory: "workflow" | "pricing" | "reliability" | "onboarding" | "integration" | "performance" | "support" | "other"
+- urgencySignals: { "level": "acute" | "mild" | "none", "signals": string[] } (acute = immediate frustration or forced action, mild = annoyance/wishlist)
+- postSentiment: "negative" | "mixed" | "neutral" (overall post sentiment, independent of pain extraction)
 
 Return JSON format strictly:
 {
@@ -463,14 +742,8 @@ export async function consumeOpenRouterStream(response: Response): Promise<{
     ) {
       try {
         const json = (await (
-          response as { json: () => Promise<Record<string, unknown>> }
-        ).json()) as {
-          choices?: Array<{
-            message?: { content?: unknown };
-            delta?: { content?: unknown };
-          }>;
-          usage?: { prompt_tokens?: number; completion_tokens?: number };
-        };
+          response as { json: () => Promise<OpenRouterChatCompletionResponse> }
+        ).json()) as OpenRouterChatCompletionResponse;
         const raw = extractMessageContent(
           json?.choices?.[0]?.message?.content ||
             json?.choices?.[0]?.delta?.content ||
@@ -490,6 +763,22 @@ export async function consumeOpenRouterStream(response: Response): Promise<{
   let fullContent = "";
   let usage: { prompt_tokens?: number; completion_tokens?: number } | undefined;
 
+  const handleDataLine = (dataStr: string) => {
+    if (!dataStr || dataStr === "[DONE]") return;
+    try {
+      const parsed = JSON.parse(dataStr) as OpenRouterStreamChunk;
+      const deltaContent = parsed.choices?.[0]?.delta?.content;
+      if (typeof deltaContent === "string") {
+        fullContent += deltaContent;
+      }
+      if (parsed.usage) {
+        usage = parsed.usage;
+      }
+    } catch {
+      // Ignore incomplete chunk
+    }
+  };
+
   try {
     while (true) {
       const { done, value } = await reader.read();
@@ -502,42 +791,14 @@ export async function consumeOpenRouterStream(response: Response): Promise<{
       for (const line of lines) {
         const trimmed = line.trim();
         if (!trimmed || !trimmed.startsWith("data:")) continue;
-        const dataStr = trimmed.replace(/^data:\s*/, "");
-        if (dataStr === "[DONE]") continue;
-
-        try {
-          const parsed = JSON.parse(dataStr);
-          const deltaContent = parsed.choices?.[0]?.delta?.content;
-          if (deltaContent) {
-            fullContent += deltaContent;
-          }
-          if (parsed.usage) {
-            usage = parsed.usage;
-          }
-        } catch {
-          // Ignore incomplete chunk
-        }
+        handleDataLine(trimmed.replace(/^data:\s*/, ""));
       }
     }
 
     if (buffer.trim()) {
       const trimmed = buffer.trim();
       if (trimmed.startsWith("data:")) {
-        const dataStr = trimmed.replace(/^data:\s*/, "");
-        if (dataStr !== "[DONE]") {
-          try {
-            const parsed = JSON.parse(dataStr);
-            const deltaContent = parsed.choices?.[0]?.delta?.content;
-            if (deltaContent) {
-              fullContent += deltaContent;
-            }
-            if (parsed.usage) {
-              usage = parsed.usage;
-            }
-          } catch {
-            // Ignore
-          }
-        }
+        handleDataLine(trimmed.replace(/^data:\s*/, ""));
       }
     }
   } finally {
@@ -668,14 +929,14 @@ ${customPatternsSection ? `${customPatternsSection}\n\n` : ""}Instructions:
               "HTTP-Referer": "http://localhost:3000",
               "X-Title": "ThreddIQ - Reddit Intelligence Engine",
             },
-            body: JSON.stringify({
-              model: activeModel,
-              messages: [
-                { role: "system", content: systemPrompt },
-                { role: "user", content: userPrompt },
-              ],
-              ...(shouldStream ? { stream: true } : {}),
-            }),
+            body: JSON.stringify(
+              buildChatCompletionRequest({
+                model: activeModel,
+                systemPrompt,
+                userPrompt,
+                stream: shouldStream,
+              }),
+            ),
           },
         );
 
@@ -692,10 +953,8 @@ ${customPatternsSection ? `${customPatternsSection}\n\n` : ""}Instructions:
               break;
             }
           } else {
-            const resJson = (await response.json()) as {
-              choices?: Array<{ message?: { content?: unknown } }>;
-              usage?: { prompt_tokens?: number; completion_tokens?: number };
-            };
+            const resJson =
+              (await response.json()) as OpenRouterChatCompletionResponse;
             const extracted = extractMessageContent(
               resJson?.choices?.[0]?.message?.content,
             );
@@ -756,46 +1015,22 @@ ${customPatternsSection ? `${customPatternsSection}\n\n` : ""}Instructions:
     }
 
     const content = cleanedContent.substring(firstBrace, lastBrace + 1);
-    const parsed = JSON.parse(content);
+    const parsed = JSON.parse(content) as
+      | OpenRouterExtractionResponse
+      | RawExtractedPainPoint[];
 
-    interface RawPainPoint {
-      title: string;
-      body: string;
-      painIntensity: number;
-      urgency: number;
-      monetizationScore: number;
-      marketMaturity: number;
-      confidenceScore?: number | null;
-      targetUser?: string | null;
-      competingProducts?: string[] | null;
-      willingnessToPay?: WillingnessToPaySignal | string | null;
-      featureRequested?: string | null;
-      originalLanguage?: string | null;
-      budget?:
-        | Array<{
-            quote?: string;
-            amountMinUsd?: number | null;
-            amountMaxUsd?: number | null;
-            cadence?: BudgetCadence;
-            annualizedMidpointUsd?: number | null;
-            source?: "post" | "comment";
-          }>
-        | string;
-      switchingCosts?: string;
-      triedSolutions?: string[];
-      sentiment: "frustrated" | "curious" | "desperate" | "neutral" | "angry";
-      difficulty:
-        "weekend_project" | "side_project" | "startup_mvp" | "vc_scale_moat";
-    }
-
-    const rawPainPoints: RawPainPoint[] = Array.isArray(parsed)
-      ? parsed
-      : parsed.painPoints || parsed.data || [parsed];
+    const rawPainPoints = (
+      Array.isArray(parsed)
+        ? parsed
+        : (parsed as OpenRouterExtractionResponse).painPoints ||
+          (parsed as OpenRouterExtractionResponse).data ||
+          [parsed]
+    ) as RawExtractedPainPoint[];
 
     const rawResponsePreview = rawContent.slice(0, 10000);
 
     return rawPainPoints
-      .map((pp: RawPainPoint) => {
+      .map((pp: RawExtractedPainPoint) => {
         const rawConf =
           typeof pp.confidenceScore === "number" && !isNaN(pp.confidenceScore)
             ? pp.confidenceScore
@@ -848,14 +1083,27 @@ ${customPatternsSection ? `${customPatternsSection}\n\n` : ""}Instructions:
             : "en";
         const originalLanguage = rawLang || "en";
 
+        const {
+          problemCategory: rawProblemCategory,
+          urgencySignals: rawUrgencySignals,
+          postSentiment: rawPostSentiment,
+          ...ppRest
+        } = pp;
+        const problemCategory = normalizeProblemCategory(rawProblemCategory);
+        const urgencySignals = normalizeUrgencySignals(rawUrgencySignals);
+        const postSentiment = normalizePostSentiment(rawPostSentiment);
+
         return {
-          ...pp,
+          ...ppRest,
           confidenceScore,
           targetUser,
           competingProducts,
           willingnessToPay,
           featureRequested,
           originalLanguage,
+          ...(problemCategory ? { problemCategory } : {}),
+          ...(urgencySignals ? { urgencySignals } : {}),
+          ...(postSentiment ? { postSentiment } : {}),
           budget: normalizeBudgetSignals(pp.budget),
           url: post.url,
           author: post.author,
@@ -968,6 +1216,9 @@ Fields for each pain point:
 - monetizationScore: 1-10 (9-10 for explicit quoted budget or high B2B value)
 - marketMaturity: 1-10
 - sentiment: "frustrated" | "curious" | "desperate" | "neutral" | "angry"
+- problemCategory: "workflow" | "pricing" | "reliability" | "onboarding" | "integration" | "performance" | "support" | "other"
+- urgencySignals: { "level": "acute" | "mild" | "none", "signals": string[] }
+- postSentiment: "negative" | "mixed" | "neutral" (overall post tone, independent of pain extraction)
 - difficulty: "weekend_project" | "side_project" | "startup_mvp" | "vc_scale_moat"
 - triedSolutions: string[]
 - budget: array of { quote, amountMinUsd, amountMaxUsd, cadence, annualizedMidpointUsd, source }
@@ -1054,14 +1305,14 @@ ${topComments || "  (no comments)"}`;
               "HTTP-Referer": "http://localhost:3000",
               "X-Title": "ThreddIQ - Reddit Intelligence Engine (Batch)",
             },
-            body: JSON.stringify({
-              model: activeModel,
-              messages: [
-                { role: "system", content: systemPrompt },
-                { role: "user", content: userPrompt },
-              ],
-              ...(shouldStream ? { stream: true } : {}),
-            }),
+            body: JSON.stringify(
+              buildChatCompletionRequest({
+                model: activeModel,
+                systemPrompt,
+                userPrompt,
+                stream: shouldStream,
+              }),
+            ),
           },
         );
 
@@ -1078,10 +1329,8 @@ ${topComments || "  (no comments)"}`;
               break;
             }
           } else {
-            const resJson = (await response.json()) as {
-              choices?: Array<{ message?: { content?: unknown } }>;
-              usage?: { prompt_tokens?: number; completion_tokens?: number };
-            };
+            const resJson =
+              (await response.json()) as OpenRouterChatCompletionResponse;
             const extracted = extractMessageContent(
               resJson?.choices?.[0]?.message?.content,
             );
@@ -1140,62 +1389,25 @@ ${topComments || "  (no comments)"}`;
     }
 
     const content = cleanedContent.substring(firstBrace, lastBrace + 1);
-    const parsed = JSON.parse(content);
+    const parsed = JSON.parse(content) as
+      | OpenRouterExtractionResponse
+      | RawBatchExtractionItem[];
     const rawResponsePreview = rawContent.slice(0, 10000);
 
     const allExtracted: PainPointData[] = [];
 
-    interface RawBatchItem {
-      threadIndex?: number;
-      painPoints?: RawPainPoint[];
-      title?: string;
-      body?: string;
-      painIntensity?: number;
-      urgency?: number;
-      monetizationScore?: number;
-      marketMaturity?: number;
-      confidenceScore?: number | null;
-      targetUser?: string | null;
-      competingProducts?: string[] | null;
-      willingnessToPay?: WillingnessToPaySignal | string | null;
-      featureRequested?: string | null;
-      originalLanguage?: string | null;
-      budget?: BudgetSignal[];
-      switchingCosts?: string;
-      triedSolutions?: string[];
-      sentiment?: "frustrated" | "curious" | "desperate" | "neutral" | "angry";
-      difficulty?:
-        "weekend_project" | "side_project" | "startup_mvp" | "vc_scale_moat";
-    }
-
-    interface RawPainPoint {
-      title?: string;
-      body?: string;
-      painIntensity?: number;
-      urgency?: number;
-      monetizationScore?: number;
-      marketMaturity?: number;
-      confidenceScore?: number | null;
-      targetUser?: string | null;
-      competingProducts?: string[] | null;
-      willingnessToPay?: WillingnessToPaySignal | string | null;
-      featureRequested?: string | null;
-      originalLanguage?: string | null;
-      budget?: BudgetSignal[];
-      switchingCosts?: string;
-      triedSolutions?: string[];
-      sentiment?: "frustrated" | "curious" | "desperate" | "neutral" | "angry";
-      difficulty?:
-        "weekend_project" | "side_project" | "startup_mvp" | "vc_scale_moat";
-    }
-
     // Parse extractions array or fallback formats
-    const extractionsList: RawBatchItem[] = Array.isArray(parsed.extractions)
-      ? parsed.extractions
+    const parsedObject = Array.isArray(parsed)
+      ? { extractions: parsed }
+      : parsed;
+    const extractionsList: RawBatchExtractionItem[] = Array.isArray(
+      parsedObject.extractions,
+    )
+      ? parsedObject.extractions
       : Array.isArray(parsed)
         ? parsed
-        : parsed.painPoints
-          ? [{ threadIndex: 0, painPoints: parsed.painPoints }]
+        : parsedObject.painPoints
+          ? [{ threadIndex: 0, painPoints: parsedObject.painPoints }]
           : [];
 
     for (let i = 0; i < extractionsList.length; i++) {
@@ -1208,11 +1420,9 @@ ${topComments || "  (no comments)"}`;
             : 0;
 
       const post = posts[threadIndex];
-      const rawPoints: RawPainPoint[] = Array.isArray(item.painPoints)
+      const rawPoints: RawExtractedPainPoint[] = Array.isArray(item.painPoints)
         ? item.painPoints
-        : Array.isArray(item)
-          ? (item as unknown as RawPainPoint[])
-          : [item as RawPainPoint];
+        : [item as unknown as RawExtractedPainPoint];
 
       for (const pp of rawPoints) {
         if (!pp || typeof pp !== "object" || !pp.title) continue;
@@ -1268,14 +1478,21 @@ ${topComments || "  (no comments)"}`;
             : "en";
         const originalLanguage = rawLang || "en";
 
+        const problemCategory = normalizeProblemCategory(pp.problemCategory);
+        const urgencySignals = normalizeUrgencySignals(pp.urgencySignals);
+        const postSentiment = normalizePostSentiment(pp.postSentiment);
+
         allExtracted.push({
-          title: pp.title,
+          title: pp.title || "",
           body: pp.body || post.title,
           painIntensity: pp.painIntensity || 5,
           urgency: pp.urgency || 5,
           monetizationScore: pp.monetizationScore || 5,
           marketMaturity: pp.marketMaturity || 5,
           confidenceScore,
+          ...(problemCategory ? { problemCategory } : {}),
+          ...(urgencySignals ? { urgencySignals } : {}),
+          ...(postSentiment ? { postSentiment } : {}),
           targetUser,
           competingProducts,
           willingnessToPay,
@@ -1444,6 +1661,27 @@ function extractPainPointsLocally(post: PostWithComments): PainPointData[] {
   const monetizationScore =
     willingnessToPay === "paid_signal" ? (isHighAcuity ? 9 : 7) : 3;
   const confidenceScore = isHighAcuity ? 0.9 : 0.82;
+  const problemCategory: ProblemCategory =
+    willingnessToPay === "paid_signal" || /\$|price|pricing|cost|subscription/.test(lower)
+      ? "pricing"
+      : /\b(down|broken|fail|outage|crash|bug)\b/.test(lower)
+        ? "reliability"
+        : /\b(onboard|setup|signup|getting started)\b/.test(lower)
+          ? "onboarding"
+          : "workflow";
+  const urgencySignals: UrgencySignals = {
+    level: isHighAcuity ? "acute" : sentiment === "frustrated" ? "mild" : "none",
+    acuteFrustration: isHighAcuity,
+    signals: isHighAcuity
+      ? ["high-acuity language detected in post"]
+      : [],
+  };
+  const postSentiment: PostSentiment =
+    sentiment === "curious"
+      ? "neutral"
+      : /\b(but|however|although|mixed|sometimes)\b/.test(lower)
+        ? "mixed"
+        : "negative";
 
   return [
     {
@@ -1455,6 +1693,9 @@ function extractPainPointsLocally(post: PostWithComments): PainPointData[] {
       featureRequested: "Automated workflow tool to solve this bottleneck",
       originalLanguage: detectedLang,
       confidenceScore,
+      problemCategory,
+      urgencySignals,
+      postSentiment,
       painIntensity,
       urgency,
       monetizationScore,
@@ -1526,9 +1767,7 @@ Return ONLY valid JSON:
 
     if (!response.ok) return { description: null, url: null, category: null };
 
-    const data = (await response.json()) as {
-      choices?: Array<{ message?: { content?: unknown } }>;
-    };
+    const data = (await response.json()) as OpenRouterChatCompletionResponse;
     const rawContent = extractMessageContent(
       data?.choices?.[0]?.message?.content,
     );

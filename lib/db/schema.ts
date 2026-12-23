@@ -8,6 +8,7 @@ import {
   pgEnum,
   pgMaterializedView,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -15,6 +16,12 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type { BudgetSignal } from "@/lib/budget-signals";
+
+export type PainPointUrgencySignals = {
+  level: "acute" | "mild" | "none";
+  acuteFrustration: boolean;
+  signals: string[];
+};
 
 export type CompetitorIntel = {
   name: string;
@@ -435,6 +442,8 @@ export const scraperRun = pgTable(
       .default(sql`'{}'::text[]`),
     postsSkipped: integer().default(0).notNull(),
     cost: doublePrecision().default(0.0).notNull(),
+    needsManualReview: boolean("needs_manual_review").default(false).notNull(),
+    averageConfidence: doublePrecision("average_confidence"),
     workspaceId: text(),
     createdAt: timestamp({ precision: 3, mode: "date" })
       .default(sql`CURRENT_TIMESTAMP`)
@@ -683,8 +692,18 @@ export const painPoint = pgTable(
     promptVersion: text("prompt_version").default("v1"),
     rawResponse: text("raw_response"),
     originalLanguage: text("original_language").default("en"),
+    confidenceScore: doublePrecision("confidence_score"),
+    problemCategory: text("problem_category"),
+    urgencySignals: jsonb("urgency_signals").$type<PainPointUrgencySignals>(),
+    postSentiment: text("post_sentiment"),
   },
   (table) => [
+    index("pain_point_confidenceScore_idx").on(
+      table.confidenceScore,
+    ),
+    index("pain_point_problemCategory_idx").on(
+      table.problemCategory,
+    ),
     index("pain_point_userId_schemaVersion_idx").on(
       table.userId,
       table.schemaVersion,
@@ -815,6 +834,25 @@ export const painPointEmbedding = pgTable(
       .using("hnsw", table.embedding.op("vector_cosine_ops"))
       .with({ m: 24, ef_construction: 200 }),
   ],
+);
+
+// ---------------------------------------------------------------------------
+// Extraction cache — results keyed by (postId, promptVersion)
+// ---------------------------------------------------------------------------
+export const extractionCache = pgTable(
+  "extraction_cache",
+  {
+    postId: text("post_id").notNull(),
+    promptVersion: text("prompt_version").notNull(),
+    results: jsonb().$type<Record<string, unknown>[]>().notNull(),
+    createdAt: timestamp("created_at", { precision: 3, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { precision: 3, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.postId, table.promptVersion] })],
 );
 
 export const aiGoldenDataset = pgTable("ai_golden_dataset", {

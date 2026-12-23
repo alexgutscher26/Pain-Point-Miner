@@ -92,6 +92,13 @@
       "when": 1798048754058,
       "tag": "0012_reddit_ingest_intelligence",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798135154058,
+      "tag": "0013_extraction_intelligence",
+      "breakpoints": true
     }
   ]
 }

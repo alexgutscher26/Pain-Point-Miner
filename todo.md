@@ -106,15 +106,15 @@
 - [x] Create a golden dataset validation pipeline: run extractions against `ai_golden_dataset` on every deploy
 - [x] Add A/B testing for prompt versions (randomly assign prompts, compare F1 scores in `ai_eval_log`)
 - [x] Store raw LLM response alongside structured extraction for debugging and prompt improvement
-- [ ] Add `ai.ts` TypeScript interfaces for all OpenRouter response shapes (eliminate `any` types) — blocked by schema variance across models
-- [ ] Implement extraction result caching keyed by `(postId, promptVersion)`: avoid re-extracting unchanged posts
-- [ ] Add a `extractionQualityGate`: if average confidence < 0.6 in a batch, flag the run for manual review
-- [ ] Support structured output / JSON mode for all models that support it (reduces hallucination rate)
-- [ ] Add `problemCategory` extraction field (e.g., "workflow", "pricing", "reliability", "onboarding") for cluster taxonomy
-- [ ] Implement `urgencySignals` extraction: detect language indicating acute frustration vs. mild annoyance
-- [ ] Add `postSentiment` field: overall post sentiment score (negative / mixed / neutral) independent of pain extraction
-- [ ] Create a "re-extraction" job: for any pain point with confidence < 0.5, re-run against a higher-quality model
-- [ ] Build a prompt playground in admin: enter a raw Reddit post, compare extraction results across models side-by-side
+- [x] Add `ai.ts` TypeScript interfaces for all OpenRouter response shapes (eliminate `any` types) — blocked by schema variance across models
+- [x] Implement extraction result caching keyed by `(postId, promptVersion)`: avoid re-extracting unchanged posts
+- [x] Add a `extractionQualityGate`: if average confidence < 0.6 in a batch, flag the run for manual review
+- [x] Support structured output / JSON mode for all models that support it (reduces hallucination rate)
+- [x] Add `problemCategory` extraction field (e.g., "workflow", "pricing", "reliability", "onboarding") for cluster taxonomy
+- [x] Implement `urgencySignals` extraction: detect language indicating acute frustration vs. mild annoyance
+- [x] Add `postSentiment` field: overall post sentiment score (negative / mixed / neutral) independent of pain extraction
+- [x] Create a "re-extraction" job: for any pain point with confidence < 0.5, re-run against a higher-quality model
+- [x] Build a prompt playground in admin: enter a raw Reddit post, compare extraction results across models side-by-side
 
 ### 2.3 Embedding & Clustering
 

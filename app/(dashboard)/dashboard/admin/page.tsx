@@ -18,6 +18,8 @@ import { iconTile } from "@/components/landing/primitives";
 import { getRedditThrottleStats } from "@/lib/reddit-throttle";
 import { RedditThrottleChart } from "@/components/admin/reddit-throttle-chart";
 import { getRecentOpsAlerts, getRollingErrorRate } from "@/lib/ops-alerts";
+import { AI_MODEL_LABELS, AI_MODELS, type AiModelId } from "@/lib/ai";
+import { PromptPlayground } from "@/components/admin/prompt-playground";
 
 export const dynamic = "force-dynamic";
 
@@ -86,6 +88,13 @@ export default async function AdminDashboardPage() {
       </header>
 
       <div className="px-4 py-10 sm:px-10 sm:py-14">
+        <PromptPlayground
+          models={Object.values(AI_MODELS).map((id) => ({
+            id,
+            label: AI_MODEL_LABELS[id as AiModelId] ?? id,
+          }))}
+        />
+
         {/* Accuracy overview */}
         <section
           aria-label="Accuracy overview"

@@ -4,7 +4,13 @@ import {
   extractPainPoints,
   extractPainPointsBatch,
   CURRENT_EXTRACTION_SCHEMA_VERSION,
+  type PainPointData,
 } from "@/lib/ai";
+import {
+  getCachedExtraction,
+  setCachedExtraction,
+} from "@/lib/extraction-cache";
+import { applyExtractionQualityGate } from "@/lib/extraction-quality";
 import { clusterPainPoint } from "@/lib/clustering";
 import { claimRedditPostForAiProcessing } from "@/lib/reddit-idempotency";
 import type { RedditPost } from "@/lib/reddit";
@@ -96,45 +102,85 @@ export async function processPostBatch({
     });
   }
 
-  // 2. Format batch payload for AI
-  const batchPayload = eligibleItems.map((item) => ({
-    title: item.post.title,
-    selftext: item.post.selftext,
-    url: item.post.url,
-    author: item.post.author,
-    subreddit: item.post.subreddit,
-    comments: item.comments.map((comment) => ({ body: comment.body })),
-  }));
-
-  const extraction = await runExtractionWithDeadLetter(
-    () =>
-      extractPainPointsBatch(
-        batchPayload,
-        customPatterns,
-        undefined,
-        miningDepth,
-        { userId, scraperId },
-        customApiKey,
-        { throwOnFailure: true },
-      ),
-    eligibleItems.map((item) => ({
-      userId,
-      scraperId,
-      workspaceId,
-      runId,
-      requestId,
-      postId: item.post.id,
-      subreddit: item.post.subreddit,
-      postTitle: item.post.title,
-      postUrl: item.post.url,
-      payload: buildExtractionFailurePayload(item.post, item.comments),
+  // 2. Check extraction cache keyed by (postId, promptVersion)
+  const cachePromptVersion = "v1";
+  const cachedResults = await Promise.all(
+    eligibleItems.map(async (item) => ({
+      item,
+      cached: await getCachedExtraction(item.post.id, cachePromptVersion),
     })),
   );
+  const cachedPoints: PainPointData[] = cachedResults.flatMap(
+    (entry) => entry.cached ?? [],
+  );
+  const itemsToExtract = cachedResults
+    .filter((entry) => !entry.cached)
+    .map((entry) => entry.item);
 
-  if (!extraction.ok) return 0;
-  const points = extraction.result;
+  // 3. Format uncached items into a batch payload for AI
+  let freshPoints: PainPointData[] = [];
+  if (itemsToExtract.length > 0) {
+    const batchPayload = itemsToExtract.map((item) => ({
+      title: item.post.title,
+      selftext: item.post.selftext,
+      url: item.post.url,
+      author: item.post.author,
+      subreddit: item.post.subreddit,
+      comments: item.comments.map((comment) => ({ body: comment.body })),
+    }));
 
-  if (!points || points.length === 0) return 0;
+    const extraction = await runExtractionWithDeadLetter(
+      () =>
+        extractPainPointsBatch(
+          batchPayload,
+          customPatterns,
+          undefined,
+          miningDepth,
+          { userId, scraperId },
+          customApiKey,
+          { throwOnFailure: true },
+        ),
+      itemsToExtract.map((item) => ({
+        userId,
+        scraperId,
+        workspaceId,
+        runId,
+        requestId,
+        postId: item.post.id,
+        subreddit: item.post.subreddit,
+        postTitle: item.post.title,
+        postUrl: item.post.url,
+        payload: buildExtractionFailurePayload(item.post, item.comments),
+      })),
+    );
+
+    if (extraction.ok && extraction.result) {
+      freshPoints = extraction.result;
+      await Promise.all(
+        itemsToExtract.map(async (item) => {
+          const matched = freshPoints.filter(
+            (candidate) =>
+              candidate.url === item.post.url ||
+              (candidate.subreddit &&
+                candidate.subreddit.toLowerCase() ===
+                  item.post.subreddit.toLowerCase()),
+          );
+          if (matched.length > 0) {
+            await setCachedExtraction(
+              item.post.id,
+              cachePromptVersion,
+              matched,
+            );
+          }
+        }),
+      );
+    }
+  }
+
+  const points = [...cachedPoints, ...freshPoints];
+  if (points.length === 0) return 0;
+
+  await applyExtractionQualityGate({ points, runId, scraperId, userId });
 
   const painPointsToInsert = [];
   const commentsToInsert = [];
@@ -160,6 +206,9 @@ export async function processPostBatch({
       for (const comp of point.competingProducts) {
         tags.push(`competitor:${comp}`);
       }
+    }
+    if (point.problemCategory) {
+      tags.push(`category:${point.problemCategory}`);
     }
 
     const mergedTriedSolutions = Array.from(
@@ -219,6 +268,10 @@ export async function processPostBatch({
         explanationParts.length > 0 ? explanationParts.join(" | ") : undefined,
       schemaVersion: CURRENT_EXTRACTION_SCHEMA_VERSION,
       promptVersion: point.promptVersion || "v1",
+      confidenceScore: point.confidenceScore ?? null,
+      problemCategory: point.problemCategory ?? null,
+      urgencySignals: point.urgencySignals ?? null,
+      postSentiment: point.postSentiment ?? null,
       rawResponse: point.rawResponse ? point.rawResponse.slice(0, 10000) : null,
       originalLanguage: point.originalLanguage || "en",
       workspaceId,
@@ -301,44 +354,50 @@ export async function processSinglePost({
     return 0;
   }
 
-  const extraction = await runExtractionWithDeadLetter(
-    () =>
-      extractPainPoints(
+  const cachePromptVersion = "v1";
+  let points = await getCachedExtraction(post.id, cachePromptVersion);
+  if (!points || points.length === 0) {
+    const extraction = await runExtractionWithDeadLetter(
+      () =>
+        extractPainPoints(
+          {
+            title: post.title,
+            selftext: post.selftext,
+            url: post.url,
+            author: post.author,
+            subreddit: post.subreddit,
+            comments: comments.map((comment) => ({ body: comment.body })),
+          },
+          customPatterns,
+          undefined, // modelOverride — let depth routing decide
+          miningDepth,
+          { userId, scraperId },
+          customApiKey,
+          { throwOnFailure: true },
+        ),
+      [
         {
-          title: post.title,
-          selftext: post.selftext,
-          url: post.url,
-          author: post.author,
+          userId,
+          scraperId,
+          workspaceId,
+          runId,
+          requestId,
+          postId: post.id,
           subreddit: post.subreddit,
-          comments: comments.map((comment) => ({ body: comment.body })),
+          postTitle: post.title,
+          postUrl: post.url,
+          payload: buildExtractionFailurePayload(post, comments),
         },
-        customPatterns,
-        undefined, // modelOverride — let depth routing decide
-        miningDepth,
-        { userId, scraperId },
-        customApiKey,
-        { throwOnFailure: true },
-      ),
-    [
-      {
-        userId,
-        scraperId,
-        workspaceId,
-        runId,
-        requestId,
-        postId: post.id,
-        subreddit: post.subreddit,
-        postTitle: post.title,
-        postUrl: post.url,
-        payload: buildExtractionFailurePayload(post, comments),
-      },
-    ],
-  );
+      ],
+    );
 
-  if (!extraction.ok) return 0;
-  const points = extraction.result;
+    if (!extraction.ok) return 0;
+    points = extraction.result;
+    if (!points || points.length === 0) return 0;
+    await setCachedExtraction(post.id, cachePromptVersion, points);
+  }
 
-  if (!points || points.length === 0) return 0;
+  await applyExtractionQualityGate({ points, runId, scraperId, userId });
 
   const painPointsToInsert = [];
   const commentsToInsert = [];
@@ -357,6 +416,9 @@ export async function processSinglePost({
       for (const comp of point.competingProducts) {
         tags.push(`competitor:${comp}`);
       }
+    }
+    if (point.problemCategory) {
+      tags.push(`category:${point.problemCategory}`);
     }
 
     const mergedTriedSolutions = Array.from(
@@ -413,6 +475,10 @@ export async function processSinglePost({
         explanationParts.length > 0 ? explanationParts.join(" | ") : undefined,
       schemaVersion: CURRENT_EXTRACTION_SCHEMA_VERSION,
       promptVersion: point.promptVersion || "v1",
+      confidenceScore: point.confidenceScore ?? null,
+      problemCategory: point.problemCategory ?? null,
+      urgencySignals: point.urgencySignals ?? null,
+      postSentiment: point.postSentiment ?? null,
       rawResponse: point.rawResponse ? point.rawResponse.slice(0, 10000) : null,
       originalLanguage: point.originalLanguage || "en",
       workspaceId,
