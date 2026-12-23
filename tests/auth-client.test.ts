@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const createAuthClientMock = vi.fn(() => ({
+const createAuthClientMock = vi.fn((..._args: any[]) => ({
   signIn: vi.fn(),
   signUp: vi.fn(),
   signOut: vi.fn(),

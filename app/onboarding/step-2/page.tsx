@@ -9,8 +9,14 @@ import {
   ArrowRight,
   ArrowLeft,
   Sparkles,
+  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  iconTile,
+  primaryBtn,
+  secondaryBtn,
+} from "@/components/landing/primitives";
 
 const NICHE_SUBREDDITS: Record<
   string,
@@ -86,11 +92,7 @@ const NICHE_SUBREDDITS: Record<
     },
   ],
   agency: [
-    {
-      name: "freelance",
-      subscribers: "950k",
-      description: "Freelancing community",
-    },
+    { name: "freelance", subscribers: "950k", description: "Freelance community" },
     {
       name: "marketing",
       subscribers: "1.1m",
@@ -166,38 +168,46 @@ export default function OnboardingStep2() {
   };
 
   return (
-    <div className="space-y-10">
-      <div className="space-y-3">
-        <h2 className="text-3xl font-black tracking-tight sm:text-4xl">
-          Pick your subreddits
-        </h2>
-        <p className="text-lg text-zinc-500">
-          We'll monitor these communities for pain points related to{" "}
-          <span className="font-bold text-zinc-900 capitalize">{niche}</span>.
-        </p>
+    <div>
+      <div className="flex items-center gap-2">
+        <span className={cn(iconTile, "bg-blue-400 text-blue-900")}>
+          <Users className="size-2.5" strokeWidth={2.5} />
+        </span>
+        <span className="text-xs font-medium text-neutral-600">
+          Step 2 of 3 · Communities
+        </span>
       </div>
+      <h1 className="mt-3 font-display text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl">
+        Pick your subreddits
+      </h1>
+      <p className="mt-3 text-base text-pretty text-neutral-500 sm:text-lg">
+        We&apos;ll monitor these communities for pain points related to{" "}
+        <span className="font-medium text-neutral-900 capitalize">{niche}</span>
+        .
+      </p>
 
       {/* Search */}
-      <div className="group relative">
-        <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-[#ff4500]" />
+      <div className="relative mt-8">
+        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-neutral-400" />
         <input
           type="text"
           placeholder="Search subreddits..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-2xl border border-zinc-200/60 bg-white/70 py-3.5 pr-4 pl-12 font-mono text-sm tracking-tight text-zinc-900 backdrop-blur-md placeholder:text-zinc-400 focus:border-[#ff4500]/30 focus:bg-white/90 focus:ring-2 focus:ring-[#ff4500]/10 focus:outline-none"
+          className="h-10 w-full rounded-lg border border-neutral-200 bg-white pr-4 pl-10 text-sm text-neutral-900 shadow-xs transition-all placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-4 focus:ring-neutral-200 focus:outline-none"
         />
       </div>
 
-      {/* Subreddit Grid */}
-      <div className="space-y-3">
+      {/* Subreddit grid */}
+      <div className="mt-6">
         <div className="flex items-center justify-between">
-          <p className="font-mono text-[11px] font-bold tracking-widest text-zinc-400 uppercase">
+          <p className="font-mono text-[11px] font-medium tracking-[0.12em] text-neutral-500 uppercase">
             Recommended subreddits
           </p>
           <button
+            type="button"
             onClick={selectAll}
-            className="font-mono text-[10px] font-bold tracking-wider text-zinc-400 uppercase transition-colors hover:text-[#ff4500]"
+            className="cursor-pointer text-xs font-medium text-neutral-700 underline decoration-dotted underline-offset-2 transition-colors hover:text-neutral-900"
           >
             {selected.length === subreddits.length
               ? "Deselect all"
@@ -205,100 +215,103 @@ export default function OnboardingStep2() {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {filtered.map((sub) => {
             const isSelected = selected.includes(sub.name);
             return (
               <button
                 key={sub.name}
+                type="button"
+                aria-pressed={isSelected}
                 onClick={() => toggle(sub.name)}
                 className={cn(
-                  "flex items-start gap-4 rounded-[20px] border border-zinc-200/60 bg-white/60 p-4 text-left backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-[#ff4500]/30 hover:bg-white/80 hover:shadow-md",
-                  isSelected &&
-                    "border-[#ff4500] bg-white/85 ring-2 ring-[#ff4500]/20",
+                  "flex cursor-pointer items-start gap-3 rounded-xl border bg-white p-4 text-left transition-colors",
+                  isSelected
+                    ? "border-neutral-900 bg-neutral-50 ring-1 ring-neutral-900"
+                    : "border-neutral-200 hover:border-neutral-400",
                 )}
               >
-                <div
+                <span
                   className={cn(
-                    "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-all",
+                    "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border transition-colors",
                     isSelected
-                      ? "border-[#ff4500] bg-[#ff4500]"
-                      : "border-zinc-300 bg-white/80",
+                      ? "border-neutral-900 bg-neutral-900 text-white"
+                      : "border-neutral-300 bg-white",
                   )}
                 >
-                  {isSelected && <Check className="h-3 w-3 text-white" />}
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-zinc-900">
+                  {isSelected && <Check className="size-3" strokeWidth={3} />}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-neutral-900">
                     r/{sub.name}
-                  </h3>
-                  <p className="mt-0.5 text-xs text-zinc-400">
+                  </span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-neutral-500">
                     {sub.description}
-                  </p>
-                  <p className="mt-1 font-mono text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
+                  </span>
+                  <span className="mt-1 block font-mono text-[10px] tracking-wide text-neutral-400 uppercase">
                     {sub.subscribers} members
-                  </p>
-                </div>
+                  </span>
+                </span>
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Selected Pills */}
+      {/* Selected pills */}
       {selected.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+        <div className="mt-5 flex flex-wrap gap-2">
           {selected.map((name) => (
-            <div
+            <button
               key={name}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#ff4500]/20 bg-[#ff4500]/5 px-3 py-1.5 text-xs font-bold text-[#ff4500] transition-all hover:bg-[#ff4500]/10"
+              type="button"
               onClick={() => toggle(name)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50"
             >
               r/{name}
-              <X className="h-3 w-3" />
-            </div>
+              <X className="size-3 text-neutral-400" />
+            </button>
           ))}
         </div>
       )}
 
-      {/* Buttons */}
-      <div className="flex flex-col-reverse justify-between gap-6 pt-6 sm:flex-row sm:items-center">
+      {/* Actions */}
+      <div className="mt-10 flex flex-col-reverse items-stretch justify-between gap-4 border-t border-neutral-200 pt-6 sm:flex-row sm:items-center">
         <button
+          type="button"
           onClick={() => router.push(`/onboarding/step-1?niche=${niche}`)}
-          className="flex items-center gap-2 font-mono text-[11px] font-bold tracking-[0.2em] text-zinc-400 uppercase transition-colors hover:text-zinc-900"
+          className="inline-flex cursor-pointer items-center justify-center gap-2 text-sm font-medium text-neutral-500 transition-colors hover:text-neutral-900"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
+          <ArrowLeft className="size-3.5" />
           Back
         </button>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <button
+            type="button"
             onClick={() => {
               const params = new URLSearchParams();
               if (niche) params.set("niche", niche);
               router.push(`/onboarding/step-3?${params.toString()}`);
             }}
-            className="flex items-center justify-center gap-2 rounded-full border border-zinc-200/60 bg-white/60 px-6 py-3 font-mono text-[11px] font-bold tracking-[0.2em] text-zinc-400 uppercase backdrop-blur-md transition-all hover:border-zinc-300 hover:text-zinc-700"
+            className={cn(secondaryBtn, "h-10")}
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Sparkles className="size-3.5 text-neutral-500" />
             Skip — use all
           </button>
 
           <button
+            type="button"
             disabled={selected.length === 0}
             onClick={handleNext}
             className={cn(
-              "flex items-center justify-center gap-3 rounded-full border shadow-lg transition-all duration-300",
-              selected.length > 0
-                ? "animate-in zoom-in-95 border-[#ff4500] bg-[#ff4500] px-8 py-3.5 text-white shadow-[0_4px_20px_rgba(255,69,0,0.3)] hover:scale-105 hover:bg-[#e63e00] active:scale-95"
-                : "cursor-not-allowed border-zinc-200/60 bg-zinc-100/50 px-8 py-3.5 text-zinc-400",
+              primaryBtn,
+              "h-10 disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400 disabled:shadow-none disabled:hover:bg-neutral-100 disabled:hover:ring-0",
             )}
           >
-            <span className="font-mono text-[13px] font-black tracking-widest uppercase">
-              Monitor {selected.length > 0 ? selected.length : ""} subreddit
-              {selected.length !== 1 ? "s" : ""}
-            </span>
-            <ArrowRight className="h-4 w-4" />
+            Monitor {selected.length > 0 ? selected.length : ""} subreddit
+            {selected.length !== 1 ? "s" : ""}
+            <ArrowRight className="size-4" />
           </button>
         </div>
       </div>

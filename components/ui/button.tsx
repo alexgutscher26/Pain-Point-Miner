@@ -1,3 +1,5 @@
+"use client";
+
 import * as React from "react";
 // VariantProps is actively used in the component props below
 import { cva, type VariantProps } from "class-variance-authority";

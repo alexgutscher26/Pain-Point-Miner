@@ -11,7 +11,27 @@ import {
   Rocket,
 } from "lucide-react";
 import { useState } from "react";
+import { cn } from "@/lib/utils";
+import { iconTile, primaryBtn } from "@/components/landing/primitives";
 import { completeOnboardingAction } from "../actions";
+
+const BENEFITS = [
+  {
+    icon: FileSearch,
+    label: "We'll scan thousands of posts for you",
+    tint: "bg-orange-400 text-orange-900",
+  },
+  {
+    icon: Brain,
+    label: "AI identifies recurring pain points",
+    tint: "bg-blue-400 text-blue-900",
+  },
+  {
+    icon: BarChart3,
+    label: "Get actionable insights to build better",
+    tint: "bg-green-400 text-green-900",
+  },
+];
 
 export default function OnboardingStep3() {
   const router = useRouter();
@@ -32,37 +52,42 @@ export default function OnboardingStep3() {
     );
   };
 
-  const benefits = [
-    { icon: FileSearch, label: "We'll scan thousands of posts for you" },
-    { icon: Brain, label: "AI identifies recurring pain points" },
-    { icon: BarChart3, label: "Get actionable insights to build better" },
-  ];
-
   return (
-    <div className="space-y-10">
-      <div className="space-y-3">
-        <h2 className="text-3xl font-black tracking-tight sm:text-4xl">
-          Run your first scan
-        </h2>
-        <p className="text-lg text-zinc-500">
-          Let us analyze conversations in your chosen subreddits to find real
-          customer pain points.
-        </p>
+    <div>
+      <div className="flex items-center gap-2">
+        <span className={cn(iconTile, "bg-purple-400 text-purple-900")}>
+          <Rocket className="size-2.5" strokeWidth={2.5} />
+        </span>
+        <span className="text-xs font-medium text-neutral-600">
+          Step 3 of 3 · First scan
+        </span>
       </div>
+      <h1 className="mt-3 font-display text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl">
+        Run your first scan
+      </h1>
+      <p className="mt-3 text-base text-pretty text-neutral-500 sm:text-lg">
+        Let us analyze conversations in your chosen subreddits to find real
+        customer pain points.
+      </p>
 
       {/* Benefits */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {benefits.map((benefit) => {
+      <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {BENEFITS.map((benefit) => {
           const Icon = benefit.icon;
           return (
             <div
               key={benefit.label}
-              className="flex items-center gap-3 rounded-[20px] border border-zinc-200/60 bg-white/60 p-4 backdrop-blur-md"
+              className="flex items-start gap-3 rounded-xl border border-neutral-200 bg-white p-4"
             >
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-black/[0.04] bg-white/80">
-                <Icon className="h-4 w-4 text-zinc-600" />
-              </div>
-              <p className="text-xs leading-relaxed font-semibold text-zinc-700">
+              <span
+                className={cn(
+                  "flex size-8 shrink-0 items-center justify-center rounded-lg border border-black/5",
+                  benefit.tint,
+                )}
+              >
+                <Icon className="size-4" />
+              </span>
+              <p className="text-sm leading-relaxed font-medium text-neutral-700">
                 {benefit.label}
               </p>
             </div>
@@ -70,80 +95,79 @@ export default function OnboardingStep3() {
         })}
       </div>
 
-      {/* Sample Insights Preview */}
-      <div className="space-y-3 rounded-[24px] border border-amber-500/20 bg-amber-50/40 p-6 backdrop-blur-md">
-        <div className="flex items-center justify-between">
-          <span className="font-mono text-[10px] font-black tracking-widest text-amber-700 uppercase">
+      {/* Sample output preview */}
+      <div className="mt-6 overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 bg-neutral-50 px-4 py-3">
+          <span className="font-mono text-[11px] font-medium tracking-[0.12em] text-neutral-500 uppercase">
             Sample Output Preview ({niche ? niche.toUpperCase() : "SAAS"})
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-zinc-800 shadow-2xs">
+          <span className="rounded-md bg-[#e8f5ec] px-2 py-1 text-[11px] font-medium text-[#1c6e30]">
             ★ 8.8/10 Viability
           </span>
         </div>
-        <p className="font-serif text-sm font-bold text-zinc-900">
-          &quot;Solo HVAC technicians and contractors losing thousands in lost
-          high-ticket jobs due to missed after-hours calls.&quot;
-        </p>
-        <p className="font-serif text-xs text-zinc-600 italic">
-          &quot;I'd easily pay $150 to $300/mo for an AI dispatcher that
-          answered emergency calls and booked calendar slots.&quot;
-        </p>
+        <div className="space-y-2 px-5 py-4">
+          <p className="text-[15px] leading-snug font-medium text-neutral-900">
+            &quot;Solo HVAC technicians and contractors losing thousands in lost
+            high-ticket jobs due to missed after-hours calls.&quot;
+          </p>
+          <p className="text-sm leading-relaxed text-neutral-500 italic">
+            &quot;I&apos;d easily pay $150 to $300/mo for an AI dispatcher that
+            answered emergency calls and booked calendar slots.&quot;
+          </p>
+        </div>
       </div>
 
-      {/* Scan Card */}
-      <div className="rounded-[24px] border border-zinc-200/60 bg-white/60 p-8 backdrop-blur-md">
-        <div className="flex flex-col items-center gap-6 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-black/[0.04] bg-white/80">
-            <Rocket className="h-7 w-7 text-[#ff4500]" />
+      {/* Scan card */}
+      <div className="mt-6 rounded-xl border border-neutral-300 bg-white p-6 text-center shadow-xs sm:p-8">
+        <div className="flex flex-col items-center gap-4">
+          <div className="flex size-12 items-center justify-center rounded-xl border border-black/5 bg-orange-400 text-orange-900">
+            <Rocket className="size-5" />
           </div>
           <div>
-            <h3 className="text-xl font-bold text-zinc-900">
+            <h2 className="font-display text-xl leading-snug font-medium text-neutral-900">
               Activate Your AI Miner
-            </h3>
-            <p className="mt-1 max-w-md text-sm text-zinc-500">
-              We'll start analyzing{" "}
+            </h2>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-neutral-500">
+              We&apos;ll start analyzing{" "}
               {niche ? `${niche} subreddits` : "your chosen communities"} and
               seed your workspace with validated pain points.
             </p>
           </div>
           <button
+            type="button"
             onClick={handleContinue}
-            className="flex items-center gap-3 rounded-full border border-[#ff4500] bg-[#ff4500] px-8 py-3.5 text-white shadow-[0_4px_20px_rgba(255,69,0,0.3)] transition-all duration-300 hover:scale-105 hover:bg-[#e63e00] active:scale-95"
+            className={cn(primaryBtn, "h-10")}
           >
-            <span className="font-mono text-[13px] font-black tracking-widest uppercase">
-              Launch Setup
-            </span>
-            <ArrowRight className="h-4 w-4" />
+            Launch Setup
+            <ArrowRight className="size-4" />
           </button>
         </div>
       </div>
 
-      {/* Bottom Actions */}
-      <div className="flex flex-col-reverse justify-between gap-6 pt-6 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() =>
-              router.push(
-                `/onboarding/step-2?niche=${niche ?? ""}${initialSubreddits ? `&subreddits=${initialSubreddits}` : ""}`,
-              )
-            }
-            className="flex items-center gap-2 font-mono text-[11px] font-bold tracking-[0.2em] text-zinc-400 uppercase transition-colors hover:text-zinc-900"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back
-          </button>
-        </div>
+      {/* Bottom actions */}
+      <div className="mt-10 flex flex-col-reverse items-stretch justify-between gap-4 border-t border-neutral-200 pt-6 sm:flex-row sm:items-center">
+        <button
+          type="button"
+          onClick={() =>
+            router.push(
+              `/onboarding/step-2?niche=${niche ?? ""}${initialSubreddits ? `&subreddits=${initialSubreddits}` : ""}`,
+            )
+          }
+          className="inline-flex cursor-pointer items-center justify-center gap-2 text-sm font-medium text-neutral-500 transition-colors hover:text-neutral-900"
+        >
+          <ArrowLeft className="size-3.5" />
+          Back
+        </button>
 
-        <div className="flex items-center gap-4">
-          <button
-            disabled={isSubmitting}
-            onClick={handleFinish}
-            className="flex items-center gap-2 font-mono text-[11px] font-bold tracking-[0.2em] text-zinc-400 uppercase transition-colors hover:text-zinc-900 disabled:opacity-50"
-          >
-            <SkipForward className="h-3.5 w-3.5" />
-            {isSubmitting ? "Redirecting..." : "Skip to dashboard"}
-          </button>
-        </div>
+        <button
+          type="button"
+          disabled={isSubmitting}
+          onClick={handleFinish}
+          className="inline-flex cursor-pointer items-center justify-center gap-2 text-sm font-medium text-neutral-500 transition-colors hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <SkipForward className="size-3.5" />
+          {isSubmitting ? "Redirecting..." : "Skip to dashboard"}
+        </button>
       </div>
     </div>
   );

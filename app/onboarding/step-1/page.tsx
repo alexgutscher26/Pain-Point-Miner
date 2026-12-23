@@ -9,8 +9,10 @@ import {
   Banknote,
   ArrowRight,
   SkipForward,
+  Check,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { iconTile, primaryBtn } from "@/components/landing/primitives";
 
 export const ONBOARDING_NICHES = [
   {
@@ -19,7 +21,7 @@ export const ONBOARDING_NICHES = [
     icon: Briefcase,
     description:
       "Software as a service, enterprise tools, and business solutions.",
-    color: "#ff4500",
+    tint: "bg-orange-400 text-orange-900",
     subreddits: ["saas", "entrepreneur", "startups", "smallbusiness", "sales"],
   },
   {
@@ -28,7 +30,7 @@ export const ONBOARDING_NICHES = [
     icon: Cpu,
     description:
       "LLMs, AI agents, specialized automation, and productivity tools.",
-    color: "#4a90e2",
+    tint: "bg-blue-400 text-blue-900",
     subreddits: [
       "artificialintelligence",
       "openai",
@@ -42,7 +44,7 @@ export const ONBOARDING_NICHES = [
     name: "E-commerce",
     icon: ShoppingCart,
     description: "Online stores, supply chain, Shopify apps, and logistics.",
-    color: "#50e3c2",
+    tint: "bg-green-400 text-green-900",
     subreddits: [
       "ecommerce",
       "shopify",
@@ -57,7 +59,7 @@ export const ONBOARDING_NICHES = [
     icon: Users,
     description:
       "Service-based businesses, agency workflows, and client management.",
-    color: "#f5a623",
+    tint: "bg-purple-400 text-purple-900",
     subreddits: [
       "freelance",
       "marketing",
@@ -72,7 +74,7 @@ export const ONBOARDING_NICHES = [
     icon: Banknote,
     description:
       "Personal finance tools, crypto, investing, and wealth management.",
-    color: "#7ed321",
+    tint: "bg-teal-400 text-teal-900",
     subreddits: [
       "personalfinance",
       "fintech",
@@ -101,18 +103,24 @@ export default function OnboardingStep1() {
   };
 
   return (
-    <div className="space-y-10">
-      <div className="space-y-3">
-        <h2 className="text-3xl font-black tracking-tight sm:text-4xl">
-          What niche are you targeting?
-        </h2>
-        <p className="text-lg text-zinc-500">
-          We'll suggest the best subreddits where your audience is venting their
-          pain points.
-        </p>
+    <div>
+      <div className="flex items-center gap-2">
+        <span className={cn(iconTile, "bg-orange-400 text-orange-900")}>
+          <Briefcase className="size-2.5" strokeWidth={2.5} />
+        </span>
+        <span className="text-xs font-medium text-neutral-600">
+          Step 1 of 3 · Targeting
+        </span>
       </div>
+      <h1 className="mt-3 font-display text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl">
+        What niche are you targeting?
+      </h1>
+      <p className="mt-3 text-base text-pretty text-neutral-500 sm:text-lg">
+        We&apos;ll suggest the best subreddits where your audience is venting
+        their pain points.
+      </p>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
         {ONBOARDING_NICHES.map((niche) => {
           const Icon = niche.icon;
           const isSelected = selectedNicheId === niche.id;
@@ -120,74 +128,68 @@ export default function OnboardingStep1() {
           return (
             <button
               key={niche.id}
+              type="button"
+              aria-pressed={isSelected}
               onClick={() =>
                 router.push(`/onboarding/step-1?niche=${niche.id}`)
               }
               className={cn(
-                "group relative flex flex-col items-start gap-4 rounded-[24px] border border-zinc-200/60 bg-white/60 p-6 text-left backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-[#ff4500]/30 hover:bg-white/80 hover:shadow-md",
-                isSelected &&
-                  "border-[#ff4500] bg-white/85 ring-2 ring-[#ff4500]/20",
+                "group relative flex cursor-pointer flex-col items-start gap-3 rounded-xl border bg-white p-5 text-left transition-colors",
+                isSelected
+                  ? "border-neutral-900 ring-1 ring-neutral-900"
+                  : "border-neutral-200 hover:border-neutral-400",
               )}
             >
-              <div
-                className={cn(
-                  "flex h-12 w-12 items-center justify-center rounded-xl border border-black/[0.04] bg-white/80 transition-all group-hover:scale-110 group-hover:border-[#ff4500]/30",
-                  isSelected &&
-                    "border-[#ff4500]/30 bg-[#ff4500]/10 text-[#ff4500]",
-                )}
-              >
-                <Icon
+              <div className="flex w-full items-center justify-between">
+                <span
                   className={cn(
-                    "h-6 w-6 text-zinc-600",
-                    isSelected && "text-[#ff4500]",
+                    "flex size-9 items-center justify-center rounded-lg border border-black/5 transition-transform group-hover:scale-105",
+                    niche.tint,
                   )}
-                />
+                >
+                  <Icon className="size-4" />
+                </span>
+                {isSelected && (
+                  <span className="flex size-5 items-center justify-center rounded-md bg-neutral-900 text-white">
+                    <Check className="size-3" strokeWidth={3} />
+                  </span>
+                )}
               </div>
 
               <div>
-                <h3 className="font-bold text-zinc-900 transition-colors group-hover:text-[#ff4500]">
+                <h2 className="text-sm font-medium text-neutral-900">
                   {niche.name}
-                </h3>
-                <p className="text-sm leading-relaxed text-zinc-500">
+                </h2>
+                <p className="mt-1 text-sm leading-relaxed text-neutral-500">
                   {niche.description}
                 </p>
               </div>
-
-              {isSelected && (
-                <div className="absolute top-4 right-4">
-                  <div className="flex h-5 w-5 items-center justify-center rounded-full bg-[#ff4500]">
-                    <div className="h-2 w-2 animate-pulse rounded-full bg-white" />
-                  </div>
-                </div>
-              )}
             </button>
           );
         })}
       </div>
 
-      <div className="flex flex-col-reverse justify-between gap-6 pt-10 sm:flex-row sm:items-center">
+      <div className="mt-10 flex flex-col-reverse items-stretch justify-between gap-4 border-t border-neutral-200 pt-6 sm:flex-row sm:items-center">
         <button
+          type="button"
           onClick={handleSkip}
-          className="flex items-center gap-2 font-mono text-[11px] font-bold tracking-[0.2em] text-zinc-400 uppercase transition-colors hover:text-zinc-900"
+          className="inline-flex cursor-pointer items-center justify-center gap-2 text-sm font-medium text-neutral-500 transition-colors hover:text-neutral-900"
         >
-          <SkipForward className="h-3.5 w-3.5" />
+          <SkipForward className="size-3.5" />
           Skip everything
         </button>
 
         <button
+          type="button"
           disabled={!selectedNicheId}
           onClick={handleNext}
           className={cn(
-            "flex w-full items-center justify-center gap-3 rounded-full border shadow-lg transition-all duration-300 sm:w-auto",
-            selectedNicheId
-              ? "animate-in zoom-in-95 border-[#ff4500] bg-[#ff4500] px-8 py-3.5 text-white shadow-[0_4px_20px_rgba(255,69,0,0.3)] hover:scale-105 hover:bg-[#e63e00] active:scale-95"
-              : "cursor-not-allowed border-zinc-200/60 bg-zinc-100/50 px-8 py-3.5 text-zinc-400",
+            primaryBtn,
+            "h-10 disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400 disabled:shadow-none disabled:hover:bg-neutral-100 disabled:hover:ring-0",
           )}
         >
-          <span className="font-mono text-[13px] font-black tracking-widest uppercase">
-            Continue
-          </span>
-          <ArrowRight className="h-4 w-4" />
+          Continue
+          <ArrowRight className="size-4" />
         </button>
       </div>
     </div>

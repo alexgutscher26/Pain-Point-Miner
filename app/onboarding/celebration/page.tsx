@@ -10,7 +10,32 @@ import {
   TrendingUp,
   Zap,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { primaryBtn } from "@/components/landing/primitives";
 import { completeOnboardingAction } from "../actions";
+
+const BENEFITS = [
+  {
+    icon: Target,
+    label: "Your subreddits are being monitored for pain points",
+    tint: "bg-orange-400 text-orange-900",
+  },
+  {
+    icon: Lightbulb,
+    label: "AI will surface the most common frustrations and needs",
+    tint: "bg-blue-400 text-blue-900",
+  },
+  {
+    icon: TrendingUp,
+    label: "Get weekly digests with actionable product insights",
+    tint: "bg-green-400 text-green-900",
+  },
+  {
+    icon: Zap,
+    label: "Build what your audience actually wants — no more guessing",
+    tint: "bg-purple-400 text-purple-900",
+  },
+];
 
 export default function OnboardingCelebration() {
   const router = useRouter();
@@ -34,60 +59,46 @@ export default function OnboardingCelebration() {
     router.push("/dashboard");
   };
 
-  const benefits = [
-    {
-      icon: Target,
-      label: "Your subreddits are being monitored for pain points",
-    },
-    {
-      icon: Lightbulb,
-      label: "AI will surface the most common frustrations and needs",
-    },
-    {
-      icon: TrendingUp,
-      label: "Get weekly digests with actionable product insights",
-    },
-    {
-      icon: Zap,
-      label: "Build what your audience actually wants — no more guessing",
-    },
-  ];
-
   return (
-    <div className="space-y-12">
+    <div>
       {/* Hero */}
-      <div className="flex flex-col items-center gap-6 text-center">
-        <div className="relative">
-          <div className="absolute inset-0 animate-ping rounded-full bg-[#ff4500]/20" />
-          <div className="relative flex h-20 w-20 items-center justify-center rounded-[28px] border border-[#ff4500]/20 bg-[#ff4500]/10">
-            <Sparkles className="h-9 w-9 text-[#ff4500]" />
-          </div>
+      <div className="flex flex-col items-center gap-5 text-center">
+        <div className="flex size-14 items-center justify-center rounded-2xl border border-black/5 bg-orange-400 text-orange-900">
+          <Sparkles className="size-6" />
         </div>
 
-        <div className="space-y-3">
-          <h2 className="text-4xl font-black tracking-tight sm:text-5xl">
-            You're all set{niche ? ` for ${niche}` : ""}!
-          </h2>
-          <p className="mx-auto max-w-md text-lg leading-relaxed text-zinc-500">
-            We're already scanning Reddit for pain points your future customers
-            are sharing right now.
+        <div>
+          <span className="text-xs font-medium text-neutral-600">
+            Onboarding complete
+          </span>
+          <h1 className="mt-3 font-display text-4xl leading-[1.15] font-medium text-balance text-neutral-900 sm:text-5xl">
+            You&apos;re all set{niche ? ` for ${niche}` : ""}!
+          </h1>
+          <p className="mx-auto mt-4 max-w-md text-base text-pretty text-neutral-500 sm:text-lg">
+            We&apos;re already scanning Reddit for pain points your future
+            customers are sharing right now.
           </p>
         </div>
       </div>
 
       {/* Benefits */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {benefits.map((benefit) => {
+      <div className="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {BENEFITS.map((benefit) => {
           const Icon = benefit.icon;
           return (
             <div
               key={benefit.label}
-              className="flex items-start gap-4 rounded-[24px] border border-zinc-200/60 bg-white/60 p-5 backdrop-blur-md transition-all duration-300 hover:border-[#ff4500]/20 hover:bg-white/80"
+              className="flex items-start gap-3 rounded-xl border border-neutral-200 bg-white p-5"
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-black/[0.04] bg-white/80">
-                <Icon className="h-5 w-5 text-zinc-600" />
-              </div>
-              <p className="text-sm leading-relaxed font-semibold text-zinc-700">
+              <span
+                className={cn(
+                  "flex size-8 shrink-0 items-center justify-center rounded-lg border border-black/5",
+                  benefit.tint,
+                )}
+              >
+                <Icon className="size-4" />
+              </span>
+              <p className="text-sm leading-relaxed font-medium text-neutral-700">
                 {benefit.label}
               </p>
             </div>
@@ -96,18 +107,17 @@ export default function OnboardingCelebration() {
       </div>
 
       {/* CTA */}
-      <div className="flex flex-col items-center gap-6 pt-6">
+      <div className="mt-10 flex flex-col items-center gap-4 border-t border-neutral-200 pt-8">
         <button
+          type="button"
           onClick={handleDashNow}
-          className="flex items-center gap-3 rounded-full border border-[#ff4500] bg-[#ff4500] px-8 py-3.5 text-white shadow-[0_4px_20px_rgba(255,69,0,0.3)] transition-all duration-300 hover:scale-105 hover:bg-[#e63e00] active:scale-95"
+          className={cn(primaryBtn, "h-10")}
         >
-          <span className="font-mono text-[13px] font-black tracking-widest uppercase">
-            Go to dashboard
-          </span>
-          <ArrowRight className="h-4 w-4" />
+          Go to dashboard
+          <ArrowRight className="size-4" />
         </button>
 
-        <p className="font-mono text-[11px] font-bold tracking-[0.2em] text-zinc-400 uppercase">
+        <p className="text-xs text-neutral-500">
           Redirecting in {countdown}s
         </p>
       </div>

@@ -41,6 +41,8 @@ export async function GET(req: Request) {
     // 2. Fetch from reddit
     const freshData = await getSubredditMetadataBulk(missing);
 
+    const recordsToInsert: (typeof subredditCache.$inferInsert)[] = [];
+
     for (const data of freshData) {
       const normalizedName = data.name.toLowerCase();
 

@@ -1,84 +1,124 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
-import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
-
-function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
+import { cn } from "@/lib/utils";
 
 const STEPS = [
   { id: 1, label: "Choose Niche", path: "/onboarding/step-1" },
   { id: 2, label: "Select Subreddits", path: "/onboarding/step-2" },
   { id: 3, label: "Run First Scan", path: "/onboarding/step-3" },
-];
+] as const;
 
-export function OnboardingProgressBar() {
+export function OnboardingProgressBar({
+  variant = "horizontal",
+}: {
+  variant?: "horizontal" | "vertical";
+}) {
   const pathname = usePathname();
-  const [currentStep, setCurrentStep] = useState(1);
+  const currentStep =
+    pathname === "/onboarding/celebration"
+      ? 3
+      : (STEPS.find((s) => s.path === pathname)?.id ?? 1);
 
-  useEffect(() => {
-    const step = STEPS.findIndex((s) => s.path === pathname) + 1;
-    if (step > 0) setCurrentStep(step);
-    if (pathname === "/onboarding/celebration") setCurrentStep(3);
-  }, [pathname]);
+  if (variant === "vertical") {
+    return (
+      <ol aria-label="Onboarding progress" className="flex flex-col">
+        {STEPS.map((step, idx) => {
+          const isCompleted = currentStep > step.id;
+          const isActive = currentStep === step.id;
+
+          return (
+            <li key={step.id} className="relative flex gap-3 pb-7 last:pb-0">
+              {idx < STEPS.length - 1 && (
+                <span
+                  aria-hidden
+                  className="absolute top-7 bottom-1 left-[11px] w-px bg-neutral-200"
+                />
+              )}
+              <span
+                className={cn(
+                  "relative z-10 flex size-6 shrink-0 items-center justify-center rounded-md border font-mono text-[11px] font-medium transition-colors",
+                  isCompleted
+                    ? "border-black/5 bg-orange-400 text-orange-900"
+                    : isActive
+                      ? "border-neutral-900 bg-neutral-900 text-white"
+                      : "border-neutral-200 bg-white text-neutral-400",
+                )}
+              >
+                {isCompleted ? (
+                  <Check className="size-3" strokeWidth={2.5} />
+                ) : (
+                  step.id
+                )}
+              </span>
+              <div className="min-w-0 pt-0.5">
+                <p
+                  className={cn(
+                    "text-sm leading-none font-medium",
+                    isActive
+                      ? "text-neutral-900"
+                      : isCompleted
+                        ? "text-neutral-700"
+                        : "text-neutral-400",
+                  )}
+                >
+                  {step.label}
+                </p>
+                {isActive && (
+                  <p className="mt-1.5 text-xs text-neutral-500">
+                    Step {step.id} of {STEPS.length}
+                  </p>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    );
+  }
 
   return (
-    <div className="flex w-full items-center justify-between gap-4">
+    <ol aria-label="Onboarding progress" className="flex w-full items-center">
       {STEPS.map((step, idx) => {
         const isCompleted = currentStep > step.id;
         const isActive = currentStep === step.id;
 
         return (
-          <div key={step.id} className="flex flex-1 flex-col items-center">
-            <div className="flex w-full items-center">
-              {/* Step Indicator */}
-              <div
-                className={cn(
-                  "flex h-8 w-8 items-center justify-center rounded-full border-2 transition-all duration-500",
-                  isCompleted
-                    ? "border-[#ff4500] bg-[#ff4500] text-white"
-                    : isActive
-                      ? "border-[#ff4500] bg-[#ff4500]/10 text-[#ff4500]"
-                      : "border-zinc-200/60 bg-white/60 text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-500",
-                )}
-              >
-                {isCompleted ? (
-                  <Check className="h-4 w-4" />
-                ) : (
-                  <span className="font-mono text-xs font-black">
-                    {step.id}
-                  </span>
-                )}
-              </div>
-
-              {/* Connector */}
-              {idx < STEPS.length - 1 && (
-                <div className="mx-2 h-[2px] flex-1 overflow-hidden bg-zinc-200/60 dark:bg-zinc-800">
-                  <div
-                    className={cn(
-                      "h-full bg-[#ff4500] transition-all duration-700 ease-in-out",
-                      currentStep > step.id ? "w-full" : "w-0",
-                    )}
-                  />
-                </div>
-              )}
-            </div>
-
-            <p
+          <li
+            key={step.id}
+            className={cn(
+              "flex items-center",
+              idx < STEPS.length - 1 && "flex-1",
+            )}
+          >
+            <span
+              title={step.label}
               className={cn(
-                "mt-2 hidden truncate font-mono text-[9px] font-bold tracking-widest text-zinc-400 uppercase md:block",
-                isActive && "text-[#ff4500]",
+                "flex size-6 shrink-0 items-center justify-center rounded-md border font-mono text-[11px] font-medium transition-colors",
+                isCompleted
+                  ? "border-black/5 bg-orange-400 text-orange-900"
+                  : isActive
+                    ? "border-neutral-900 bg-neutral-900 text-white"
+                    : "border-neutral-200 bg-white text-neutral-400",
               )}
             >
-              {step.label}
-            </p>
-          </div>
+              {isCompleted ? (
+                <Check className="size-3" strokeWidth={2.5} />
+              ) : (
+                step.id
+              )}
+              <span className="sr-only">{step.label}</span>
+            </span>
+            {idx < STEPS.length - 1 && (
+              <span
+                aria-hidden
+                className="mx-2 h-px min-w-3 flex-1 bg-neutral-200"
+              />
+            )}
+          </li>
         );
       })}
-    </div>
+    </ol>
   );
 }
