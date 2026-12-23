@@ -1,28 +1,19 @@
-import { db } from "@/lib/db";
-import { painPoint } from "@/lib/db/schema";
-import { count, gte } from "drizzle-orm";
+import { getLandingStats } from "@/lib/landing-stats";
 import { NextResponse } from "next/server";
 
 export async function GET() {
   try {
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-
-    const result = await db
-      .select({ value: count() })
-      .from(painPoint)
-      .where(gte(painPoint.createdAt, sevenDaysAgo));
-
-    const totalCount = result[0]?.value ?? 0;
+    const stats = await getLandingStats();
 
     return NextResponse.json({
-      count: totalCount,
-      period: "last_7_days",
+      ...stats,
+      // Kept for existing callers that read `count`.
+      count: stats.painPoints,
     });
   } catch (error) {
     console.error("Error fetching pain point stats:", error);
     return NextResponse.json(
-      { error: "Internal Server Error", count: 1240 }, // Fallback count
+      { error: "Internal Server Error" },
       { status: 500 },
     );
   }

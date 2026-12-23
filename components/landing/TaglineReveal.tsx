@@ -1,9 +1,25 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  BarChart3,
+  DollarSign,
+  MessageSquare,
+  MousePointerClick,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { GridSection, iconTile } from "./primitives";
 
 const TAGLINE_TEXT =
   "Great software is never invented in isolation. It is uncovered inside the unfiltered complaints of frustrated users.";
+
+const FLOAT_CARDS = [
+  { icon: BarChart3, className: "top-[32%] left-[7%] -rotate-12" },
+  { icon: MessageSquare, className: "bottom-[18%] left-[12%] rotate-6" },
+  { icon: MousePointerClick, className: "top-[14%] right-[10%] rotate-12" },
+  { icon: DollarSign, className: "right-[7%] bottom-[24%] -rotate-6" },
+];
 
 export function TaglineReveal() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -16,9 +32,8 @@ export function TaglineReveal() {
       const rect = containerRef.current.getBoundingClientRect();
       const windowHeight = window.innerHeight;
 
-      // Start revealing when the element enters top 80% and finish when it hits middle of viewport
       const startTrigger = windowHeight * 0.85;
-      const endTrigger = windowHeight * 0.35;
+      const endTrigger = windowHeight * 0.4;
 
       if (rect.top > startTrigger) {
         setActiveWordsCount(0);
@@ -29,8 +44,7 @@ export function TaglineReveal() {
           Math.max((startTrigger - rect.top) / (startTrigger - endTrigger), 0),
           1,
         );
-        const count = Math.round(progress * words.length);
-        setActiveWordsCount(count);
+        setActiveWordsCount(Math.round(progress * words.length));
       }
     };
 
@@ -50,36 +64,72 @@ export function TaglineReveal() {
   }, [words.length]);
 
   return (
-    <section className="relative flex w-full justify-center overflow-hidden bg-zinc-950 px-4 py-24 text-white sm:py-32">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,69,0,0.08),transparent_70%)]" />
-      <div
-        ref={containerRef}
-        className="z-10 mx-auto flex w-full max-w-[680px] flex-col items-center text-center"
-      >
-        <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold text-zinc-400">
-          The validation philosophy
+    <GridSection id="manifesto" innerClassName="relative scroll-mt-14 px-4 py-32 sm:py-40">
+      {/* Dot grid */}
+      <div aria-hidden className="dub-dots pointer-events-none absolute inset-0" />
+
+      {/* Floating icon cards */}
+      {FLOAT_CARDS.map((card, idx) => (
+        <div
+          key={idx}
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute hidden size-12 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-400 shadow-[0_2px_4px_rgba(34,42,53,0.05)] lg:flex",
+            card.className,
+          )}
+        >
+          <card.icon className="size-5" strokeWidth={1.75} />
         </div>
-        <p className="text-3xl leading-tight font-bold tracking-tight text-balance sm:text-4xl md:text-5xl">
+      ))}
+
+      <div ref={containerRef} className="relative mx-auto max-w-[620px]">
+        <p className="space-y-2 text-center text-[26px] leading-snug text-neutral-800 sm:text-3xl">
           {words.map((word, index) => {
             const isActive = index < activeWordsCount;
             return (
               <span
                 key={`${word}-${index}`}
-                className="mr-[0.28em] inline-block transition-all duration-700 ease-[cubic-bezier(0.32,0.72,0,1)]"
-                style={{
-                  color: isActive ? "#FFFFFF" : "rgba(255, 255, 255, 0.28)",
-                  transform: isActive ? "translateY(0)" : "translateY(2px)",
-                }}
+                className="mr-[0.26em] inline-block transition-colors duration-500 ease-[cubic-bezier(0.4,0,0.2,1)]"
+                style={{ color: isActive ? "#262626" : "#c8c8c8" }}
               >
                 {word}
               </span>
             );
           })}
         </p>
-        <div className="mt-8 text-sm font-medium text-zinc-400">
+
+        <p className="mt-7 text-center text-lg leading-snug text-neutral-800 sm:text-xl">
+          ThreddIQ{" "}
+          <Link
+            href="#features"
+            aria-label="Pain point mining"
+            className="mx-0.5 inline-flex size-7 -translate-y-0.5 items-center justify-center rounded-lg border border-black/5 bg-orange-400 text-orange-900 transition-transform hover:-translate-y-1.5 hover:rotate-6"
+          >
+            <MessageSquare className="size-3.5" strokeWidth={2.25} />
+          </Link>{" "}
+          mines real complaints,{" "}
+          <Link
+            href="#toolkit"
+            aria-label="Trend velocity"
+            className="mx-0.5 inline-flex size-7 -translate-y-0.5 items-center justify-center rounded-lg border border-black/5 bg-blue-400 text-blue-900 transition-transform hover:-translate-y-1.5 hover:rotate-6"
+          >
+            <BarChart3 className="size-3.5" strokeWidth={2.25} />
+          </Link>{" "}
+          tracks demand velocity, and{" "}
+          <Link
+            href="#opportunities"
+            aria-label="Buyer intent"
+            className="mx-0.5 inline-flex size-7 -translate-y-0.5 items-center justify-center rounded-lg border border-black/5 bg-green-400 text-green-900 transition-transform hover:-translate-y-1.5 hover:rotate-6"
+          >
+            <DollarSign className="size-3.5" strokeWidth={2.25} />
+          </Link>{" "}
+          verifies what buyers already pay for.
+        </p>
+
+        <p className="mt-7 text-center text-base text-neutral-500">
           Listen to what buyers ask for before building your next product
-        </div>
+        </p>
       </div>
-    </section>
+    </GridSection>
   );
 }

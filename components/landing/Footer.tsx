@@ -1,128 +1,116 @@
 "use client";
 
 import Link from "next/link";
-import { LogoIcon } from "@/components/Logo";
+import {
+  BookOpen,
+  FileText,
+  Flame,
+  LayoutGrid,
+  ListChecks,
+  Scale,
+  ShieldCheck,
+  Sparkles,
+  Tag,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { BrandMark, iconTile } from "./primitives";
+
+const COLUMNS = [
+  {
+    title: "Product",
+    tint: "bg-orange-400 text-orange-900",
+    links: [
+      { name: "Semantic Mining", href: "/#features", icon: Flame },
+      { name: "Pre-Mined Niches", href: "/niches", icon: LayoutGrid },
+      { name: "Pricing Plans", href: "/pricing", icon: Tag },
+      { name: "FAQ & Support", href: "/#faq", icon: ListChecks },
+    ],
+  },
+  {
+    title: "Free tools",
+    tint: "bg-blue-400 text-blue-900",
+    links: [
+      {
+        name: "Reddit Niche Scanner",
+        href: "/free-tools/pain-point-miner",
+        icon: Sparkles,
+      },
+      {
+        name: "Opportunity Scoreboard",
+        href: "/free-tools/opportunity-scoreboard",
+        icon: ListChecks,
+      },
+      { name: "Research Blog", href: "/blog", icon: BookOpen },
+      { name: "Founder Guides", href: "/resources", icon: FileText },
+    ],
+  },
+  {
+    title: "Legal & trust",
+    tint: "bg-green-400 text-green-900",
+    links: [
+      { name: "Privacy Policy", href: "/privacy", icon: ShieldCheck },
+      { name: "Terms of Service", href: "/terms", icon: Scale },
+      { name: "Sitemap", href: "/sitemap.xml", icon: FileText },
+    ],
+  },
+];
 
 export function Footer() {
   return (
-    <footer className="w-full border-t border-black/10 bg-white/40 px-4 pt-16 pb-12 backdrop-blur-xl sm:px-6 dark:border-white/10 dark:bg-zinc-950/40">
-      <div className="mx-auto max-w-[1240px]">
-        <div className="mb-16 grid grid-cols-1 gap-10 md:grid-cols-12">
-          {/* Brand Col */}
-          <div className="flex flex-col items-start md:col-span-4">
-            <Link href="/" className="group mb-4 flex items-center gap-2.5">
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#ff4500] text-white">
-                <LogoIcon className="h-3.5 w-3.5" />
-              </div>
-              <span className="text-base font-bold text-zinc-950 dark:text-white">
-                ThreddIQ
-              </span>
-            </Link>
-            <p className="mb-6 max-w-[300px] text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-              AI powered Reddit market research engine. Uncover validated
-              customer complaints and buyer demand before writing software.
-            </p>
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-              <span>All extraction workers operational</span>
+    <div className="mx-auto w-full max-w-[1024px] overflow-hidden px-4 py-16">
+      <footer>
+        <div className="xl:grid xl:grid-cols-3 xl:gap-8">
+          {/* Brand */}
+          <div className="flex flex-col gap-6">
+            <div className="grow">
+              <BrandMark />
+              <p className="mt-4 max-w-[300px] text-sm leading-relaxed text-neutral-500">
+                AI powered Reddit market research engine. Uncover validated
+                customer complaints and buyer demand before writing software.
+              </p>
             </div>
           </div>
 
-          {/* Navigation Columns */}
-          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-8">
-            <div className="flex flex-col gap-3">
-              <p className="text-xs font-bold tracking-wider text-zinc-950 uppercase dark:text-white">
-                Product
-              </p>
-              <Link
-                href="/#features"
-                className="text-sm text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-              >
-                Semantic Mining
-              </Link>
-              <Link
-                href="/niches"
-                className="text-sm text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-              >
-                Pre Mined Niches
-              </Link>
-              <Link
-                href="/#pricing"
-                className="text-sm text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-              >
-                Pricing Plans
-              </Link>
-              <Link
-                href="/#faq"
-                className="text-sm text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-              >
-                FAQ & Support
-              </Link>
-            </div>
-
-            <div className="flex flex-col gap-3">
-              <p className="text-xs font-bold tracking-wider text-zinc-950 uppercase dark:text-white">
-                Free Tools
-              </p>
-              <Link
-                href="/free-tools/pain-point-miner"
-                className="text-sm text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-              >
-                Reddit Niche Scanner
-              </Link>
-              <Link
-                href="/free-tools/opportunity-scoreboard"
-                className="text-sm text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-              >
-                Opportunity Scoreboard
-              </Link>
-              <Link
-                href="/blog"
-                className="text-sm text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-              >
-                Research Blog
-              </Link>
-              <Link
-                href="/resources"
-                className="text-sm text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-              >
-                Founder Guides
-              </Link>
-            </div>
-
-            <div className="flex flex-col gap-3">
-              <p className="text-xs font-bold tracking-wider text-zinc-950 uppercase dark:text-white">
-                Legal & Trust
-              </p>
-              <Link
-                href="/privacy"
-                className="text-sm text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-              >
-                Privacy Policy
-              </Link>
-              <Link
-                href="/terms"
-                className="text-sm text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-              >
-                Terms of Service
-              </Link>
-              <Link
-                href="/sitemap.xml"
-                className="text-sm text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-              >
-                Sitemap
-              </Link>
-            </div>
+          {/* Link columns */}
+          <div className="mt-12 grid grid-cols-2 gap-8 sm:grid-cols-3 xl:col-span-2 xl:mt-0">
+            {COLUMNS.map((col) => (
+              <div key={col.title} className="flex flex-col">
+                <h3 className="text-sm font-medium text-neutral-900">
+                  {col.title}
+                </h3>
+                <ul className="mt-2.5 flex flex-col gap-3.5">
+                  {col.links.map((link) => (
+                    <li key={link.name}>
+                      <Link
+                        href={link.href}
+                        className="flex items-center gap-2 text-sm text-neutral-500 transition-colors duration-75 hover:text-neutral-700"
+                      >
+                        <span className={cn(iconTile, col.tint)}>
+                          <link.icon className="size-2.5" strokeWidth={2.5} />
+                        </span>
+                        {link.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         </div>
 
-        <div className="flex flex-col items-center justify-between gap-4 border-t border-black/5 pt-8 text-xs text-zinc-500 sm:flex-row dark:border-white/5">
-          <p>© {new Date().getFullYear()} ThreddIQ. All rights reserved.</p>
-          <p className="flex items-center gap-1 text-zinc-400">
-            Validated intelligence for high growth SaaS builders
+        {/* Bottom row */}
+        <div className="mt-12 flex flex-col items-center justify-between gap-4 sm:flex-row">
+          <div className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white py-2 pr-2.5 pl-2">
+            <span className="size-2 animate-pulse rounded-full bg-[#22863a]" />
+            <p className="text-xs leading-none font-medium text-neutral-600">
+              All extraction workers operational
+            </p>
+          </div>
+          <p className="text-xs text-neutral-500">
+            © {new Date().getFullYear()} ThreddIQ. All rights reserved.
           </p>
         </div>
-      </div>
-    </footer>
+      </footer>
+    </div>
   );
 }

@@ -1,19 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Sparkles,
-  ArrowRight,
-  DollarSign,
-  TrendingDown,
-  Flame,
-  Quote,
-} from "lucide-react";
 import Link from "next/link";
+import {
+  ArrowRight,
+  BarChart3,
+  CheckCircle2,
+  DollarSign,
+  Flame,
+  Layers,
+  Quote,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { LogoIcon } from "@/components/Logo";
 
-interface MockRedditPreset {
+interface SignalPreset {
   id: string;
   name: string;
+  dot: string;
   category: string;
   subreddit: string;
   author: string;
@@ -25,7 +31,6 @@ interface MockRedditPreset {
   insight: {
     opportunityTitle: string;
     opportunityScore: number;
-    urgencyLevel: "Critical" | "High";
     competitorFlaw: string;
     willingnessToPay: string;
     marketingHook: string;
@@ -33,10 +38,11 @@ interface MockRedditPreset {
   };
 }
 
-const PRESETS: MockRedditPreset[] = [
+const PRESETS: SignalPreset[] = [
   {
     id: "hubspot",
     name: "HubSpot",
+    dot: "#f54a00",
     category: "CRM & Automation",
     subreddit: "r/sales",
     author: "u/growth_vp_dan",
@@ -51,7 +57,6 @@ const PRESETS: MockRedditPreset[] = [
     insight: {
       opportunityTitle: "Unbundled Lightweight Sales CRM",
       opportunityScore: 96,
-      urgencyLevel: "Critical",
       competitorFlaw:
         "Forced tier upgrades with 80% unused enterprise features",
       willingnessToPay: "$79 / month (Explicit budget committed)",
@@ -63,6 +68,7 @@ const PRESETS: MockRedditPreset[] = [
   {
     id: "stripe",
     name: "Stripe Billing",
+    dot: "#155dfc",
     category: "Fintech & Billing",
     subreddit: "r/SaaS",
     author: "u/marcus_builder",
@@ -77,7 +83,6 @@ const PRESETS: MockRedditPreset[] = [
     insight: {
       opportunityTitle: "Milestone Contract & Stripe Syncer",
       opportunityScore: 94,
-      urgencyLevel: "High",
       competitorFlaw:
         "Stripe Billing lacks out-of-the-box bespoke milestone contract schedules",
       willingnessToPay: "$99 / month (8 hours/mo saved)",
@@ -89,6 +94,7 @@ const PRESETS: MockRedditPreset[] = [
   {
     id: "ahrefs",
     name: "Ahrefs",
+    dot: "#7f22fe",
     category: "SEO & Growth",
     subreddit: "r/indiehackers",
     author: "u/elena_bootstraps",
@@ -103,7 +109,6 @@ const PRESETS: MockRedditPreset[] = [
     insight: {
       opportunityTitle: "Micro Rank Monitor for Builders",
       opportunityScore: 89,
-      urgencyLevel: "High",
       competitorFlaw:
         "Extremely punitive credit limits and high base seat cost for solo builders",
       willingnessToPay: "$19 / month (High volume indie demand)",
@@ -115,6 +120,7 @@ const PRESETS: MockRedditPreset[] = [
   {
     id: "notion",
     name: "Notion",
+    dot: "#171717",
     category: "Productivity",
     subreddit: "r/productivity",
     author: "u/sarah_agency_ops",
@@ -129,7 +135,6 @@ const PRESETS: MockRedditPreset[] = [
     insight: {
       opportunityTitle: "Fast Local-First Agency Client Portal",
       opportunityScore: 92,
-      urgencyLevel: "High",
       competitorFlaw:
         "Cloud latency and poor offline support on complex nested databases",
       willingnessToPay: "$120 / month ($10/seat across 12 team members)",
@@ -141,6 +146,7 @@ const PRESETS: MockRedditPreset[] = [
   {
     id: "loom",
     name: "Loom",
+    dot: "#22863a",
     category: "Video & Remote",
     subreddit: "r/remote",
     author: "u/alex_productlead",
@@ -154,7 +160,6 @@ const PRESETS: MockRedditPreset[] = [
     insight: {
       opportunityTitle: "Native High-Fidelity Async Screen Recorder",
       opportunityScore: 91,
-      urgencyLevel: "High",
       competitorFlaw:
         "Cloud transcoding degradation and audio-video desync on longer clips",
       willingnessToPay: "$15 / month (Direct credit card ready)",
@@ -165,221 +170,438 @@ const PRESETS: MockRedditPreset[] = [
   },
 ];
 
-export function InteractiveDemo() {
-  const [selectedId, setSelectedId] = useState<string>("hubspot");
-  const [isSwitching, setIsSwitching] = useState<boolean>(false);
+const NICHES = [
+  {
+    sub: "r/sales",
+    niche: "HubSpot pricing tier jump",
+    density: 94,
+    growth: "+42%",
+  },
+  {
+    sub: "r/SaaS",
+    niche: "Stripe custom invoicing sync",
+    density: 89,
+    growth: "+28%",
+  },
+  {
+    sub: "r/indiehackers",
+    niche: "Ahrefs high base seat cost",
+    density: 86,
+    growth: "+19%",
+  },
+];
 
-  const activePreset = PRESETS.find((p) => p.id === selectedId) || PRESETS[0];
+const TABS = [
+  {
+    id: "miner",
+    label: "Pain Point Miner",
+    tint: "bg-orange-400 text-orange-900",
+    icon: Flame,
+    caption: {
+      title: "Pain Point Miner",
+      desc: "Mine thousands of unfiltered Reddit complaints into verified pain points and buyer budgets.",
+      cta: "Explore the miner",
+      href: "/#features",
+    },
+  },
+  {
+    id: "teardown",
+    label: "Competitor Teardown",
+    tint: "bg-blue-400 text-blue-900",
+    icon: BarChart3,
+    caption: {
+      title: "Competitor Teardown",
+      desc: "Track complaints about incumbents to uncover high-friction gaps and churn signals.",
+      cta: "See the toolkit",
+      href: "/#toolkit",
+    },
+  },
+  {
+    id: "niches",
+    label: "Pre-Mined Niches",
+    tint: "bg-purple-400 text-purple-900",
+    icon: Layers,
+    caption: {
+      title: "Pre-Mined Niches",
+      desc: "Browse validated opportunities scored on emotional urgency, workarounds, and budget mentions.",
+      cta: "Browse niches",
+      href: "/niches",
+    },
+  },
+];
 
-  const handleSelectPreset = (id: string) => {
-    if (id === selectedId) return;
-    setIsSwitching(true);
-    setTimeout(() => {
-      setSelectedId(id);
-      setIsSwitching(false);
-    }, 180);
-  };
+export function ProductShowcase() {
+  const [tab, setTab] = useState(0);
+  const [presetId, setPresetId] = useState("hubspot");
+
+  const active = PRESETS.find((p) => p.id === presetId) ?? PRESETS[0];
+  const activeTab = TABS[tab];
 
   return (
-    <section className="mx-auto flex w-full max-w-[1240px] flex-col items-center px-4 py-16 sm:px-6 sm:py-24">
-      {/* Header */}
-      <div className="mb-12 flex max-w-[760px] flex-col items-center text-center">
-        <div className="mb-3.5 inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white/80 px-3.5 py-1 text-xs font-semibold text-[#ff4500] shadow-2xs backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-900/80">
-          <Sparkles className="h-3.5 w-3.5" />
-          <span>Interactive Signal Radar</span>
-        </div>
-        <h2 className="mb-4 text-3xl font-extrabold tracking-tight text-zinc-950 sm:text-4xl md:text-5xl dark:text-white">
-          See raw Reddit complaints turn into revenue opportunities
-        </h2>
-        <p className="text-base leading-relaxed font-normal text-zinc-600 sm:text-lg dark:text-zinc-300">
-          Select a competitor below to see how ThreddIQ isolates genuine buyer
-          frustration, extracts competitor flaws, and calculates willingness to
-          pay in real time.
-        </p>
-
-        {/* Competitor Presets Bar */}
-        <div className="mt-8 flex w-full flex-wrap items-center justify-center gap-2">
-          {PRESETS.map((preset) => {
-            const isSelected = preset.id === selectedId;
-            return (
+    <div className="relative">
+      {/* Notch cut into the top of the neutral band */}
+      <div className="relative flex justify-center">
+        <div className="relative z-10 flex min-h-16 w-full max-w-[min(700px,calc(100vw-2rem))] items-center justify-center rounded-b-2xl bg-white px-2 py-2.5 sm:py-0">
+          <div
+            role="tablist"
+            aria-label="Product views"
+            className="flex flex-wrap items-center justify-center gap-2"
+          >
+            {TABS.map((t, idx) => (
               <button
-                key={preset.id}
+                key={t.id}
                 type="button"
-                onClick={() => handleSelectPreset(preset.id)}
-                className={`flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-all sm:text-sm ${
-                  isSelected
-                    ? "border-[#ff4500] bg-white text-[#ff4500] shadow-sm ring-2 ring-[#ff4500]/10 dark:bg-zinc-900 dark:text-orange-400"
-                    : "border-zinc-200 bg-white/80 text-zinc-700 hover:border-zinc-300 hover:bg-white dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300 dark:hover:bg-zinc-900"
-                }`}
+                role="tab"
+                aria-selected={tab === idx}
+                onClick={() => setTab(idx)}
+                className={cn(
+                  "group flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-2 text-sm leading-none font-medium whitespace-nowrap transition-colors duration-150",
+                  tab === idx
+                    ? "border-neutral-200 bg-white text-neutral-800 drop-shadow-xs"
+                    : "border-transparent bg-neutral-100 text-neutral-600 hover:text-neutral-800",
+                )}
               >
-                <span>{preset.name}</span>
                 <span
-                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
-                    isSelected
-                      ? "bg-[#ff4500]/10 text-[#ff4500] dark:bg-orange-950/40 dark:text-orange-300"
-                      : "bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
-                  }`}
+                  className={cn(
+                    "flex size-4 items-center justify-center rounded-sm border border-black/5 drop-shadow-sm transition-transform group-hover:scale-110",
+                    t.tint,
+                  )}
                 >
-                  {preset.category}
+                  <t.icon className="size-2.5" strokeWidth={2.5} />
                 </span>
+                {t.label}
               </button>
-            );
-          })}
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Main Dual-Column Interactive Display */}
-      <div
-        className={`grid w-full max-w-5xl grid-cols-1 gap-6 transition-opacity duration-200 lg:grid-cols-12 ${
-          isSwitching ? "opacity-50" : "opacity-100"
-        }`}
-      >
-        {/* Left Column: Raw Reddit Discussion Feed */}
-        <div className="flex flex-col justify-between rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm lg:col-span-6 dark:border-zinc-800 dark:bg-zinc-900">
-          <div>
-            {/* Reddit Header */}
-            <div className="mb-4 flex items-center justify-between border-b border-zinc-100 pb-3.5 dark:border-zinc-800">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#ff4500] text-white">
-                  <span className="text-xs font-black">r/</span>
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-zinc-900 dark:text-white">
-                      {activePreset.subreddit}
-                    </span>
-                    <span className="text-[11px] text-zinc-400">
-                      • Posted by {activePreset.author}
-                    </span>
-                  </div>
-                  <span className="text-[10px] text-zinc-400">
-                    {activePreset.timeAgo}
+      {/* Framed product window */}
+      <div className="relative mx-auto mt-6 max-w-[940px] px-4">
+        <div className="relative h-[420px] sm:h-[560px]">
+          <div
+            className="size-full rounded-t-xl border-x border-t border-neutral-200 px-1.5 pt-1.5 sm:rounded-t-[1.25rem] sm:px-3 sm:pt-3"
+            style={{
+              WebkitMaskImage:
+                "linear-gradient(black 55%, transparent 97%)",
+              maskImage: "linear-gradient(black 55%, transparent 97%)",
+            }}
+          >
+            <div className="relative size-full overflow-hidden rounded-t-lg border-x border-t border-neutral-300 bg-white drop-shadow-xs sm:rounded-t-xl">
+              {/* App chrome */}
+              <div className="flex h-11 shrink-0 items-center justify-between border-b border-neutral-200 px-4">
+                <div className="flex min-w-0 items-center gap-2 text-xs">
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-brand text-white">
+                    <LogoIcon className="size-2.5" />
+                  </span>
+                  <span className="font-medium whitespace-nowrap text-neutral-900">
+                    ThreddIQ
+                  </span>
+                  <span className="text-neutral-300">/</span>
+                  <span className="truncate text-neutral-500">
+                    {activeTab.label}
                   </span>
                 </div>
+                <span className="hidden rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 font-mono text-[10px] text-neutral-500 sm:inline">
+                  {active.subreddit}
+                </span>
               </div>
-              <div className="flex items-center gap-1 rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                <Flame className="h-3.5 w-3.5 text-[#ff4500]" />
-                <span>{activePreset.upvotes}</span>
-              </div>
-            </div>
 
-            {/* Post Title */}
-            <h3 className="mb-3 text-base font-bold text-zinc-900 sm:text-lg dark:text-white">
-              {activePreset.title}
-            </h3>
-
-            {/* Post Body with highlighted quote */}
-            <div className="rounded-2xl border border-zinc-100 bg-zinc-50 p-4 text-xs leading-relaxed text-zinc-700 sm:text-sm dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300">
-              {activePreset.rawComment
-                .split(activePreset.highlightPhrase)
-                .map((part, index, arr) => (
-                  <span key={index}>
-                    {part}
-                    {index < arr.length - 1 && (
-                      <mark className="rounded-md bg-amber-100 px-1.5 py-0.5 font-semibold text-zinc-900 ring-1 ring-amber-300/60 dark:bg-amber-950/80 dark:text-amber-200 dark:ring-amber-800">
-                        {activePreset.highlightPhrase}
-                      </mark>
-                    )}
-                  </span>
-                ))}
+              {tab === 0 && (
+                <MinerView active={active} onSelect={setPresetId} />
+              )}
+              {tab === 1 && (
+                <TeardownView
+                  activeId={active.id}
+                  onOpenMiner={(id) => {
+                    setPresetId(id);
+                    setTab(0);
+                  }}
+                />
+              )}
+              {tab === 2 && <NichesView />}
             </div>
           </div>
 
-          <div className="mt-6 flex items-center justify-between border-t border-zinc-100 pt-3 text-[11px] text-zinc-400 dark:border-zinc-800">
-            <span>Verified public discussion permalink</span>
-            <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
-              ✓ Authenticity verified
-            </span>
+          {/* Dark caption bar */}
+          <div className="pointer-events-none absolute inset-x-4 bottom-6 z-20 flex justify-center">
+            <div className="pointer-events-auto flex w-full max-w-[800px] flex-col items-center gap-3 rounded-xl bg-neutral-800 p-4 text-center shadow-[0_8px_24px_-8px_rgba(0,0,0,0.4)] md:flex-row md:p-5 md:text-left">
+              <div className="hidden size-8 shrink-0 items-center justify-center rounded-lg border border-neutral-600 bg-neutral-700 text-white md:flex">
+                <activeTab.icon className="size-4" />
+              </div>
+              <div className="min-w-0 grow">
+                <span className="text-sm font-medium text-white">
+                  {activeTab.caption.title}
+                </span>
+                <p className="mt-1 text-xs leading-relaxed text-neutral-400 md:mt-0">
+                  {activeTab.caption.desc}
+                </p>
+              </div>
+              <Link
+                href={activeTab.caption.href}
+                className="w-full shrink-0 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium whitespace-nowrap text-neutral-900 ring-white/20 transition-all hover:bg-neutral-50 hover:ring-3 md:w-auto"
+              >
+                {activeTab.caption.cta}
+              </Link>
+            </div>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
 
-        {/* Right Column: AI Extracted Signal Card (Guaranteed Dark Obsidian with high contrast) */}
-        <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-950 p-6 text-white shadow-xl lg:col-span-6">
-          {/* Subtle warm glow inside card */}
-          <div className="pointer-events-none absolute top-0 right-0 h-40 w-40 rounded-full bg-[#ff4500]/10 blur-2xl" />
+function MinerView({
+  active,
+  onSelect,
+}: {
+  active: SignalPreset;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <div className="flex h-full flex-col">
+      {/* Competitor chips */}
+      <div className="flex shrink-0 flex-wrap gap-1.5 border-b border-neutral-200 bg-neutral-50 px-4 py-2.5">
+        {PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            onClick={() => onSelect(preset.id)}
+            className={cn(
+              "flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors",
+              preset.id === active.id
+                ? "border-neutral-300 bg-white text-neutral-900 shadow-xs"
+                : "border-transparent text-neutral-500 hover:bg-white hover:text-neutral-800",
+            )}
+          >
+            <span
+              className="size-1.5 rounded-full"
+              style={{ backgroundColor: preset.dot }}
+            />
+            {preset.name}
+          </button>
+        ))}
+      </div>
 
-          <div>
-            {/* Header with Signal Score */}
-            <div className="mb-5 flex items-center justify-between border-b border-zinc-800 pb-3.5">
-              <div className="flex items-center gap-2">
-                <span className="flex h-2 w-2 rounded-full bg-emerald-400" />
-                <span className="font-mono text-xs font-semibold tracking-wider text-zinc-300 uppercase">
-                  AI Signal Teardown
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 rounded-full bg-[#ff4500]/20 px-3 py-1 text-xs font-bold text-[#ff6b33]">
-                <Sparkles className="h-3 w-3" />
-                <span>
-                  Validation Score: {activePreset.insight.opportunityScore}/100
-                </span>
-              </div>
-            </div>
-
-            {/* Extracted Opportunity Title */}
-            <div className="mb-4">
-              <span className="font-mono text-[11px] font-medium text-zinc-400 uppercase">
-                Validated Concept
+      <div className="grid min-h-0 grow grid-cols-1 md:grid-cols-2">
+        {/* Raw Reddit thread */}
+        <div className="flex flex-col border-b border-neutral-200 p-4 sm:p-5 md:border-r md:border-b-0">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="flex size-6 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-white">
+                r/
               </span>
-              <h4 className="text-lg font-bold text-white sm:text-xl">
-                {activePreset.insight.opportunityTitle}
-              </h4>
-            </div>
-
-            {/* Grid of Key Intelligence Tokens */}
-            <div className="space-y-3">
-              {/* Willingness to Pay */}
-              <div className="flex flex-col gap-1 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-3.5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
-                  <DollarSign className="h-3.5 w-3.5" />
-                  <span>Buyer Willingness-To-Pay Signal</span>
+              <div className="text-[11px] leading-tight">
+                <div className="font-medium text-neutral-900">
+                  {active.subreddit}
                 </div>
-                <p className="text-xs font-medium text-zinc-100 sm:text-sm">
-                  {activePreset.insight.willingnessToPay}
-                </p>
-              </div>
-
-              {/* Competitor Flaw / Churn Vector */}
-              <div className="flex flex-col gap-1 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-3.5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-400">
-                  <TrendingDown className="h-3.5 w-3.5" />
-                  <span>Competitor Vulnerability</span>
+                <div className="text-neutral-500">
+                  {active.author} · {active.timeAgo}
                 </div>
-                <p className="text-xs text-zinc-300">
-                  {activePreset.insight.competitorFlaw}
-                </p>
-              </div>
-
-              {/* Customer Voice / Copy Hook */}
-              <div className="flex flex-col gap-1 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-3.5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-400">
-                  <Quote className="h-3.5 w-3.5" />
-                  <span>Customer Voice Copy Hook</span>
-                </div>
-                <p className="text-xs text-zinc-300 italic">
-                  {activePreset.insight.marketingHook}
-                </p>
               </div>
             </div>
+            <span className="rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 font-mono text-[10px] text-neutral-600">
+              ▲ {active.upvotes}
+            </span>
           </div>
 
-          {/* Action Trigger */}
-          <div className="mt-6 flex flex-col gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-[11px] text-zinc-400">
-              Target:{" "}
-              <strong className="text-zinc-200">
-                {activePreset.insight.targetBuyer}
-              </strong>
-            </span>
-            <Link
-              href={`/niches`}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#ff4500] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:bg-[#e03d00]"
-            >
-              <span>Explore Pre-Mined Niches</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+          <h3 className="mt-3 text-sm leading-snug font-medium text-neutral-900">
+            {active.title}
+          </h3>
+          <div className="mt-2.5 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-xs leading-relaxed text-neutral-600">
+            {active.rawComment.split(active.highlightPhrase).map((part, i, arr) => (
+              <span key={i}>
+                {part}
+                {i < arr.length - 1 && (
+                  <mark className="rounded bg-orange-100 px-1 py-0.5 font-medium text-neutral-900">
+                    {active.highlightPhrase}
+                  </mark>
+                )}
+              </span>
+            ))}
+          </div>
+          <div className="mt-auto flex items-center justify-between pt-3 text-[10px] text-neutral-500">
+            <span>Raw Reddit complaint</span>
+            <span className="font-mono tracking-wide uppercase">Unfiltered</span>
           </div>
         </div>
+
+        {/* AI teardown */}
+        <div className="min-h-0 overflow-hidden bg-neutral-900 p-4 text-white sm:p-5">
+          <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+            <div className="flex items-center gap-2">
+              <span className="size-1.5 rounded-full bg-[#5cff80]" />
+              <span className="font-mono text-[10px] tracking-[0.12em] text-neutral-400 uppercase">
+                AI signal teardown
+              </span>
+            </div>
+            <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[10px] font-medium text-orange-300">
+              Score {active.insight.opportunityScore}/100
+            </span>
+          </div>
+
+          <div className="mt-3">
+            <span className="font-mono text-[10px] tracking-[0.12em] text-neutral-500 uppercase">
+              Validated concept
+            </span>
+            <h4 className="mt-0.5 text-base font-medium text-white">
+              {active.insight.opportunityTitle}
+            </h4>
+          </div>
+
+          <div className="mt-3 space-y-1.5">
+            <div className="rounded-lg border border-white/10 bg-white/[0.04] p-2.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#5cff80]">
+                <DollarSign className="size-3" />
+                Buyer willingness-to-pay
+              </div>
+              <p className="mt-0.5 text-xs font-medium text-white">
+                {active.insight.willingnessToPay}
+              </p>
+            </div>
+            <div className="rounded-lg border border-white/10 bg-white/[0.04] p-2.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#ff8a7a]">
+                <TrendingDown className="size-3" />
+                Competitor vulnerability
+              </div>
+              <p className="mt-0.5 text-xs text-neutral-300">
+                {active.insight.competitorFlaw}
+              </p>
+            </div>
+            <div className="rounded-lg border border-white/10 bg-white/[0.04] p-2.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-orange-300">
+                <Quote className="size-3" />
+                Customer voice copy hook
+              </div>
+              <p className="mt-0.5 text-xs text-neutral-300 italic">
+                {active.insight.marketingHook}
+              </p>
+            </div>
+          </div>
+
+          <p className="mt-2.5 flex items-center gap-1.5 text-[10px] text-neutral-500">
+            <CheckCircle2 className="size-3 text-[#5cff80]" />
+            Verified public discussion permalink
+          </p>
+        </div>
       </div>
-    </section>
+    </div>
+  );
+}
+
+function TeardownView({
+  activeId,
+  onOpenMiner,
+}: {
+  activeId: string;
+  onOpenMiner: (id: string) => void;
+}) {
+  return (
+    <div className="h-full overflow-hidden">
+      <div className="hidden grid-cols-[1fr_1.6fr_1.2fr_auto] gap-3 border-b border-neutral-200 bg-neutral-50 px-4 py-2 font-mono text-[10px] tracking-[0.1em] text-neutral-500 uppercase sm:grid">
+        <span>Competitor</span>
+        <span>Top vulnerability</span>
+        <span>Willingness to pay</span>
+        <span className="text-right">Score</span>
+      </div>
+      {PRESETS.map((preset) => (
+        <button
+          key={preset.id}
+          type="button"
+          onClick={() => onOpenMiner(preset.id)}
+          className={cn(
+            "grid w-full cursor-pointer grid-cols-1 items-start gap-1.5 border-b border-neutral-200 px-4 py-3 text-left transition-colors hover:bg-neutral-50 sm:grid-cols-[1fr_1.6fr_1.2fr_auto] sm:items-center sm:gap-3",
+            preset.id === activeId && "bg-orange-50/50",
+          )}
+        >
+          <span className="flex items-center gap-2 text-xs font-medium text-neutral-900">
+            <span
+              className="size-1.5 shrink-0 rounded-full"
+              style={{ backgroundColor: preset.dot }}
+            />
+            {preset.name}
+          </span>
+          <span className="text-xs leading-snug text-neutral-600">
+            {preset.insight.competitorFlaw}
+          </span>
+          <span className="hidden text-xs text-neutral-600 sm:block">
+            {preset.insight.willingnessToPay}
+          </span>
+          <span className="flex items-center gap-1 font-mono text-xs font-medium text-[#f54a00] sm:justify-end">
+            {preset.insight.opportunityScore}
+            <TrendingUp className="size-3" />
+          </span>
+        </button>
+      ))}
+      <p className="px-4 py-3 text-[11px] text-neutral-500">
+        Click a row to open its full Reddit teardown.
+      </p>
+    </div>
+  );
+}
+
+function NichesView() {
+  return (
+    <div className="h-full overflow-hidden p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <span className="font-mono text-[10px] tracking-[0.12em] text-neutral-500 uppercase">
+            Live community frustration index
+          </span>
+          <h3 className="mt-0.5 text-base font-medium text-neutral-900">
+            Pre-mined niche opportunities
+          </h3>
+        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-1 text-[11px] font-medium text-neutral-600">
+          <span className="size-1.5 animate-pulse rounded-full bg-[#22863a]" />
+          Real-time scan
+        </span>
+      </div>
+
+      <div className="mt-4 space-y-2.5">
+        {NICHES.map((row) => (
+          <div
+            key={row.niche}
+            className="rounded-lg border border-neutral-200 bg-neutral-50 p-3.5"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="rounded-md border border-neutral-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-neutral-600">
+                  {row.sub}
+                </span>
+                <span className="truncate text-xs font-medium text-neutral-900">
+                  {row.niche}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-baseline gap-2 font-mono">
+                <span className="text-xs font-medium text-[#f54a00]">
+                  {row.density}%
+                </span>
+                <span className="text-[10px] text-[#22863a]">{row.growth}</span>
+              </div>
+            </div>
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white ring-1 ring-neutral-200 ring-inset">
+              <div
+                className="h-full rounded-full bg-[#f54a00]"
+                style={{ width: `${row.density}%` }}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <p className="mt-3 text-[11px] text-neutral-500">
+        Frustration density scored on emotional urgency, workaround frequency,
+        and budget mentions.
+      </p>
+
+      <Link
+        href="/niches"
+        className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-neutral-900 hover:text-[#f54a00]"
+      >
+        Explore pre-mined niches
+        <ArrowRight className="size-3" />
+      </Link>
+    </div>
   );
 }

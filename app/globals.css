@@ -2,6 +2,29 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Satoshi (ITF Free Font License, self-hosted for CSP compliance) */
+@font-face {
+  font-family: "Satoshi";
+  src: url("/fonts/satoshi-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("/fonts/satoshi-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("/fonts/satoshi-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -48,6 +71,14 @@
   --color-background-light: var(--background-light);
   --color-background-dark: var(--background-dark);
   --font-display: var(--font-display);
+  --color-ink: #171717;
+  --color-bone: #fafafa;
+  --color-fog: #f5f5f5;
+  --color-hairline: #e5e5e5;
+  --color-steel: #d4d4d4;
+  --color-graphite: #525252;
+  --color-mute: #737373;
+  --color-brand: #ff4500;
 }
 
 :root {
@@ -86,7 +117,8 @@
   --background-light: #0a0a0a;
   --background-dark: #0a0a0a;
 
-  --font-display: var(--font-sans);
+  --font-display: "Satoshi", var(--font-sans), ui-sans-serif, system-ui,
+    sans-serif;
 }
 
 .dark {
@@ -220,4 +252,70 @@
 
 .text-balance-custom {
   text-wrap: balance;
+}
+
+/* Dub-style stacked grid sections: hairline top/bottom, shared borders */
+.grid-section {
+  border-top: 1px solid #e5e5e5;
+  border-bottom: 1px solid #e5e5e5;
+}
+
+.grid-section + .grid-section {
+  border-top-width: 0;
+}
+
+/* Hero graph grid (40px cells, fades out) */
+.dub-hero-grid {
+  background-image:
+    linear-gradient(to right, #ededed 1px, transparent 1px),
+    linear-gradient(to bottom, #ededed 1px, transparent 1px);
+  background-size: 40px 40px;
+  background-position: center top;
+  -webkit-mask-image: radial-gradient(
+    ellipse 70% 75% at 50% 25%,
+    black 20%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 70% 75% at 50% 25%,
+    black 20%,
+    transparent 100%
+  );
+}
+
+/* Manifesto dot grid */
+.dub-dots {
+  background-image: radial-gradient(#d4d4d4 1px, transparent 1px);
+  background-size: 20px 20px;
+  -webkit-mask-image: radial-gradient(
+    ellipse 60% 65% at 50% 50%,
+    black 25%,
+    transparent 95%
+  );
+  mask-image: radial-gradient(
+    ellipse 60% 65% at 50% 50%,
+    black 25%,
+    transparent 95%
+  );
+}
+
+@keyframes slide-up-fade {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slide-up-fade {
+  animation: slide-up-fade 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-slide-up-fade {
+    animation: none;
+  }
 }

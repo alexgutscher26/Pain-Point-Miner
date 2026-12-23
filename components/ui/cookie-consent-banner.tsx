@@ -151,8 +151,7 @@ export function CookieConsentBanner() {
                   Customer Feedback Widget
                 </span>
                 <p className="text-[11px] text-zinc-400">
-                  Enables the interactive UserJot feedback and live support
-                  assistance launcher.
+                  Enables the feedback and live support assistance launcher.
                 </p>
               </div>
               <input

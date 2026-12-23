@@ -1,225 +1,301 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
 import {
-  CheckCircle2,
-  Database,
+  ArrowDown,
+  ArrowRight,
+  Flame,
+  Link2,
+  Radar,
+  ShieldCheck,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { GridSection, iconTile, secondaryBtn } from "./primitives";
+
+const INDEX_ROWS = [
+  {
+    sub: "r/sales",
+    niche: "HubSpot pricing tier jump",
+    density: 94,
+    growth: "+42%",
+  },
+  {
+    sub: "r/SaaS",
+    niche: "Stripe custom invoicing sync",
+    density: 89,
+    growth: "+28%",
+  },
+  {
+    sub: "r/indiehackers",
+    niche: "Ahrefs high base seat cost",
+    density: 86,
+    growth: "+19%",
+  },
+];
+
+const FILTER_ROWS = [
+  {
+    sub: "r/SaaS",
+    text: "\u201cCheck out my new tool \u2014 50% off for the first 100 users\u201d",
+    status: "Filtered",
+    reason: "Self-promotion",
+    kept: false,
+  },
+  {
+    sub: "r/startups",
+    text: "Meme thread about founders waking up at 5 AM",
+    status: "Filtered",
+    reason: "Meme",
+    kept: false,
+  },
+  {
+    sub: "r/sales",
+    text: "\u201cHubSpot just hiked our tier by $600/month\u201d",
+    status: "Kept",
+    reason: "Churn signal \u00b7 94%",
+    kept: true,
+  },
+];
+
+const NOTES = [
+  {
+    icon: Radar,
+    tint: "bg-orange-400 text-orange-900",
+    link: "text-orange-600",
+    title: "Thread clustering",
+    desc: "Automated thread clustering across monitored subreddits.",
+  },
+  {
+    icon: ShieldCheck,
+    tint: "bg-blue-400 text-blue-900",
+    link: "text-blue-600",
+    title: "Noise filtering",
+    desc: "Filters out bots, memes, and vendor self-promotions.",
+  },
+  {
+    icon: Link2,
+    tint: "bg-green-400 text-green-900",
+    link: "text-green-700",
+    title: "Verified permalinks",
+    desc: "Verified permalinks to original discussions.",
+  },
+];
 
 export function GoldMine() {
+  const [activeCol, setActiveCol] = useState(0);
+
   return (
-    <section className="mx-auto flex w-full max-w-[1240px] flex-col items-center px-4 py-16 sm:px-6 sm:py-24">
-      {/* Header */}
-      <div className="mb-14 flex max-w-[720px] flex-col items-center text-center">
-        <div className="mb-3.5 inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white/80 px-3.5 py-1 text-xs font-semibold text-[#ff4500] shadow-2xs backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-900/80">
-          <Database className="h-3.5 w-3.5" />
-          <span>The Unfiltered Truth Engine</span>
+    <GridSection id="mining" innerClassName="scroll-mt-14 pt-10 pb-10 sm:pt-20">
+      {/* Chapter header */}
+      <div className="flex flex-col px-4 sm:px-10">
+        <div className="flex items-center gap-2">
+          <span className={cn(iconTile, "bg-orange-400 text-orange-900")}>
+            <Flame className="size-2.5" strokeWidth={2.5} />
+          </span>
+          <span className="text-xs font-medium text-neutral-600">
+            ThreddIQ Mining
+          </span>
         </div>
-        <h2 className="mb-4 text-3xl font-extrabold tracking-tight text-zinc-950 sm:text-4xl md:text-5xl dark:text-white">
-          Where real buyers explain why they're leaving competitors
+        <h2 className="mt-3 max-w-lg font-display text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl md:text-5xl">
+          Where real buyers explain why they&apos;re leaving competitors
         </h2>
-        <p className="text-base leading-relaxed font-normal text-zinc-600 sm:text-lg dark:text-zinc-300">
-          Reddit isn't just forum discussions—it is the world's most candid
-          repository of user frustration, workarounds, and unfulfilled software
-          requests.
+        <p className="mt-3 max-w-xl text-base text-pretty text-neutral-500 sm:text-lg">
+          Reddit isn&apos;t just forum discussions—it is the world&apos;s most
+          candid repository of user frustration, workarounds, and unfulfilled
+          software requests.
+        </p>
+        <div className="mt-8">
+          <Link href="/dashboard/search" className={secondaryBtn}>
+            Test this scanner live
+            <ArrowRight className="size-4" />
+          </Link>
+        </div>
+      </div>
+
+      {/* Visual + feature tabs */}
+      <div className="mt-10 border-y border-hairline bg-neutral-50 sm:mt-20">
+        <div className="flex min-h-[320px] items-center justify-center overflow-hidden px-4 py-8 sm:px-8">
+          <div className="w-full max-w-[760px]">
+            {activeCol === 0 && <ClusterPanel />}
+            {activeCol === 1 && <FilterPanel />}
+            {activeCol === 2 && <PermalinkPanel />}
+          </div>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Mining features"
+          className="mx-auto grid w-full max-w-[800px] grid-cols-1 gap-x-10 gap-y-8 px-8 py-8 sm:grid-cols-3 sm:px-4"
+        >
+          {NOTES.map((note, idx) => (
+            <button
+              key={note.title}
+              type="button"
+              role="tab"
+              aria-selected={activeCol === idx}
+              onClick={() => setActiveCol(idx)}
+              className={cn(
+                "group relative flex cursor-pointer flex-col pr-2 pl-6 text-left text-sm text-neutral-900 transition-opacity duration-300",
+                activeCol === idx ? "opacity-100" : "opacity-50 hover:opacity-75",
+              )}
+            >
+              <span className="absolute top-0 -left-px h-full w-px bg-neutral-200" />
+              <span className={cn(iconTile, note.tint)}>
+                <note.icon className="size-2.5" strokeWidth={2.5} />
+              </span>
+              <span className="mt-2 font-medium">{note.title}</span>
+              <span className="mt-2.5 text-neutral-500">{note.desc}</span>
+              <span
+                className={cn(
+                  "mt-3.5 inline-flex items-center gap-1 font-medium",
+                  note.link,
+                )}
+              >
+                Learn more
+                <ArrowRight className="size-3.5" />
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </GridSection>
+  );
+}
+
+function ClusterPanel() {
+  return (
+    <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-4">
+        <span className="text-sm font-medium text-neutral-900">
+          Live community frustration index
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-medium text-neutral-600">
+          <span className="size-1.5 animate-pulse rounded-full bg-[#22863a]" />
+          Real-time scan
+        </span>
+      </div>
+
+      <div className="space-y-3">
+        {INDEX_ROWS.map((row) => (
+          <div
+            key={row.niche}
+            className="rounded-lg border border-neutral-200 bg-neutral-50 p-4"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="rounded-md border border-neutral-200 bg-white px-1.5 py-0.5 font-mono text-[11px] text-neutral-600">
+                  {row.sub}
+                </span>
+                <span className="truncate text-sm font-medium text-neutral-900">
+                  {row.niche}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-baseline gap-2 font-mono">
+                <span className="text-sm font-medium text-[#f54a00]">
+                  {row.density}%
+                </span>
+                <span className="text-xs text-[#22863a]">{row.growth}</span>
+              </div>
+            </div>
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white ring-1 ring-neutral-200 ring-inset">
+              <div
+                className="h-full rounded-full bg-[#f54a00]"
+                style={{ width: `${row.density}%` }}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <p className="mt-4 text-xs text-neutral-500">
+        Frustration density scored on emotional urgency, workaround frequency,
+        and budget mentions.
+      </p>
+    </div>
+  );
+}
+
+function FilterPanel() {
+  return (
+    <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-4">
+        <span className="text-sm font-medium text-neutral-900">
+          Noise filter
+        </span>
+        <span className="font-mono text-[11px] tracking-[0.1em] text-neutral-500 uppercase">
+          Raw thread → classified
+        </span>
+      </div>
+      <div className="space-y-2.5">
+        {FILTER_ROWS.map((row) => (
+          <div
+            key={row.text}
+            className="flex items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-3.5"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="shrink-0 rounded-md border border-neutral-200 bg-white px-1.5 py-0.5 font-mono text-[11px] text-neutral-600">
+                {row.sub}
+              </span>
+              <span className="truncate text-sm text-neutral-700">
+                {row.text}
+              </span>
+            </div>
+            <span
+              className={cn(
+                "shrink-0 rounded-md px-2 py-1 text-[11px] font-medium whitespace-nowrap",
+                row.kept
+                  ? "bg-[#e8f5ec] text-[#1c6e30]"
+                  : "bg-neutral-200/70 text-neutral-600",
+              )}
+            >
+              {row.status} · {row.reason}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 text-xs text-neutral-500">
+        Classification models remove self-promotion and memes before scoring.
+      </p>
+    </div>
+  );
+}
+
+function PermalinkPanel() {
+  return (
+    <div className="mx-auto flex max-w-[560px] flex-col">
+      <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+        <div className="mb-2 font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+          Raw user quote
+        </div>
+        <p className="text-sm leading-relaxed text-neutral-600 italic">
+          &ldquo;I waste 4 hours every Friday copying screenshots across 5
+          dashboards for client decks.&rdquo;
         </p>
       </div>
 
-      {/* Stats Banner */}
-      <div className="mb-16 grid w-full max-w-5xl grid-cols-1 gap-6 rounded-3xl border border-zinc-200 bg-white/80 p-6 shadow-sm backdrop-blur-xl sm:grid-cols-3 sm:p-8 dark:border-zinc-800 dark:bg-zinc-900/80">
-        <div className="flex flex-col items-start gap-1">
-          <span className="font-mono text-3xl font-extrabold tracking-tight text-zinc-950 sm:text-4xl dark:text-white">
-            48,920+
-          </span>
-          <span className="font-mono text-xs font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
-            Pain Points Classified
-          </span>
-          <span className="text-xs text-zinc-500">
-            Filtered for genuine friction & intent
-          </span>
-        </div>
-        <div className="flex flex-col items-start gap-1 sm:border-l sm:border-zinc-200 sm:pl-8 dark:sm:border-zinc-800">
-          <span className="font-mono text-3xl font-extrabold tracking-tight text-zinc-950 sm:text-4xl dark:text-white">
-            1,240+
-          </span>
-          <span className="font-mono text-xs font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
-            Niche Communities Monitored
-          </span>
-          <span className="text-xs text-zinc-500">
-            From r/SaaS to niche industry subreddits
-          </span>
-        </div>
-        <div className="flex flex-col items-start gap-1 sm:border-l sm:border-zinc-200 sm:pl-8 dark:sm:border-zinc-800">
-          <span className="font-mono text-3xl font-extrabold tracking-tight text-zinc-950 sm:text-4xl dark:text-white">
-            94.2%
-          </span>
-          <span className="font-mono text-xs font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
-            Intent Signal Accuracy
-          </span>
-          <span className="text-xs text-zinc-500">
-            Removes noise, spam, and bot posts
-          </span>
-        </div>
+      <div className="relative z-10 mx-auto -my-2.5 flex size-7 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-500 shadow-xs">
+        <ArrowDown className="size-3.5" />
       </div>
 
-      {/* 2-Column Staggered Feature Showcase */}
-      <div className="w-full max-w-5xl space-y-16 sm:space-y-20">
-        {/* Row 1: Frustration Density */}
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-          <div className="flex flex-col items-start lg:col-span-5 lg:pr-4">
-            <span className="mb-2 font-mono text-xs font-bold tracking-wider text-[#ff4500] uppercase">
-              01 / Discovery & Churn
-            </span>
-            <h3 className="mb-3 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl dark:text-white">
-              Frustration Density & Churn Scoring
-            </h3>
-            <p className="mb-6 text-sm leading-relaxed font-normal text-zinc-600 sm:text-base dark:text-zinc-300">
-              Quantify the intensity of customer friction before writing
-              software. Our algorithms measure emotional urgency, manual
-              workaround frequency, and explicit budget mentions.
-            </p>
-            <div className="space-y-2.5 text-xs font-semibold text-zinc-800 sm:text-sm dark:text-zinc-200">
-              <div className="flex items-center gap-2.5">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#ff4500]" />
-                <span>
-                  Automated thread clustering across 1,200+ subreddits
-                </span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#ff4500]" />
-                <span>Filters out bots, memes, and vendor self-promotions</span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#ff4500]" />
-                <span>Verified permalinks to original discussions</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex w-full justify-center lg:col-span-7">
-            <div className="w-full max-w-md rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="mb-4 flex items-center justify-between border-b border-zinc-100 pb-3 dark:border-zinc-800">
-                <span className="font-mono text-xs font-bold tracking-wider text-zinc-900 uppercase dark:text-white">
-                  Live Community Frustration Index
-                </span>
-                <span className="font-mono text-[11px] text-zinc-400">
-                  Real-time scan
-                </span>
-              </div>
-              <div className="space-y-3.5">
-                {[
-                  {
-                    sub: "r/sales",
-                    niche: "HubSpot pricing tier jump",
-                    density: "94%",
-                    growth: "+42%",
-                  },
-                  {
-                    sub: "r/SaaS",
-                    niche: "Stripe custom invoicing sync",
-                    density: "89%",
-                    growth: "+28%",
-                  },
-                  {
-                    sub: "r/indiehackers",
-                    niche: "Ahrefs high base seat cost",
-                    density: "86%",
-                    growth: "+19%",
-                  },
-                ].map((item) => (
-                  <div
-                    key={item.niche}
-                    className="flex items-center justify-between rounded-2xl border border-zinc-100 bg-zinc-50/80 p-3 dark:border-zinc-800 dark:bg-zinc-950/60"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-md bg-zinc-200 px-1.5 py-0.5 font-mono text-[10px] font-bold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                          {item.sub}
-                        </span>
-                        <span className="text-xs font-semibold text-zinc-900 dark:text-white">
-                          {item.niche}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <span className="font-mono text-xs font-bold text-[#ff4500]">
-                        {item.density}
-                      </span>
-                      <span className="block font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
-                        {item.growth}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+      <div className="rounded-xl bg-neutral-900 p-5 text-white shadow-xs">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <span className="font-mono text-[11px] tracking-[0.12em] text-orange-300 uppercase">
+            Extracted landing page headline
+          </span>
+          <span className="rounded-full bg-[#5cff80]/10 px-2 py-0.5 text-[11px] font-medium text-[#5cff80]">
+            High conversion
+          </span>
         </div>
-
-        {/* Row 2: Customer Voice & Messaging */}
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-          <div className="order-2 flex w-full justify-center lg:order-1 lg:col-span-7">
-            <div className="w-full max-w-md rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="mb-4 flex items-center justify-between border-b border-zinc-100 pb-3 dark:border-zinc-800">
-                <span className="font-mono text-xs font-bold tracking-wider text-zinc-900 uppercase dark:text-white">
-                  Customer Copy Extraction
-                </span>
-                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                  High Conversion
-                </span>
-              </div>
-              <div className="space-y-3">
-                <div className="rounded-2xl border border-zinc-100 bg-zinc-50/80 p-3.5 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300">
-                  <span className="mb-1 block font-mono text-[10px] text-zinc-400 uppercase">
-                    Raw User Quote
-                  </span>
-                  <p className="italic">
-                    "I waste 4 hours every Friday copying screenshots across 5
-                    dashboards for client decks."
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-3.5 text-xs text-white">
-                  <span className="mb-1 block font-mono text-[10px] text-orange-400 uppercase">
-                    Extracted Landing Page Headline
-                  </span>
-                  <p className="font-bold text-white">
-                    "Automated agency KPI slides delivered to your inbox before
-                    Friday 5 PM."
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="order-1 flex flex-col items-start lg:order-2 lg:col-span-5 lg:pl-4">
-            <span className="mb-2 font-mono text-xs font-bold tracking-wider text-[#ff4500] uppercase">
-              02 / Positioning & Messaging
-            </span>
-            <h3 className="mb-3 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl dark:text-white">
-              Customer Voice & Copywriting Goldmine
-            </h3>
-            <p className="mb-6 text-sm leading-relaxed font-normal text-zinc-600 sm:text-base dark:text-zinc-300">
-              High-converting landing pages speak the exact language of
-              frustrated users. ThreddIQ automatically extracts the verbatim
-              phrasing customers use to describe their pain—giving you instant
-              headline and ad copy inspiration.
-            </p>
-            <div className="space-y-2.5 text-xs font-semibold text-zinc-800 sm:text-sm dark:text-zinc-200">
-              <div className="flex items-center gap-2.5">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#ff4500]" />
-                <span>Direct verbatim quote extraction</span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#ff4500]" />
-                <span>Pain-to-Headline AI conversion</span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#ff4500]" />
-                <span>Angle testing for ads and cold outreach</span>
-              </div>
-            </div>
-          </div>
-        </div>
+        <p className="text-[15px] leading-snug font-medium text-white">
+          &ldquo;Automated agency KPI slides delivered to your inbox before
+          Friday 5 PM.&rdquo;
+        </p>
+        <p className="mt-3 flex items-center gap-1.5 border-t border-white/10 pt-3 font-mono text-[11px] text-neutral-400">
+          <Link2 className="size-3" />
+          reddit.com/r/productivity/comments/…
+        </p>
       </div>
-    </section>
+    </div>
   );
 }

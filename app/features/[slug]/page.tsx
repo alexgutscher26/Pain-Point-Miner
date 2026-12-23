@@ -392,7 +392,7 @@ export default async function FeaturePage({
               variant="outline"
               className="rounded-xl border-black/10 bg-white px-10 py-6 text-lg font-extrabold text-zinc-800 shadow-sm transition-colors hover:bg-zinc-100"
             >
-              <Link href="/#pricing">View Pricing</Link>
+              <Link href="/pricing">View Pricing</Link>
             </Button>
           </div>
         </section>

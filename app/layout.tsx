@@ -1,12 +1,9 @@
 /* eslint-disable @next/next/no-page-custom-font */
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
-import { headers } from "next/headers";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { defaultMetadata } from "@/lib/seo";
-import { UserJotWidget } from "@/components/userjot-widget";
-import { getServerSession } from "@/lib/auth";
 
 import { Toaster } from "@/components/ui/sonner";
 import { Analytics } from "@vercel/analytics/next";
@@ -26,14 +23,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = defaultMetadata;
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const requestHeaders = await headers();
-  const session = await getServerSession(requestHeaders);
-
   return (
     <html lang="en" className={cn("font-sans", inter.variable)}>
       <head>
@@ -64,7 +58,6 @@ export default async function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <UserJotWidget user={session?.user ?? null} />
         <Toaster />
         <Analytics />
         <CookieConsentBanner />

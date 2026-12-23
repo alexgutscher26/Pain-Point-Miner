@@ -251,7 +251,7 @@ export default async function ResourcePage({
                 size="lg"
                 className="w-full rounded-2xl border-white/10 bg-transparent px-10 py-7 text-xl font-black text-white transition-colors hover:bg-white/5 sm:w-auto"
               >
-                <Link href="/#pricing">View Pricing</Link>
+                <Link href="/pricing">View Pricing</Link>
               </Button>
             </div>
           </div>

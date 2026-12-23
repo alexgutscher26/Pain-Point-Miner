@@ -3,15 +3,16 @@ import { GoldMine } from "@/components/landing/GoldMine";
 import { Steps } from "@/components/landing/Steps";
 import { Toolkit } from "@/components/landing/Toolkit";
 import { Opportunities } from "@/components/landing/Opportunities";
+import { Stats } from "@/components/landing/Stats";
 import { Pricing } from "@/components/landing/Pricing";
 import { FAQ } from "@/components/landing/FAQ";
 import { Footer } from "@/components/landing/Footer";
 import { Header } from "@/components/landing/Header";
 import { Hero } from "@/components/landing/Hero";
 import { TaglineReveal } from "@/components/landing/TaglineReveal";
-import { InteractiveDemo } from "@/components/landing/InteractiveDemo";
 import { FinalCTA } from "@/components/landing/FinalCTA";
 import { siteConfig, siteUrl } from "@/lib/seo";
+import { getLandingStats } from "@/lib/landing-stats";
 
 function safeJsonLd(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
@@ -116,9 +117,11 @@ export const metadata: Metadata = {
   },
 };
 
-export default function Home() {
+export default async function Home() {
+  const stats = await getLandingStats();
+
   return (
-    <div className="landing-gradient min-h-screen overflow-x-hidden font-sans text-zinc-900 selection:bg-[#ff4500]/10 selection:text-[#ff4500]">
+    <div className="min-h-screen overflow-x-hidden bg-white font-sans text-neutral-900 selection:bg-orange-500/10 selection:text-[#f54a00]">
       <script type="application/ld+json">
         {safeJsonLd(organizationJsonLd)}
       </script>
@@ -127,14 +130,14 @@ export default function Home() {
       </script>
       <script type="application/ld+json">{safeJsonLd(faqJsonLd)}</script>
       <Header />
-      <main className="flex w-full flex-col items-center">
-        <Hero />
+      <main className="flex w-full flex-col">
+        <Hero painPointCount={stats.painPoints} />
         <TaglineReveal />
-        <InteractiveDemo />
         <GoldMine />
-        <Steps />
-        <Toolkit />
+        <Toolkit stats={stats} />
         <Opportunities />
+        <Steps stats={stats} />
+        <Stats stats={stats} />
         <Pricing />
         <FAQ />
         <FinalCTA />
