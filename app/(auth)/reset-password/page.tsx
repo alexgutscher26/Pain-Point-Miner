@@ -1,14 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Loader2, CheckCircle2 } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Loader2,
+  RotateCcw,
+} from "lucide-react";
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 
-import { AuthLogo } from "@/components/auth/AuthLogo";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { AuthInput } from "@/components/auth/AuthInput";
-import { InsightCard } from "@/components/auth/InsightCard";
+import { iconTile, primaryBtn } from "@/components/landing/primitives";
+import { cn } from "@/lib/utils";
+
+const RESET_SHELL_PROPS = {
+  eyebrow: "Password reset",
+} as const;
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -56,41 +67,42 @@ function ResetPasswordForm() {
 
   if (success) {
     return (
-      <div className="flex flex-col items-center text-center">
-        <div className="mb-6 flex size-16 items-center justify-center rounded-full bg-[#ff4500]/10 text-[#ff4500]">
-          <CheckCircle2 className="h-8 w-8" />
+      <AuthShell
+        {...RESET_SHELL_PROPS}
+        eyebrowIcon={RotateCcw}
+        tint="green"
+        title="Password updated"
+        subtitle="Your password has been successfully reset. Redirecting you to sign in..."
+      >
+        <div className="flex flex-col">
+          <span
+            className={cn(
+              iconTile,
+              "size-12 rounded-xl bg-green-400 text-green-900",
+            )}
+          >
+            <CheckCircle2 className="size-5" strokeWidth={2.5} />
+          </span>
+          <Link
+            className={cn(primaryBtn, "mt-6 h-10 w-full px-5 text-sm")}
+            href="/sign-in"
+          >
+            Go to sign in now
+            <ArrowRight className="size-4" />
+          </Link>
         </div>
-        <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-900">
-          Password updated
-        </h2>
-        <p className="mt-2 mb-6 font-medium text-zinc-500">
-          Your password has been successfully reset. Redirecting you to sign
-          in...
-        </p>
-        <Link
-          className="group flex w-full items-center justify-center gap-2 rounded-lg bg-[#ff4500] py-3 font-extrabold text-white shadow-[0_4px_20px_rgba(255,69,0,0.3)] transition-all hover:bg-[#e03d00]"
-          href="/sign-in"
-        >
-          Go to sign in now
-          <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-0.5" />
-        </Link>
-      </div>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="flex w-full flex-col lg:w-1/2">
-      <AuthLogo />
-
-      <div className="mt-10 mb-8">
-        <h2 className="text-[28px] font-extrabold tracking-tight text-zinc-900">
-          Set new password
-        </h2>
-        <p className="mt-2 font-medium text-zinc-500">
-          Choose a strong password you haven&apos;t used before.
-        </p>
-      </div>
-
+    <AuthShell
+      {...RESET_SHELL_PROPS}
+      eyebrowIcon={RotateCcw}
+      tint="orange"
+      title="Set new password"
+      subtitle="Choose a strong password you haven't used before."
+    >
       <form onSubmit={handleSubmit} className="space-y-4">
         <AuthInput
           label="New Password"
@@ -114,75 +126,66 @@ function ResetPasswordForm() {
           disabled={loading}
         />
 
-        {error && <p className="text-sm font-medium text-red-600">{error}</p>}
+        {error && (
+          <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
+            <AlertCircle className="mt-px size-3.5 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
 
         {!token && (
-          <p className="text-sm font-medium text-amber-600">
-            No reset token found. Please use the link from your email.
-          </p>
+          <div className="flex items-start gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-xs font-medium text-neutral-600">
+            <AlertCircle className="mt-px size-3.5 shrink-0 text-[#c2410c]" />
+            <span>
+              No reset token found. Please use the link from your email.
+            </span>
+          </div>
         )}
 
         <button
-          className="group mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-[#ff4500] py-3 font-extrabold text-white shadow-[0_4px_20px_rgba(255,69,0,0.3)] transition-all hover:bg-[#e03d00] disabled:cursor-not-allowed disabled:opacity-60"
+          className={cn(
+            primaryBtn,
+            "mt-2 h-10 w-full px-5 text-sm disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-black disabled:hover:ring-0",
+          )}
           type="submit"
           disabled={loading || !token}
         >
           {loading ? (
             <>
-              <Loader2 className="h-5 w-5 animate-spin" />
+              <Loader2 className="size-4 animate-spin" />
               Updating password...
             </>
           ) : (
             <>
               Update password
-              <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-0.5" />
+              <ArrowRight className="size-4" />
             </>
           )}
         </button>
       </form>
-    </div>
+    </AuthShell>
   );
 }
 
 export default function ResetPasswordPage() {
   return (
-    <div className="relative z-10 flex min-h-screen items-center justify-center p-4 sm:p-8">
-      <div className="glass-card w-full max-w-5xl rounded-2xl">
-        <div className="flex flex-col lg:flex-row">
-          <div className="flex w-full flex-col p-8 sm:p-10 lg:w-1/2">
-            <Suspense
-              fallback={
-                <div className="flex flex-col items-center justify-center py-12">
-                  <Loader2 className="mb-4 h-8 w-8 animate-spin text-[#ff4500]" />
-                  <p className="text-zinc-500">Loading reset form...</p>
-                </div>
-              }
-            >
-              <ResetPasswordForm />
-            </Suspense>
+    <Suspense
+      fallback={
+        <AuthShell
+          {...RESET_SHELL_PROPS}
+          eyebrowIcon={RotateCcw}
+          tint="orange"
+          title="Set new password"
+          subtitle="Choose a strong password you haven't used before."
+        >
+          <div className="flex items-center gap-2 text-sm text-neutral-500">
+            <Loader2 className="size-4 animate-spin text-[#c2410c]" />
+            Loading reset form...
           </div>
-
-          {/* Insight panel */}
-          <div className="hidden border-t border-black/[0.04] p-8 sm:p-10 lg:block lg:w-1/2 lg:border-t-0 lg:border-l">
-            <div className="flex h-full flex-col justify-center">
-              <p className="mb-6 text-[11px] font-bold tracking-[0.2em] text-[#ff4500] uppercase">
-                Security Tip
-              </p>
-              <InsightCard
-                badge="Security Tip"
-                subreddit="r/cybersecurity"
-                time="Just now"
-                quote="Always use a unique password for every service. Your ThreddIQ data is valuable — keep it safe with a strong, fresh password."
-                avatar="https://lh3.googleusercontent.com/aida-public/AB6AXuCpLlYYAZn40R7Lm84eVCNy4IOE8qFlZ6xYn6Ew7Y9zcJVBc4OHrmrWkSrxBcJDcGP1b65_1ZFDi98eLUtBve0QU-W3HGsByrCoTnOh5IezVZiJIHw3nBVLsSGUpi5W-8K6kAGUhd_kdp4dDYXXrO2Y8y972qYdKflGuVEElMlqJwmP7209vTWaOhpPg0wc3P2Q7GmDUv2-ZZgKCkuVTLWgAxpT2FcUMgMS4vDg8uLXxBsN5nDdFLUAWbh2-y1dAsfDX22vX_pp0g"
-                username="u/SecureMiner"
-                upvotes={120}
-                comments={12}
-                intent="Safety"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+        </AuthShell>
+      }
+    >
+      <ResetPasswordForm />
+    </Suspense>
   );
 }

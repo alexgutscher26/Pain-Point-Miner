@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import {  getServerSession } from "@/lib/auth";
+import { getServerSession } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -7,16 +7,27 @@ import { SidebarLinks } from "@/components/dashboard/sidebar-links";
 import { DashboardMobileNav } from "@/components/dashboard/mobile-nav";
 import { DashboardFooterLinks } from "@/components/dashboard/dashboard-footer-links";
 import { resolveCurrentPlan } from "@/lib/plan-resolver";
-import { Plus, Crown, LayoutDashboard } from "lucide-react";
-import { getMonthlyScanUsage, getMonthlyUsageSummary } from "@/lib/plan-gating";
+import { Plus, Crown } from "lucide-react";
+import {
+  getMonthlyScanUsage,
+  getMonthlyUsageSummary,
+  isByokAllowed,
+} from "@/lib/plan-gating";
 import { SystemBanner } from "@/components/dashboard/system-banner";
 import { CommandPalette } from "@/components/dashboard/command-palette";
+import { TopbarSearch } from "@/components/dashboard/topbar-search";
 import { db } from "@/lib/db";
 import { userPreferences } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
-import { LogoIcon } from "@/components/Logo";
-import { ProductTour } from "@/components/dashboard/product-tour";
+import {
+  BrandMark,
+  iconTile,
+  primaryBtn,
+} from "@/components/landing/primitives";
+import { cn } from "@/lib/utils";
+import { buildSignInRedirectPathFromHeaders } from "@/lib/auth-redirect";
 import { MobileBottomNav } from "@/components/dashboard/mobile-bottom-nav";
+import { TrackedLink } from "@/components/observability/TrackedLink";
 
 export const metadata: Metadata = {
   title: {
@@ -45,7 +56,7 @@ export default async function DashboardLayout({
   const session = await getServerSession(requestHeaders);
 
   if (!session) {
-    redirect("/sign-in");
+    redirect(buildSignInRedirectPathFromHeaders(requestHeaders));
   }
 
   const prefs = await db.query.userPreferences.findFirst({
@@ -70,63 +81,55 @@ export default async function DashboardLayout({
 
   const monthlyScansUsed = await getMonthlyScanUsage(session.user.id);
   const { monthlyScansLimit } = getMonthlyUsageSummary(plan, monthlyScansUsed);
+  const byokActive =
+    isByokAllowed(plan) && Boolean(prefs?.customApiKey?.trim());
 
   return (
-    <div className="landing-gradient flex min-h-screen font-sans text-zinc-800 antialiased selection:bg-[#ff4500]/10 selection:text-[#ff4500]">
+    <div className="flex min-h-screen bg-white font-sans text-neutral-800 antialiased selection:bg-neutral-900/10">
       {/* Command Palette */}
       <CommandPalette />
 
       {/* Sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 self-start border-r border-black/[0.06] bg-white/40 backdrop-blur-xl lg:flex lg:flex-col">
-        <div className="p-6">
-          <div className="mb-8 flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-full bg-linear-to-tr from-[#ff4500] to-[#ff6b33] p-2 text-white shadow-[0_4px_12px_rgba(255,69,0,0.15)]">
-              <LogoIcon className="h-6 w-6" />
-            </div>
-            <div>
-              <h1 className="text-[17px] leading-tight font-black tracking-tight text-zinc-900">
-                ThreddIQ
-              </h1>
-              <p className="font-mono text-[10px] font-bold tracking-[0.15em] text-zinc-400 uppercase">
-                Market Analysis
-              </p>
-            </div>
-          </div>
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col self-start border-r border-[#e5e5e5] bg-white lg:flex">
+        <div className="flex h-14 shrink-0 items-center border-b border-[#e5e5e5] px-4">
+          <BrandMark />
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-3 py-4">
           <SidebarLinks />
         </div>
 
-        <div className="mt-auto p-5">
-          <div className="glass-card relative mb-6 overflow-hidden rounded-2xl p-4">
-            <div className="relative z-10 mb-2 flex items-center gap-2">
-              <Crown className="h-4 w-4 text-[#ff4500]" />
-              <p className="font-mono text-[11px] font-bold tracking-widest text-[#ff4500] uppercase">
-                {planLabel}
-              </p>
+        <div className="shrink-0 border-t border-[#e5e5e5] p-3">
+          <div className="mb-3 rounded-xl border border-[#e5e5e5] bg-neutral-50 p-3">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className={cn(
+                    iconTile,
+                    "size-6 rounded-md bg-orange-400 text-neutral-900",
+                  )}
+                >
+                  <Crown className="size-3" strokeWidth={2.5} />
+                </span>
+                <p className="text-xs font-medium text-neutral-800">
+                  {planLabel}
+                </p>
+              </div>
+              <span className="text-xs font-medium text-neutral-500">
+                {byokActive
+                  ? "BYOK · Waived"
+                  : `${monthlyScansUsed}${monthlyScansLimit === null ? " / ∞" : ` / ${monthlyScansLimit}`} credits`}
+              </span>
             </div>
 
             {/* Usage Meter */}
-            <div className="relative z-10 mb-4">
-              <div className="mb-1.5 flex items-end justify-between font-mono">
-                <p className="text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
-                  Usage
-                </p>
-                <p className="text-[11px] font-black text-zinc-700">
-                  {monthlyScansUsed}
-                  {monthlyScansLimit === null ? (
-                    <span className="ml-1 text-zinc-400">/ Unlimited</span>
-                  ) : (
-                    <span className="ml-1 text-zinc-400">
-                      / {monthlyScansLimit}
-                    </span>
-                  )}
-                </p>
-              </div>
-              <div className="h-1 w-full overflow-hidden rounded-full bg-zinc-200/80">
+            <div className="mb-3">
+              <div className="h-1 w-full overflow-hidden rounded-full bg-neutral-200">
                 <div
-                  className="h-full rounded-full bg-[#ff4500]"
+                  className="h-full rounded-full bg-neutral-900"
                   style={{
                     width: `${
-                      monthlyScansLimit === null
+                      byokActive || monthlyScansLimit === null
                         ? 0
                         : Math.min(
                             100,
@@ -136,59 +139,68 @@ export default async function DashboardLayout({
                   }}
                 />
               </div>
+              <p className="mt-2 text-[11px] leading-relaxed text-neutral-500">
+                {byokActive
+                  ? "BYOK active — monthly scan credit limit waived."
+                  : upgradeMessage}
+              </p>
             </div>
 
-            <p className="relative z-10 mb-4 text-[12px] leading-relaxed text-zinc-500">
-              {upgradeMessage}
-            </p>
-            <Link
+            <TrackedLink
               href="/dashboard/billing"
-              className="relative z-10 block w-full rounded-full bg-[#ff4500] py-2 text-center font-mono text-[11px] font-bold tracking-widest text-white uppercase shadow-xs transition-colors hover:bg-[#e03d00]"
+              event="upgrade_clicked"
+              properties={{ location: "dashboard_sidebar" }}
+              className={cn(primaryBtn, "w-full px-3 py-1.5 text-xs")}
             >
               Upgrade Now
-            </Link>
+            </TrackedLink>
           </div>
           <DashboardFooterLinks />
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="relative flex min-h-screen flex-1 flex-col overflow-x-hidden">
+      <main className="relative flex min-h-screen min-w-0 flex-1 flex-col overflow-x-clip">
         {/* Topbar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-black/[0.06] bg-white/40 px-4 backdrop-blur-md sm:px-6 lg:px-8">
-          <div className="flex items-center gap-4">
-            <DashboardMobileNav
-              userName={session.user.name ?? "Founder"}
-              planLabel={planLabel}
-            />
-            <div className="flex items-center gap-2 font-mono text-xs font-bold tracking-wider text-zinc-500 uppercase sm:hidden">
-              <LayoutDashboard className="h-3.5 w-3.5" />
-              Dashboard
+        <header className="sticky top-0 z-20 border-b border-[#e5e5e5] bg-white">
+          <div className="mx-auto flex h-14 w-full max-w-[1080px] items-center justify-between gap-3 px-4 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <DashboardMobileNav
+                userName={session.user.name ?? "Founder"}
+                planLabel={planLabel}
+              />
+              <span className="truncate text-sm font-medium text-neutral-900 md:hidden">
+                {session.user.name
+                  ? `Hi, ${session.user.name.split(" ")[0]}`
+                  : "Dashboard"}
+              </span>
+              <TopbarSearch />
             </div>
-          </div>
 
-          <div className="flex items-center gap-3 sm:gap-6">
-            <Link
-              href="/dashboard/search"
-              className="flex items-center gap-2 rounded-full bg-[#ff4500] px-4 py-2 font-mono text-[12px] font-bold tracking-wide whitespace-nowrap text-white uppercase shadow-xs transition-colors hover:bg-[#e03d00]"
-            >
-              <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">New Scan</span>
-              <span className="sm:hidden">Scan</span>
-            </Link>
-            <div className="group flex cursor-pointer items-center gap-3">
-              <div className="hidden text-right sm:block">
-                <p className="mb-1 text-[13px] leading-none font-bold text-zinc-800">
-                  {session.user.name}
-                </p>
-                <p className="font-mono text-[10px] font-medium tracking-wider text-zinc-400 uppercase">
-                  Founder
-                </p>
-              </div>
-              <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-black/10 bg-[#ff4500]/10 text-[#ff4500] transition-transform group-hover:scale-105">
-                <span className="text-sm font-black">
-                  {session.user.name?.charAt(0) || "U"}
-                </span>
+            <div className="flex shrink-0 items-center gap-3">
+              <Link
+                href="/dashboard/search"
+                className={cn(primaryBtn, "h-8 px-3 text-sm")}
+              >
+                <Plus className="size-4" />
+                <span className="hidden sm:inline">New Scan</span>
+                <span className="sm:hidden">Scan</span>
+              </Link>
+              <span className="hidden h-6 w-px bg-[#e5e5e5] sm:block" />
+              <div className="flex items-center gap-2.5">
+                <div className="hidden text-right sm:block">
+                  <p className="text-sm leading-tight font-medium text-neutral-900">
+                    {session.user.name}
+                  </p>
+                  <p className="text-[11px] leading-tight text-neutral-500">
+                    {planLabel}
+                  </p>
+                </div>
+                <div className="flex size-8 items-center justify-center overflow-hidden rounded-full border border-neutral-200 bg-neutral-100 text-neutral-700">
+                  <span className="text-xs font-medium">
+                    {session.user.name?.charAt(0) || "U"}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -205,11 +217,12 @@ export default async function DashboardLayout({
           }
         />
 
-        {/* Dynamic Content */}
-        <div className="relative flex-1 pb-20 lg:pb-0">{children}</div>
-
-        {/* Interactive Product Tour */}
-        <ProductTour />
+        {/* Dynamic Content inside the 1080px rail */}
+        <div className="relative flex-1 pb-20 lg:pb-0">
+          <div className="mx-auto min-h-full w-full max-w-[1080px] border-x border-[#e5e5e5] bg-white">
+            {children}
+          </div>
+        </div>
 
         {/* Mobile Bottom Navigation */}
         <MobileBottomNav />

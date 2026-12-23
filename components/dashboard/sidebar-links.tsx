@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
 import type { User } from "@/lib/auth";
+import { cn } from "@/lib/utils";
 
 interface SidebarGroup {
   category: string;
@@ -38,18 +39,18 @@ export function SidebarLinks() {
         {
           href: "/dashboard",
           label: "Overview",
-          icon: <LayoutDashboard className="h-4 w-4" />,
+          icon: <LayoutDashboard className="size-4" />,
         },
         {
           href: "/dashboard/search",
           label: "Live Scanner",
-          icon: <Search className="h-4 w-4" />,
+          icon: <Search className="size-4" />,
           badge: "New",
         },
         {
           href: "/niches",
           label: "Pre-Mined Niches",
-          icon: <Compass className="h-4 w-4" />,
+          icon: <Compass className="size-4" />,
         },
       ],
     },
@@ -59,12 +60,12 @@ export function SidebarLinks() {
         {
           href: "/dashboard/reports",
           label: "Reports",
-          icon: <FileText className="h-4 w-4" />,
+          icon: <FileText className="size-4" />,
         },
         {
           href: "/dashboard/bookmarks",
           label: "Bookmarks",
-          icon: <Bookmark className="h-4 w-4" />,
+          icon: <Bookmark className="size-4" />,
         },
       ],
     },
@@ -74,17 +75,17 @@ export function SidebarLinks() {
         {
           href: "/dashboard/billing",
           label: "Billing & LTD",
-          icon: <CreditCard className="h-4 w-4" />,
+          icon: <CreditCard className="size-4" />,
         },
         {
           href: "/dashboard/settings",
           label: "Settings",
-          icon: <Settings className="h-4 w-4" />,
+          icon: <Settings className="size-4" />,
         },
         {
           href: "/dashboard/health",
           label: "System Health",
-          icon: <Activity className="h-4 w-4" />,
+          icon: <Activity className="size-4" />,
         },
       ],
     },
@@ -94,44 +95,46 @@ export function SidebarLinks() {
     groups[2].items.push({
       href: "/dashboard/admin",
       label: "Admin Panel",
-      icon: <ShieldCheck className="h-4 w-4" />,
+      icon: <ShieldCheck className="size-4" />,
     });
   }
 
   return (
-    <nav className="space-y-6">
+    <nav className="space-y-5">
       {groups.map((group) => (
         <div key={group.category}>
-          <p className="mb-2 px-3 font-mono text-[10px] font-bold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
+          <p className="mb-2 px-3 font-mono text-[10px] tracking-[0.12em] text-neutral-500 uppercase">
             {group.category}
           </p>
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             {group.items.map((link) => {
               const isActive = pathname === link.href;
               return (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`group flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition-all ${
+                  className={cn(
+                    "group flex items-center justify-between rounded-lg px-3 py-2 text-sm transition-colors",
                     isActive
-                      ? "border border-zinc-200 bg-white font-bold text-[#ff4500] shadow-xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-orange-400"
-                      : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white"
-                  }`}
+                      ? "bg-neutral-100 font-medium text-neutral-900"
+                      : "text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900",
+                  )}
                 >
-                  <div className="flex items-center gap-2.5">
+                  <span className="flex items-center gap-2.5">
                     <span
-                      className={`transition-colors ${
+                      className={cn(
+                        "transition-colors",
                         isActive
-                          ? "text-[#ff4500] dark:text-orange-400"
-                          : "text-zinc-400 group-hover:text-zinc-900 dark:text-zinc-500 dark:group-hover:text-zinc-200"
-                      }`}
+                          ? "text-neutral-900"
+                          : "text-neutral-400 group-hover:text-neutral-900",
+                      )}
                     >
                       {link.icon}
                     </span>
                     <span>{link.label}</span>
-                  </div>
+                  </span>
                   {link.badge && (
-                    <span className="rounded-md bg-[#ff4500]/10 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#ff4500] uppercase dark:bg-orange-950/50 dark:text-orange-300">
+                    <span className="rounded-md bg-[#e8f5ec] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#1c6e30]">
                       {link.badge}
                     </span>
                   )}

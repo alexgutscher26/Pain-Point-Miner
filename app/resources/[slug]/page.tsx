@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Header } from "@/components/landing/Header";
 import { Footer } from "@/components/landing/Footer";
-import { siteConfig } from "@/lib/seo";
+import { NewsletterSignup } from "@/components/landing/NewsletterSignup";
+import { constructMetadata, constructOgImageUrl } from "@/lib/seo";
 import {
+  ArrowRight,
   BookOpen,
   Map,
   Users,
@@ -12,8 +14,14 @@ import {
   ListChecks,
 } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { notFound } from "next/navigation";
+import {
+  CtaCard,
+  GridSection,
+  primaryBtn,
+  secondaryBtn,
+} from "@/components/landing/primitives";
+import { cn } from "@/lib/utils";
 
 const resources = {
   "best-subreddits-by-industry": {
@@ -34,7 +42,7 @@ const resources = {
         text: "r/finance, r/fintech, r/personalfinance",
       },
     ],
-    icon: <Users className="h-10 w-10 text-blue-500" />,
+    icon: <Users className="h-5 w-5" />,
   },
   "monitor-reddit-by-industry": {
     title: "Monitor Reddit by Industry",
@@ -46,7 +54,7 @@ const resources = {
         text: "Every industry has its own language. We've mapped out the key phrases for 20+ industries to help you find leads faster.",
       },
     ],
-    icon: <BarChart3 className="h-10 w-10 text-[#ff4500]" />,
+    icon: <BarChart3 className="h-5 w-5" />,
   },
   "reddit-monitoring-use-cases": {
     title: "Reddit Monitoring Use Cases",
@@ -62,7 +70,7 @@ const resources = {
         text: "Monitoring mentions of your competitors to understand their weaknesses.",
       },
     ],
-    icon: <Zap className="h-10 w-10 text-yellow-500" />,
+    icon: <Zap className="h-5 w-5" />,
   },
   "reddit-marketing-glossary": {
     title: "Reddit Marketing Glossary",
@@ -78,7 +86,7 @@ const resources = {
         text: "When your posts are hidden from others without you knowing. Essential for marketers to understand.",
       },
     ],
-    icon: <BookOpen className="h-10 w-10 text-emerald-500" />,
+    icon: <BookOpen className="h-5 w-5" />,
   },
   "reddit-marketing-by-industry": {
     title: "Reddit Marketing by Industry",
@@ -90,7 +98,7 @@ const resources = {
         text: "Reddit hates traditional ads. Learn how to provide value in your specific industry niche.",
       },
     ],
-    icon: <Map className="h-10 w-10 text-purple-500" />,
+    icon: <Map className="h-5 w-5" />,
   },
   "tool-comparisons": {
     title: "Reddit Tool Comparisons",
@@ -99,7 +107,7 @@ const resources = {
     content: [
       {
         heading: "1. ThreddIQ vs. Manual Searching",
-        text: "The 'Context Gap' is the biggest hurdle for founders. While you could spend 10 hours a week reading through subreddits, you'll still miss 90% of the relevant data. ThreddIQ performs deep semantic analysis on thousands of posts in seconds, categorizing frustrations that would take weeks of manual reading to uncover.",
+        text: "The 'Context Gap' is the biggest hurdle for founders. While you could spend 10 hours a week reading through subreddits, you'll still miss relevant data. ThreddIQ performs deep semantic analysis on Reddit posts in seconds, categorizing frustrations that would take weeks of manual reading to uncover.",
       },
       {
         heading: "2. ThreddIQ vs. Keyword Alerts (Google Alerts, F5bot)",
@@ -118,7 +126,7 @@ const resources = {
         text: "If you need to know *when* someone mentions your brand, use a free alert tool. If you need to know *what* product people are begging you to build next, you need ThreddIQ.",
       },
     ],
-    icon: <Layout className="h-10 w-10 text-zinc-400" />,
+    icon: <Layout className="h-5 w-5" />,
   },
   "reddit-tools": {
     title: "Essential Reddit Tools",
@@ -146,7 +154,7 @@ const resources = {
         text: "Reddit Pro Tools and similar extensions are essential for 'vibe checking' a community. They allow you to quickly identify serial posters, community elders, or potential bad actors, ensuring your outreach remains authentic and high-quality.",
       },
     ],
-    icon: <ListChecks className="h-10 w-10 text-blue-400" />,
+    icon: <ListChecks className="h-5 w-5" />,
   },
 };
 
@@ -165,10 +173,17 @@ export async function generateMetadata({
   const res = resources[slug as keyof typeof resources];
   if (!res) return {};
 
-  return {
-    title: `${res.title} - Resources | ${siteConfig.name}`,
+  return constructMetadata({
+    title: res.title,
     description: res.description,
-  };
+    path: `/resources/${slug}`,
+    ogImage: constructOgImageUrl({
+      title: res.title,
+      description: res.description,
+      badge: "Resource",
+      category: "Founder Library",
+    }),
+  });
 }
 
 export default async function ResourcePage({
@@ -184,80 +199,78 @@ export default async function ResourcePage({
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] font-sans text-zinc-300 selection:bg-[#ff4500]/30">
+    <div className="min-h-screen overflow-x-hidden bg-white font-sans text-neutral-900 selection:bg-orange-500/10 selection:text-[#c2410c]">
       <Header />
 
-      <main className="flex flex-col items-center px-6 pt-32 pb-24">
-        <div className="w-full max-w-[1000px]">
-          <div className="mb-10 inline-flex items-center gap-3 text-xs font-bold tracking-widest text-zinc-500 uppercase">
-            <Link href="/" className="transition-colors hover:text-white">
+      <main className="flex w-full flex-col">
+        <GridSection>
+          <div className="flex flex-wrap items-center gap-2 border-b border-[#e5e5e5] px-5 py-3 font-mono text-[11px] tracking-[0.1em] text-neutral-500 uppercase sm:px-10">
+            <Link
+              href="/"
+              className="rounded-sm transition-colors hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-[#c2410c] focus-visible:ring-offset-2 focus-visible:outline-none"
+            >
               Home
             </Link>
-            <span>/</span>
+            <span className="text-neutral-300">/</span>
             <Link
               href="/resources"
-              className="transition-colors hover:text-white"
+              className="rounded-sm transition-colors hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-[#c2410c] focus-visible:ring-offset-2 focus-visible:outline-none"
             >
               Resources
             </Link>
           </div>
 
-          <div className="mb-20">
-            <div className="mb-8">{res.icon}</div>
-            <h1 className="mb-6 text-4xl leading-tight font-black tracking-tight text-white md:text-6xl">
+          <header className="border-b border-[#e5e5e5] px-5 pt-10 pb-10 sm:px-10 sm:pt-14 sm:pb-12">
+            <div className="flex size-10 items-center justify-center rounded-xl border border-orange-100 bg-orange-50 text-orange-800 [&_svg]:h-5 [&_svg]:w-5">
+              {res.icon}
+            </div>
+            <h1 className="font-display mt-5 max-w-3xl text-4xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-5xl">
               {res.title}
             </h1>
-            <p className="max-w-3xl text-xl leading-relaxed font-medium text-zinc-400 md:text-2xl">
+            <p className="mt-4 max-w-3xl text-base leading-relaxed text-neutral-500 sm:text-lg">
               {res.description}
             </p>
-          </div>
+          </header>
 
-          <div className="grid gap-16">
-            {res.content.map((item) => (
-              <section
-                key={item.heading}
-                className="border-t border-white/5 pt-12 first:border-0 first:pt-0"
-              >
-                <h2 className="mb-6 text-2xl font-bold text-white md:text-3xl">
-                  {item.heading}
-                </h2>
-                <p className="text-lg leading-relaxed font-medium text-zinc-400 md:text-xl">
-                  {item.text}
-                </p>
-              </section>
-            ))}
-          </div>
-
-          {/* Call to Action */}
-          <div className="mt-24 rounded-[40px] border border-white/5 bg-linear-to-b from-[#1c0c0a] to-[#0a0a0a] p-12 text-center">
-            <h3 className="mb-6 text-3xl font-black text-white">
-              Ready to find your next idea?
-            </h3>
-            <p className="mx-auto mb-10 max-w-xl text-lg font-medium text-zinc-500">
-              Stop guessing and start mining. Join founders using ThreddIQ to
-              build products people actually want.
-            </p>
-            <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
-              <Button
-                asChild
-                size="lg"
-                className="w-full rounded-2xl bg-[#ff4500] px-10 py-7 text-xl font-black text-white hover:bg-[#ff5a1a] sm:w-auto"
-              >
-                <Link href="/sign-up">Get Started Now</Link>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="w-full rounded-2xl border-white/10 bg-transparent px-10 py-7 text-xl font-black text-white transition-colors hover:bg-white/5 sm:w-auto"
-              >
-                <Link href="/pricing">View Pricing</Link>
-              </Button>
+          <article className="mx-auto w-full max-w-3xl px-5 py-10 sm:px-10 sm:py-12">
+            <div className="space-y-8">
+              {res.content.map((item) => (
+                <section
+                  key={item.heading}
+                  className="border-t border-neutral-200 pt-8 first:border-0 first:pt-0"
+                >
+                  <h2 className="font-display text-2xl leading-snug font-medium text-neutral-900 md:text-3xl">
+                    {item.heading}
+                  </h2>
+                  <p className="mt-3 text-base leading-relaxed text-neutral-600 sm:text-lg">
+                    {item.text}
+                  </p>
+                </section>
+              ))}
             </div>
-          </div>
-        </div>
+
+            <CtaCard
+              className="mt-12"
+              icon={res.icon}
+              title="Ready to find your next idea?"
+              description="Stop guessing and start mining. Use real customer language to choose a product worth building."
+            >
+              <Link
+                href="/sign-up?next=%2Fdashboard%2Fsearch"
+                className={cn(primaryBtn, "h-10")}
+              >
+                Get started free
+                <ArrowRight className="size-4" />
+              </Link>
+              <Link href="/pricing" className={cn(secondaryBtn, "h-10")}>
+                View pricing
+              </Link>
+            </CtaCard>
+          </article>
+        </GridSection>
       </main>
 
+      <NewsletterSignup source="resources" />
       <Footer />
     </div>
   );

@@ -5,38 +5,52 @@ import { getCorrelationId } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
+type DatabaseCheck = {
+  status: "healthy" | "unhealthy";
+  latencyMs?: number;
+  error?: string;
+};
+
+type HealthChecks = {
+  database: DatabaseCheck;
+  cache: { status: "healthy" | "degraded"; type: string; latencyMs?: number };
+  externalApis: {
+    reddit: {
+      configured: boolean;
+      status: "configured" | "missing_credentials";
+    };
+    openrouter: {
+      configured: boolean;
+      status: "configured" | "missing_credentials";
+    };
+  };
+  system: {
+    uptimeSeconds: number;
+    memoryMb: {
+      heapUsed: number;
+      heapTotal: number;
+      rss: number;
+    };
+    nodeVersion: string;
+    environment: string;
+  };
+};
+
+async function runHealthCheck(req: Request): Promise<{
+  status: "healthy" | "unhealthy";
+  httpStatus: number;
+  payload: {
+    status: "healthy" | "unhealthy";
+    timestamp: string;
+    durationMs: number;
+    checks: HealthChecks;
+  };
+  headers: Record<string, string>;
+}> {
   const requestId = getCorrelationId(req);
   const startTime = Date.now();
 
-  const checks: {
-    database: {
-      status: "healthy" | "unhealthy";
-      latencyMs?: number;
-      error?: string;
-    };
-    cache: { status: "healthy" | "degraded"; type: string; latencyMs?: number };
-    externalApis: {
-      reddit: {
-        configured: boolean;
-        status: "configured" | "missing_credentials";
-      };
-      openrouter: {
-        configured: boolean;
-        status: "configured" | "missing_credentials";
-      };
-    };
-    system: {
-      uptimeSeconds: number;
-      memoryMb: {
-        heapUsed: number;
-        heapTotal: number;
-        rss: number;
-      };
-      nodeVersion: string;
-      environment: string;
-    };
-  } = {
+  const checks: HealthChecks = {
     database: { status: "healthy" },
     cache: { status: "healthy", type: "db-and-memory" },
     externalApis: {
@@ -101,20 +115,39 @@ export async function GET(req: Request) {
   const overallStatus = isHealthy ? "healthy" : "unhealthy";
   const httpStatus = isHealthy ? 200 : 503;
 
-  return NextResponse.json(
-    {
+  return {
+    status: overallStatus,
+    httpStatus,
+    payload: {
       status: overallStatus,
       timestamp: new Date().toISOString(),
       durationMs: Date.now() - startTime,
       checks,
     },
-    {
-      status: httpStatus,
-      headers: {
-        "x-request-id": requestId,
-        "x-correlation-id": requestId,
-        "Cache-Control": "no-cache, no-store, must-revalidate",
-      },
+    headers: {
+      "x-request-id": requestId,
+      "x-correlation-id": requestId,
+      "Cache-Control": "no-cache, no-store, must-revalidate",
     },
-  );
+  };
+}
+
+export async function GET(req: Request) {
+  const result = await runHealthCheck(req);
+  return NextResponse.json(result.payload, {
+    status: result.httpStatus,
+    headers: result.headers,
+  });
+}
+
+/**
+ * Lightweight method for external uptime monitors. Runs the same database
+ * check as GET but returns no response body.
+ */
+export async function HEAD(req: Request) {
+  const result = await runHealthCheck(req);
+  return new NextResponse(null, {
+    status: result.httpStatus,
+    headers: result.headers,
+  });
 }

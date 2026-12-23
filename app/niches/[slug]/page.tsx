@@ -1,14 +1,16 @@
-/* eslint-disable react/no-unescaped-entities */
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Header } from "@/components/landing/Header";
 import { Footer } from "@/components/landing/Footer";
-import { getPreminedNiche, getAllPreminedNiches, getRelatedNiches } from "@/lib/premined-niches";
+import { NewsletterSignup } from "@/components/landing/NewsletterSignup";
+import {
+  getPreminedNiche,
+  getAllPreminedNiches,
+  getRelatedNiches,
+} from "@/lib/premined-niches";
 import { constructMetadata, siteConfig, siteUrl } from "@/lib/seo";
 import { BreadcrumbJsonLd } from "@/components/seo/json-ld";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   ArrowLeft,
   ArrowRight,
@@ -22,6 +24,14 @@ import {
   Tag,
   ShieldCheck,
 } from "lucide-react";
+import {
+  CtaCard,
+  GridSection,
+  iconTile,
+  primaryBtn,
+  secondaryBtn,
+} from "@/components/landing/primitives";
+import { cn } from "@/lib/utils";
 
 interface NichePageProps {
   params: Promise<{
@@ -80,8 +90,10 @@ export default async function NicheDetailPage({ params }: NichePageProps) {
     },
   };
 
+  const related = getRelatedNiches(niche.slug, 3);
+
   return (
-    <div className="min-h-screen bg-[#fafafa] text-zinc-900">
+    <div className="min-h-screen overflow-x-hidden bg-white font-sans text-neutral-900 selection:bg-orange-500/10 selection:text-[#c2410c]">
       <BreadcrumbJsonLd
         items={[
           { name: "Home", item: "/" },
@@ -95,321 +107,314 @@ export default async function NicheDetailPage({ params }: NichePageProps) {
       />
       <Header />
 
-      <main className="pt-28 pb-20">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6">
-          {/* Back link */}
-          <Link
-            href="/niches"
-            className="inline-flex items-center text-xs font-semibold text-zinc-500 hover:text-zinc-900"
-          >
-            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-            Back to Pre-Mined Niches
-          </Link>
+      <main className="flex w-full flex-col">
+        <GridSection>
+          <div className="border-b border-[#e5e5e5] px-5 py-4 sm:px-10">
+            <Link
+              href="/niches"
+              className="inline-flex items-center gap-1.5 rounded-sm text-xs font-medium text-neutral-500 transition-colors hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-[#c2410c] focus-visible:ring-offset-2 focus-visible:outline-none"
+            >
+              <ArrowLeft className="size-3.5" />
+              Back to pre-mined niches
+            </Link>
+          </div>
 
-          {/* Header Card */}
-          <div className="mt-4 rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-2">
-                <span className="rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-[#ff4500]">
-                  {niche.category}
-                </span>
-                <span className="text-xs text-zinc-500">
-                  Target Subreddits:{" "}
-                  {niche.subreddits.map((s) => `r/${s}`).join(", ")}
-                </span>
-              </div>
-              <Badge
-                variant="outline"
-                className="border-orange-300 bg-orange-50 text-xs font-semibold text-[#ff4500]"
-              >
-                Opportunity Score: {niche.opportunityScore}/100
-              </Badge>
+          <header className="border-b border-[#e5e5e5] px-5 pt-8 pb-10 sm:px-10 sm:pt-10">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-xs font-medium text-[#c2410c]">
+                {niche.category}
+              </span>
+              <span className="font-mono text-[11px] text-neutral-500">
+                r/{niche.subreddits.join(", r/")}
+              </span>
             </div>
 
-            <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-4xl">
+            <h1 className="font-display mt-4 max-w-4xl text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl md:text-5xl">
               {niche.title}
             </h1>
-            <p className="mt-3 text-base leading-relaxed text-zinc-600 sm:text-lg">
+            <p className="mt-4 max-w-3xl text-base leading-relaxed text-neutral-500 sm:text-lg">
               {niche.tagline}
             </p>
 
-            {/* Metrics Row */}
-            <div className="mt-6 grid grid-cols-2 gap-3 rounded-2xl border border-zinc-100 bg-zinc-50 p-4 text-center sm:grid-cols-4">
+            <div className="mt-7 grid grid-cols-2 gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-3 text-center sm:grid-cols-4 sm:p-4">
               <div>
-                <div className="text-xs font-medium text-zinc-500">
+                <div className="font-mono text-[10px] font-medium tracking-[0.1em] text-neutral-500 uppercase">
                   Opportunity
                 </div>
-                <div className="mt-1 flex items-center justify-center gap-1 text-xl font-extrabold text-[#ff4500]">
-                  <Flame className="h-4 w-4 fill-[#ff4500]" />
+                <div className="font-display mt-1 flex items-center justify-center gap-1 text-xl font-medium text-[#c2410c]">
+                  <Flame className="h-4 w-4 fill-[#c2410c]" />
                   {niche.opportunityScore}
                 </div>
               </div>
-              <div>
-                <div className="text-xs font-medium text-zinc-500">
-                  Urgency Level
+              <div className="border-l border-neutral-200">
+                <div className="font-mono text-[10px] font-medium tracking-[0.1em] text-neutral-500 uppercase">
+                  Urgency
                 </div>
-                <div className="mt-1 text-xl font-extrabold text-zinc-800">
+                <div className="font-display mt-1 text-xl font-medium text-neutral-900">
                   {niche.urgencyScore}%
                 </div>
               </div>
-              <div>
-                <div className="text-xs font-medium text-zinc-500">
+              <div className="border-t border-neutral-200 sm:border-t-0 sm:border-l">
+                <div className="font-mono text-[10px] font-medium tracking-[0.1em] text-neutral-500 uppercase">
                   Monetization
                 </div>
-                <div className="mt-1 text-xl font-extrabold text-emerald-600">
+                <div className="font-display mt-1 text-xl font-medium text-[#1c6b30]">
                   {niche.monetizationScore}%
                 </div>
               </div>
-              <div>
-                <div className="text-xs font-medium text-zinc-500">
+              <div className="border-t border-neutral-200 sm:border-t-0 sm:border-l">
+                <div className="font-mono text-[10px] font-medium tracking-[0.1em] text-neutral-500 uppercase">
                   Estimated TAM
                 </div>
-                <div className="mt-1 text-base font-bold text-zinc-900">
+                <div className="font-display mt-1.5 text-base font-medium text-neutral-900">
                   {niche.estimatedTam}
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Persona & Strategic Positioning */}
-          {(niche.targetPersona || niche.suggestedPricePoint || niche.moatStrategy) && (
-            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {niche.targetPersona && (
-                <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
-                  <div className="flex items-center gap-2 text-xs font-bold text-zinc-800">
-                    <Target className="h-4 w-4 text-[#ff4500]" />
-                    Target Buyer Persona
+            {(niche.targetPersona ||
+              niche.suggestedPricePoint ||
+              niche.moatStrategy) && (
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {niche.targetPersona && (
+                  <div className="rounded-xl border border-neutral-200 bg-white p-4">
+                    <div className="flex items-center gap-2 text-xs font-medium text-neutral-800">
+                      <Target className="h-3.5 w-3.5 text-[#c2410c]" />
+                      Target buyer persona
+                    </div>
+                    <p className="mt-2 text-xs leading-relaxed text-neutral-500">
+                      {niche.targetPersona}
+                    </p>
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-zinc-600">
-                    {niche.targetPersona}
-                  </p>
-                </div>
-              )}
-
-              {niche.suggestedPricePoint && (
-                <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
-                  <div className="flex items-center gap-2 text-xs font-bold text-zinc-800">
-                    <DollarSign className="h-4 w-4 text-emerald-600" />
-                    Suggested Price Point
+                )}
+                {niche.suggestedPricePoint && (
+                  <div className="rounded-xl border border-neutral-200 bg-white p-4">
+                    <div className="flex items-center gap-2 text-xs font-medium text-neutral-800">
+                      <DollarSign className="h-3.5 w-3.5 text-[#1c6b30]" />
+                      Suggested price point
+                    </div>
+                    <p className="mt-2 text-xs font-medium text-[#1c6b30]">
+                      {niche.suggestedPricePoint}
+                    </p>
                   </div>
-                  <p className="mt-2 text-xs font-semibold text-emerald-700">
-                    {niche.suggestedPricePoint}
-                  </p>
-                </div>
-              )}
-
-              {niche.moatStrategy && (
-                <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
-                  <div className="flex items-center gap-2 text-xs font-bold text-zinc-800">
-                    <ShieldCheck className="h-4 w-4 text-blue-600" />
-                    Defensible Moat
+                )}
+                {niche.moatStrategy && (
+                  <div className="rounded-xl border border-neutral-200 bg-white p-4">
+                    <div className="flex items-center gap-2 text-xs font-medium text-neutral-800">
+                      <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
+                      Defensible moat
+                    </div>
+                    <p className="mt-2 text-xs leading-relaxed text-neutral-500">
+                      {niche.moatStrategy}
+                    </p>
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-zinc-600">
-                    {niche.moatStrategy}
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
+                )}
+              </div>
+            )}
 
-          {/* Validation Signals */}
-          {niche.validationSignals && niche.validationSignals.length > 0 && (
-            <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5">
-              <h3 className="flex items-center gap-2 text-xs font-bold text-emerald-950 uppercase tracking-wider">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                Community Validation Signals
-              </h3>
-              <ul className="mt-2.5 space-y-1.5">
-                {niche.validationSignals.map((signal, sIdx) => (
-                  <li key={sIdx} className="flex items-start gap-2 text-xs text-emerald-900">
-                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-                    <span>{signal}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+            {niche.validationSignals && niche.validationSignals.length > 0 && (
+              <div className="mt-4 rounded-xl border border-neutral-200 bg-neutral-50 p-4 sm:p-5">
+                <h2 className="flex items-center gap-2 text-xs font-medium text-neutral-800">
+                  <CheckCircle2 className="h-4 w-4 text-[#1c6b30]" />
+                  Community validation signals
+                </h2>
+                <ul className="mt-2.5 space-y-1.5">
+                  {niche.validationSignals.map((signal, sIdx) => (
+                    <li
+                      key={sIdx}
+                      className="flex items-start gap-2 text-xs leading-relaxed text-neutral-600"
+                    >
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#1c6b30]" />
+                      <span>{signal}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
-          {/* Trending Keywords */}
-          {niche.trendingKeywords && niche.trendingKeywords.length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <span className="flex items-center gap-1 text-xs font-semibold text-zinc-500">
-                <Tag className="h-3.5 w-3.5" />
-                High-Signal Search Phrases:
-              </span>
-              {niche.trendingKeywords.map((kw, kwIdx) => (
-                <span
-                  key={kwIdx}
-                  className="rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 text-xs text-zinc-700 shadow-xs"
-                >
-                  "{kw}"
+            {niche.trendingKeywords && niche.trendingKeywords.length > 0 && (
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <span className="flex items-center gap-1 font-mono text-[10px] tracking-[0.1em] text-neutral-500 uppercase">
+                  <Tag className="h-3.5 w-3.5" />
+                  High-signal phrases:
                 </span>
-              ))}
-            </div>
-          )}
-
-          {/* Market Overview & Blueprint */}
-          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
-            <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs">
-              <div className="flex items-center gap-2 font-bold text-zinc-900">
-                <AlertCircle className="h-5 w-5 text-[#ff4500]" />
-                Market Friction Overview
+                {niche.trendingKeywords.map((kw, kwIdx) => (
+                  <span
+                    key={kwIdx}
+                    className="rounded-full border border-neutral-200 bg-white px-2.5 py-0.5 text-xs text-neutral-700"
+                  >
+                    &ldquo;{kw}&rdquo;
+                  </span>
+                ))}
               </div>
-              <p className="mt-3 text-sm leading-relaxed text-zinc-600">
-                {niche.marketOverview}
-              </p>
-            </div>
+            )}
+          </header>
 
-            <div className="rounded-3xl border border-orange-200 bg-linear-to-br from-orange-50/80 to-amber-50/40 p-6 shadow-xs">
-              <div className="flex items-center gap-2 font-bold text-orange-950">
-                <Sparkles className="h-5 w-5 text-[#ff4500]" />
-                Recommended SaaS Blueprint
+          <section className="border-b border-[#e5e5e5] px-5 py-10 sm:px-10">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="rounded-2xl border border-neutral-200 bg-white p-5 sm:p-6">
+                <h2 className="font-display flex items-center gap-2 text-xl font-medium text-neutral-900">
+                  <AlertCircle className="h-5 w-5 text-[#c2410c]" />
+                  Market friction overview
+                </h2>
+                <p className="mt-3 text-sm leading-relaxed text-neutral-600">
+                  {niche.marketOverview}
+                </p>
               </div>
-              <p className="mt-3 text-sm leading-relaxed font-medium text-orange-950/90">
-                {niche.solutionBlueprint}
-              </p>
+              <div className="rounded-2xl border border-orange-200 bg-orange-50/60 p-5 sm:p-6">
+                <h2 className="font-display flex items-center gap-2 text-xl font-medium text-neutral-900">
+                  <Sparkles className="h-5 w-5 text-[#c2410c]" />
+                  Recommended SaaS blueprint
+                </h2>
+                <p className="mt-3 text-sm leading-relaxed font-medium text-neutral-700">
+                  {niche.solutionBlueprint}
+                </p>
+              </div>
             </div>
-          </div>
+          </section>
 
-          {/* Extracted Reddit Pain Points */}
-          <div className="mt-10">
-            <h2 className="text-xl font-bold tracking-tight text-zinc-900">
-              Extracted Reddit Pain Points ({niche.topPainPoints.length})
+          <section className="border-b border-[#e5e5e5] px-5 py-10 sm:px-10">
+            <div className="flex items-center gap-2">
+              <span className={cn(iconTile, "bg-orange-400 text-neutral-900")}>
+                <Flame className="size-2.5" strokeWidth={2.5} />
+              </span>
+              <span className="text-xs font-medium text-neutral-600">
+                Extracted Reddit pain points ({niche.topPainPoints.length})
+              </span>
+            </div>
+            <h2 className="font-display mt-3 text-2xl leading-tight font-medium text-neutral-900 sm:text-3xl">
+              What buyers are actually complaining about
             </h2>
 
-            <div className="mt-4 space-y-4">
+            <div className="mt-6 space-y-4">
               {niche.topPainPoints.map((pt, idx) => (
-                <div
+                <article
                   key={idx}
-                  className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs"
+                  className="rounded-2xl border border-neutral-200 bg-white p-5 sm:p-6"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-base font-bold text-zinc-900">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <h3 className="font-display max-w-2xl text-lg leading-snug font-medium text-neutral-900">
                       {pt.title}
                     </h3>
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-700">
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 font-mono text-[11px] text-neutral-600">
                         r/{pt.sourceSubreddit}
                       </span>
-                      <span className="rounded-md bg-orange-100 px-2 py-0.5 text-xs font-bold text-[#ff4500]">
-                        Pain: {pt.painIntensity}/10
+                      <span className="rounded-md border border-orange-200 bg-orange-50 px-2 py-0.5 text-[11px] font-medium text-[#c2410c]">
+                        Pain {pt.painIntensity}/10
                       </span>
                     </div>
                   </div>
 
-                  <p className="mt-2 text-sm leading-relaxed text-zinc-600">
+                  <p className="mt-3 text-sm leading-relaxed text-neutral-600">
                     {pt.body}
                   </p>
 
-                  {/* Quote from Reddit */}
-                  <div className="mt-4 rounded-xl border-l-4 border-[#ff4500] bg-zinc-50 p-3 text-xs text-zinc-700 italic">
-                    "{pt.sampleQuote}"
-                  </div>
+                  <blockquote className="mt-4 rounded-r-xl border-l-2 border-[#c2410c] bg-neutral-50 p-3 text-sm text-neutral-700 italic">
+                    &ldquo;{pt.sampleQuote}&rdquo;
+                  </blockquote>
 
-                  {/* Willingness to pay quote */}
                   {pt.willingnessToPayQuote && (
-                    <div className="mt-3 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-900">
-                      <DollarSign className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    <div className="mt-3 flex items-start gap-2 rounded-xl border border-neutral-200 bg-neutral-50 p-3 text-xs font-medium text-neutral-700">
+                      <DollarSign className="mt-0.5 h-4 w-4 shrink-0 text-[#1c6b30]" />
                       <span>
-                        <strong>Budget Signal:</strong> "
-                        {pt.willingnessToPayQuote}"
+                        <strong className="text-neutral-900">
+                          Budget signal:
+                        </strong>{" "}
+                        &ldquo;{pt.willingnessToPayQuote}&rdquo;
                       </span>
                     </div>
                   )}
 
-                  {/* Solutions tried */}
                   {pt.triedSolutions.length > 0 && (
-                    <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-                      <span className="font-semibold text-zinc-700">
-                        Failed / Incomplete Workarounds:
+                    <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs">
+                      <span className="font-medium text-neutral-700">
+                        Failed workarounds:
                       </span>
                       {pt.triedSolutions.map((sol, sIdx) => (
                         <span
                           key={sIdx}
-                          className="rounded-md bg-zinc-100 px-2 py-0.5 text-zinc-600"
+                          className="rounded-md border border-neutral-200 bg-white px-2 py-0.5 text-neutral-600"
                         >
                           {sol}
                         </span>
                       ))}
                     </div>
                   )}
-                </div>
+                </article>
               ))}
             </div>
-          </div>
+          </section>
 
-          {/* Related Niches Section */}
-          {(() => {
-            const related = getRelatedNiches(niche.slug, 3);
-            if (related.length === 0) return null;
-            return (
-              <div className="mt-14">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-bold tracking-tight text-zinc-900">
-                    Related Pre-Mined Niches
-                  </h3>
-                  <Link
-                    href="/niches"
-                    className="text-xs font-semibold text-[#ff4500] hover:underline"
-                  >
-                    View All {getAllPreminedNiches().length} Niches &rarr;
-                  </Link>
-                </div>
-                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  {related.map((rel) => (
-                    <Link
-                      key={rel.slug}
-                      href={`/niches/${rel.slug}`}
-                      className="group flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-orange-300 hover:shadow-md"
-                    >
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                          {rel.category}
-                        </span>
-                        <h4 className="mt-1.5 text-sm font-bold text-zinc-900 group-hover:text-[#ff4500]">
-                          {rel.title}
-                        </h4>
-                        <p className="mt-1 line-clamp-2 text-xs text-zinc-600">
-                          {rel.tagline}
-                        </p>
-                      </div>
-                      <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3 text-xs font-semibold">
-                        <span className="flex items-center gap-1 text-[#ff4500]">
-                          <Flame className="h-3 w-3 fill-[#ff4500]" />
-                          {rel.opportunityScore}/100
-                        </span>
-                        <span className="flex items-center text-zinc-500 group-hover:text-[#ff4500]">
-                          Explore <ArrowRight className="ml-1 h-3 w-3" />
-                        </span>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
+          {related.length > 0 && (
+            <section className="border-b border-[#e5e5e5] px-5 py-10 sm:px-10">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-2xl font-medium text-neutral-900">
+                  Related pre-mined niches
+                </h2>
+                <Link
+                  href="/niches"
+                  className="inline-flex items-center gap-1 rounded-sm text-xs font-medium text-[#c2410c] hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-[#c2410c] focus-visible:ring-offset-2 focus-visible:outline-none"
+                >
+                  View all {getAllPreminedNiches().length} niches
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
               </div>
-            );
-          })()}
+              <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                {related.map((rel) => (
+                  <Link
+                    key={rel.slug}
+                    href={`/niches/${rel.slug}`}
+                    className="group flex flex-col justify-between rounded-2xl border border-neutral-200 bg-white p-5 transition-colors hover:border-neutral-400 focus-visible:ring-2 focus-visible:ring-[#c2410c] focus-visible:ring-offset-2 focus-visible:outline-none"
+                  >
+                    <div>
+                      <span className="font-mono text-[10px] tracking-[0.1em] text-neutral-500 uppercase">
+                        {rel.category}
+                      </span>
+                      <h3 className="font-display mt-1.5 text-base leading-snug font-medium text-neutral-900 group-hover:text-[#c2410c]">
+                        {rel.title}
+                      </h3>
+                      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-neutral-500">
+                        {rel.tagline}
+                      </p>
+                    </div>
+                    <div className="mt-4 flex items-center justify-between border-t border-neutral-200 pt-3 text-xs">
+                      <span className="flex items-center gap-1 font-medium text-[#c2410c]">
+                        <Flame className="h-3 w-3 fill-[#c2410c]" />
+                        {rel.opportunityScore}/100
+                      </span>
+                      <span className="flex items-center gap-1 text-neutral-500 group-hover:text-neutral-900">
+                        Explore <ArrowRight className="h-3 w-3" />
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
 
-          {/* Action Banner */}
-          <div className="mt-12 rounded-3xl bg-zinc-900 p-8 text-center text-white shadow-xl">
-            <h3 className="text-2xl font-extrabold tracking-tight">
-              Ready to Mine Your Specific SaaS Idea?
-            </h3>
-            <p className="mx-auto mt-2 max-w-xl text-sm text-zinc-300">
-              Run a live scan across Reddit in seconds. New free accounts get 2
-              free starter scans every month.
-            </p>
-            <div className="mt-6 flex justify-center gap-4">
-              <Link href="/dashboard/search">
-                <Button className="rounded-full bg-[#ff4500] px-8 py-5 font-bold text-white shadow-md hover:bg-[#e03d00]">
-                  <Search className="mr-2 h-4 w-4" />
-                  Mine Custom Reddit Keywords
-                </Button>
+          <section className="px-5 py-12 sm:px-10 sm:py-14">
+            <CtaCard
+              icon={<Search />}
+              title="Ready to mine your specific SaaS idea?"
+              description="Run a live scan across Reddit and turn the strongest problem into a build spec for your coding agent. Start with one free sample scan. No credit card required."
+            >
+              <Link
+                href="/sign-up?next=%2Fdashboard%2Fsearch"
+                className={cn(primaryBtn, "h-10")}
+              >
+                <Search className="size-4" />
+                Mine custom keywords
               </Link>
-            </div>
-          </div>
-        </div>
+              <Link href="/sample-report" className={cn(secondaryBtn, "h-10")}>
+                View a sample report
+              </Link>
+            </CtaCard>
+          </section>
+        </GridSection>
       </main>
 
+      <NewsletterSignup source="niches" />
       <Footer />
     </div>
   );

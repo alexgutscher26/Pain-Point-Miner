@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { captureException } from "@/lib/error-tracker";
 
 export type ApiErrorCode =
   | "UNAUTHORIZED"
@@ -58,6 +59,18 @@ export function apiError(
   correlationId?: string,
   extraHeaders?: Record<string, string>,
 ) {
+  const id = resolveCorrelationId(correlationId);
+  if (status >= 500) {
+    void captureException(new Error(message), {
+      source: "api",
+      requestId: id,
+      extra: {
+        status,
+        code,
+        ...(details !== undefined ? { details } : {}),
+      },
+    });
+  }
   return apiJson(
     {
       code,
@@ -65,7 +78,7 @@ export function apiError(
       ...(details !== undefined ? { details } : {}),
     } satisfies ApiErrorBody,
     status,
-    correlationId,
+    id,
     extraHeaders,
   );
 }

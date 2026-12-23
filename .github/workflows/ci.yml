@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   pull_request:
 
 permissions:
@@ -23,6 +23,12 @@ jobs:
 
       - name: Install dependencies
         run: bun install
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Typecheck
+        run: bun run typecheck
 
       - name: Run logic tests with coverage
         run: bun run vitest run --coverage

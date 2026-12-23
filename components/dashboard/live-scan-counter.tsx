@@ -9,6 +9,8 @@ import {
   Layers,
 } from "lucide-react";
 import { type MiningPhase } from "@/hooks/use-mining-stream";
+import { cn } from "@/lib/utils";
+import { iconTile } from "@/components/landing/primitives";
 
 export interface LiveScanCounterProps {
   postsFetched: number;
@@ -31,39 +33,50 @@ export function LiveScanCounter({
   progress,
   className = "",
 }: LiveScanCounterProps) {
+  void progress;
   const isScanning = phase === "scanning" || phase === "running";
   const isExtracting = phase === "extracting";
   const isClustering = phase === "clustering";
   const isDone = phase === "completed";
 
   return (
-    <div className={`space-y-4 ${className}`}>
+    <div className={cn("space-y-5", className)}>
       {/* Live Counter Grid */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {/* Card 1: Posts Scanned */}
-        <div className="relative overflow-hidden rounded-xl border border-white/10 bg-[#161616] p-4 shadow-sm transition-all">
-          <div className="mb-1 flex items-center justify-between text-xs text-zinc-400">
-            <span className="font-mono text-[10px] font-bold tracking-wider uppercase">
-              Posts Scanned
-            </span>
-            <div className="flex items-center gap-1.5">
-              {isScanning && (
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#ff4500] opacity-75"></span>
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#ff4500]"></span>
-                </span>
-              )}
-              <Search className="h-3.5 w-3.5 text-zinc-500" />
+        <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className={cn(iconTile, "bg-blue-400 text-blue-900")}>
+                <Search className="size-2.5" strokeWidth={2.5} />
+              </span>
+              <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                Posts scanned
+              </span>
             </div>
+            <span
+              className={cn(
+                iconTile,
+                "size-8 rounded-lg bg-blue-400 text-blue-900",
+              )}
+            >
+              <Search className="size-4" strokeWidth={2.5} />
+            </span>
           </div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="font-mono text-2xl font-black text-white tabular-nums">
+          <div className="mt-4 flex items-baseline gap-1.5">
+            <span className="font-mono text-[28px] leading-none font-medium tracking-[-0.03em] text-[#c2410c] tabular-nums">
               {postsFetched.toLocaleString()}
             </span>
-            <span className="text-[11px] font-medium text-zinc-500">posts</span>
+            <span className="text-sm text-neutral-500">posts</span>
           </div>
-          <div className="mt-1 flex items-center gap-1 font-mono text-[10px] text-zinc-400">
-            <Radio className="h-2.5 w-2.5 text-[#ff4500]" />
+          <div className="mt-3 flex items-center gap-1.5 text-sm text-neutral-500">
+            {isScanning && (
+              <span className="relative flex size-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#c2410c] opacity-75" />
+                <span className="relative inline-flex size-1.5 rounded-full bg-[#c2410c]" />
+              </span>
+            )}
+            <Radio className="size-3.5 text-neutral-400" />
             <span>
               {isScanning
                 ? "Live stream active"
@@ -75,72 +88,104 @@ export function LiveScanCounter({
         </div>
 
         {/* Card 2: Filtered Noise */}
-        <div className="relative overflow-hidden rounded-xl border border-white/10 bg-[#161616] p-4 shadow-sm transition-all">
-          <div className="mb-1 flex items-center justify-between text-xs text-zinc-400">
-            <span className="font-mono text-[10px] font-bold tracking-wider uppercase">
-              Filtered Noise
+        <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className={cn(iconTile, "bg-purple-400 text-purple-900")}>
+                <Filter className="size-2.5" strokeWidth={2.5} />
+              </span>
+              <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                Filtered noise
+              </span>
+            </div>
+            <span
+              className={cn(
+                iconTile,
+                "size-8 rounded-lg bg-purple-400 text-purple-900",
+              )}
+            >
+              <Filter className="size-4" strokeWidth={2.5} />
             </span>
-            <Filter className="h-3.5 w-3.5 text-zinc-500" />
           </div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="font-mono text-2xl font-black text-zinc-300 tabular-nums">
+          <div className="mt-4 flex items-baseline gap-1.5">
+            <span className="font-mono text-[28px] leading-none font-medium tracking-[-0.03em] text-[#c2410c] tabular-nums">
               {postsSkipped.toLocaleString()}
             </span>
-            <span className="text-[11px] font-medium text-zinc-500">
-              skipped
-            </span>
+            <span className="text-sm text-neutral-500">skipped</span>
           </div>
-          <p className="mt-1 font-mono text-[10px] text-zinc-400">
-            Deleted & low-relevance
+          <p className="mt-3 text-sm leading-relaxed text-neutral-500">
+            Deleted &amp; low-relevance
           </p>
         </div>
 
         {/* Card 3: Comments & Threads */}
-        <div className="relative overflow-hidden rounded-xl border border-white/10 bg-[#161616] p-4 shadow-sm transition-all">
-          <div className="mb-1 flex items-center justify-between text-xs text-zinc-400">
-            <span className="font-mono text-[10px] font-bold tracking-wider uppercase">
-              Discussions
-            </span>
-            <div className="flex items-center gap-1.5">
-              {isExtracting && (
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-500 opacity-75"></span>
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-blue-500"></span>
-                </span>
-              )}
-              <MessageSquare className="h-3.5 w-3.5 text-zinc-500" />
+        <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className={cn(iconTile, "bg-green-400 text-green-900")}>
+                <MessageSquare className="size-2.5" strokeWidth={2.5} />
+              </span>
+              <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                Discussions
+              </span>
             </div>
+            <span
+              className={cn(
+                iconTile,
+                "size-8 rounded-lg bg-green-400 text-green-900",
+              )}
+            >
+              <MessageSquare className="size-4" strokeWidth={2.5} />
+            </span>
           </div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="font-mono text-2xl font-black text-blue-400 tabular-nums">
+          <div className="mt-4 flex items-baseline gap-1.5">
+            <span className="font-mono text-[28px] leading-none font-medium tracking-[-0.03em] text-[#c2410c] tabular-nums">
               {commentsFetched.toLocaleString()}
             </span>
-            <span className="text-[11px] font-medium text-zinc-500">
-              comments
+            <span className="text-sm text-neutral-500">comments</span>
+          </div>
+          <div className="mt-3 flex items-center gap-1.5 text-sm leading-relaxed text-neutral-500">
+            {isExtracting && (
+              <span className="relative flex size-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#c2410c] opacity-75" />
+                <span className="relative inline-flex size-1.5 rounded-full bg-[#c2410c]" />
+              </span>
+            )}
+            <span>
+              {isExtracting
+                ? "Traversing comment trees"
+                : "Deep trees analyzed"}
             </span>
           </div>
-          <p className="mt-1 font-mono text-[10px] text-zinc-400">
-            {isExtracting ? "Traversing comment trees" : "Deep trees analyzed"}
-          </p>
         </div>
 
         {/* Card 4: Discovered Pain Points */}
-        <div className="relative overflow-hidden rounded-xl border border-[#ff4500]/30 bg-[#1e130f] p-4 shadow-sm transition-all">
-          <div className="mb-1 flex items-center justify-between text-xs text-zinc-400">
-            <span className="font-mono text-[10px] font-bold tracking-wider text-amber-400 uppercase">
-              Pain Points
+        <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className={cn(iconTile, "bg-orange-400 text-neutral-900")}>
+                <Sparkles className="size-2.5" strokeWidth={2.5} />
+              </span>
+              <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                Pain points
+              </span>
+            </div>
+            <span
+              className={cn(
+                iconTile,
+                "size-8 rounded-lg bg-orange-400 text-neutral-900",
+              )}
+            >
+              <Sparkles className="size-4" strokeWidth={2.5} />
             </span>
-            <Sparkles className="h-3.5 w-3.5 text-[#ff4500]" />
           </div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="font-mono text-2xl font-black text-[#ff8a57] tabular-nums">
+          <div className="mt-4 flex items-baseline gap-1.5">
+            <span className="font-mono text-[28px] leading-none font-medium tracking-[-0.03em] text-[#c2410c] tabular-nums">
               {painPointCount.toLocaleString()}
             </span>
-            <span className="text-[11px] font-medium text-amber-500/80">
-              insights
-            </span>
+            <span className="text-sm text-neutral-500">insights</span>
           </div>
-          <p className="mt-1 font-mono text-[10px] text-amber-300/70">
+          <p className="mt-3 text-sm leading-relaxed text-neutral-500">
             {isClustering ? "Clustering themes..." : "High-conviction gaps"}
           </p>
         </div>
@@ -148,13 +193,17 @@ export function LiveScanCounter({
 
       {/* Per-Subreddit Breakdown Pills */}
       {subreddits.length > 0 && (
-        <div className="rounded-xl border border-white/10 bg-[#131313] p-3.5">
-          <div className="mb-2 flex items-center justify-between">
-            <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
-              <Layers className="h-3 w-3 text-[#ff4500]" />
-              <span>Target Communities ({subreddits.length})</span>
+        <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className={cn(iconTile, "bg-purple-400 text-purple-900")}>
+                <Layers className="size-2.5" strokeWidth={2.5} />
+              </span>
+              <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                Target communities ({subreddits.length})
+              </span>
             </div>
-            <span className="font-mono text-[10px] text-zinc-400">
+            <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
               {phase === "completed" ? "All scanned" : "Live ingestion"}
             </span>
           </div>
@@ -162,12 +211,12 @@ export function LiveScanCounter({
             {subreddits.map((sub, idx) => (
               <span
                 key={sub}
-                className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-xs text-zinc-300"
+                className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2.5 py-1 font-mono text-xs text-neutral-700"
               >
-                <span className="text-[#ff4500]">r/</span>
+                <span className="text-neutral-400">r/</span>
                 <span>{sub}</span>
                 {isScanning && idx === 0 && (
-                  <span className="ml-0.5 h-1.5 w-1.5 animate-pulse rounded-full bg-[#ff4500]" />
+                  <span className="ml-0.5 size-1.5 animate-pulse rounded-full bg-[#c2410c]" />
                 )}
               </span>
             ))}

@@ -12,6 +12,10 @@ import { dash, sentinel } from "@better-auth/infra";
 import { stripe as stripePlugin } from "@better-auth/stripe";
 import Stripe from "stripe";
 import { db } from "./db";
+import {
+  recordSignupAttribution,
+  trackOAuthSignupCompleted,
+} from "./signup-attribution";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -72,6 +76,20 @@ export const auth = betterAuth({
       ltdTier: { type: "string" },
       ltdPricePaid: { type: "number" },
       stripeCustomerId: { type: "string" },
+    },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (createdUser, ctx) => {
+          const cookieHeader = ctx?.headers?.get("cookie") ?? null;
+          const attribution = await recordSignupAttribution(
+            createdUser.id,
+            cookieHeader,
+          );
+          trackOAuthSignupCompleted(ctx?.path, attribution, ctx?.params?.id);
+        },
+      },
     },
   },
   ...(githubOAuthEnabled

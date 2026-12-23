@@ -13,11 +13,15 @@ import {
   isDepthAllowed,
   calculateMiningCost,
   getPurchasedCreditsBalance,
+  resolveByokApiKey,
 } from "@/lib/plan-gating";
 
 import { resolvePlanContext } from "@/lib/plan-resolver";
 import { DEFAULT_TIME_WINDOW, normalizeTimeWindow } from "@/lib/time-window";
 import { validateCustomPatternRegex } from "@/lib/reddit";
+import { trackServerFunnelEvent } from "@/lib/funnel";
+import { BILLING_AUDIT_EVENTS, recordBillingAuditEvent } from "@/lib/audit-log";
+import { logger } from "@/lib/logger";
 
 const KEYWORD_MIN_LENGTH = 2;
 const KEYWORD_MAX_LENGTH = 120;
@@ -169,6 +173,32 @@ const searchPayloadSchema = z.object({
     .enum(["24h", "7d", "30d", "90d"])
     .optional()
     .default(DEFAULT_TIME_WINDOW),
+  flairs: z
+    .union([z.array(z.string()), z.string()])
+    .optional()
+    .default([])
+    .transform((value) => {
+      const raw = Array.isArray(value) ? value : value ? value.split(",") : [];
+      const seen = new Set<string>();
+      const result: string[] = [];
+      for (const item of raw) {
+        const clean = item.trim();
+        if (!clean) continue;
+        const key = clean.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        result.push(clean);
+      }
+      return result;
+    })
+    .pipe(
+      z
+        .array(z.string().max(64, "Flair must be at most 64 characters"))
+        .max(10, "Too many flair filters (max 10)"),
+    ),
+  botAccountFilter: z.boolean().optional().default(true),
+  includeSavedReplies: z.boolean().optional().default(true),
+  skipLinkOnlyPosts: z.boolean().optional().default(true),
 });
 
 const idempotencyKeySchema = z
@@ -211,7 +241,7 @@ function resolveFallbackSubreddits(locale: string, count: number) {
  * @throws Error If an internal error occurs during the processing of the request.
  */
 export async function POST(req: Request) {
-  const authContext = await requireApiContext(req);
+  const authContext = await requireApiContext(req, { allowApiKey: true });
   if (!authContext.ok) {
     return authContext.response;
   }
@@ -260,28 +290,37 @@ export async function POST(req: Request) {
       );
     }
 
-    const { keyword, subreddits, customPatterns, miningDepth, timeWindow } =
-      parsedPayload.data;
+    const {
+      keyword,
+      subreddits,
+      customPatterns,
+      miningDepth,
+      timeWindow,
+      flairs,
+      botAccountFilter,
+      includeSavedReplies,
+      skipLinkOnlyPosts,
+    } = parsedPayload.data;
     const planContext = await resolvePlanContext({
       userId,
       email: userEmail,
       requestHeaders: req.headers,
     });
+    const plan = planContext.plan;
+    const entitlements = getPlanEntitlements(plan);
 
     const userPrefs = await db.query.userPreferences.findFirst({
       where: eq(userPreferences.userId, userId),
       columns: { customApiKey: true },
     });
-    const isByok = Boolean(userPrefs?.customApiKey?.trim());
-
-    const plan = planContext.plan;
-    const entitlements = getPlanEntitlements(plan);
+    // BYOK is a paid-plan feature. Ignore saved keys on the free starter plan.
+    const isByok = Boolean(resolveByokApiKey(plan, userPrefs?.customApiKey));
 
     if (!isByok && !isDepthAllowed(plan, miningDepth)) {
       return apiError(
         403,
         "PLAN_UPGRADE_REQUIRED",
-        `Your ${plan} plan does not include ${miningDepth} mining depth. Upgrade to continue or use BYOK.`,
+        `Your ${plan} plan does not include ${miningDepth} mining depth. Upgrade to continue.`,
         {
           plan,
           allowedMiningDepths: entitlements.allowedMiningDepths,
@@ -302,8 +341,8 @@ export async function POST(req: Request) {
           403,
           "PLAN_LIMIT_REACHED",
           plan === "starter"
-            ? `You have used your ${entitlements.monthlyScans} free monthly scans. Upgrade to Pro, top-up credits, or add your OpenRouter API key in Settings to keep mining.`
-            : `You have reached your monthly scan limit (${entitlements.monthlyScans}) for the ${plan} plan. Top-up credits or upgrade to continue.`,
+            ? `You have used your ${entitlements.monthlyScans} free monthly scan credit. Upgrade to Pro or top-up credits to keep mining.`
+            : `You have reached your monthly scan credit limit (${entitlements.monthlyScans}) for the ${plan} plan. Top-up credits or upgrade to continue.`,
           {
             plan,
             monthlyScansUsed,
@@ -452,6 +491,11 @@ export async function POST(req: Request) {
         );
         const isSameTimeWindow =
           normalizeTimeWindow(latestMatchingScraper.timeWindow) === timeWindow;
+        const isSameFilters =
+          arraysEqual(latestMatchingScraper.flairFilters, flairs) &&
+          latestMatchingScraper.botAccountFilter === botAccountFilter &&
+          latestMatchingScraper.includeSavedReplies === includeSavedReplies &&
+          latestMatchingScraper.skipLinkOnlyPosts === skipLinkOnlyPosts;
 
         if (
           isWithinDuplicateWindow &&
@@ -459,7 +503,8 @@ export async function POST(req: Request) {
           isSameDepth &&
           isSameSubreddits &&
           isSamePatterns &&
-          isSameTimeWindow
+          isSameTimeWindow &&
+          isSameFilters
         ) {
           const latestRun = latestMatchingScraper.scraperRuns?.[0];
           return {
@@ -481,6 +526,10 @@ export async function POST(req: Request) {
         customPatterns: patterns,
         miningDepth,
         timeWindow,
+        flairFilters: flairs,
+        botAccountFilter,
+        includeSavedReplies,
+        skipLinkOnlyPosts,
         userId,
         workspaceId,
         updatedAt: new Date(),
@@ -497,14 +546,23 @@ export async function POST(req: Request) {
         userId,
         workspaceId,
         requestId: correlationId,
+        flairs,
+        botAccountFilter,
+        includeSavedReplies,
+        skipLinkOnlyPosts,
         maxPostsPerSubreddit:
           miningDepth === "advanced" ? 400 : miningDepth === "deep" ? 250 : 120, // Keep these high for actual results
         processingLimit:
           miningDepth === "advanced" ? 50 : miningDepth === "deep" ? 25 : 6,
       }).catch((error) => {
-        console.error(
-          `Async mining run failed for scraper ${scraperId}:`,
-          error,
+        logger.error(
+          {
+            event: "mining.async_run_failed",
+            scraperId,
+            requestId: correlationId,
+            error: error instanceof Error ? error.message : String(error),
+          },
+          "Async mining run failed",
         );
       });
 
@@ -525,6 +583,47 @@ export async function POST(req: Request) {
         )
       : { result: await executeSearch(), replayed: false };
 
+    if (!result.result.duplicate && !result.replayed) {
+      await recordBillingAuditEvent({
+        event: BILLING_AUDIT_EVENTS.SCAN_STARTED,
+        userId,
+        actorId: userId,
+        actorType:
+          authContext.context.authType === "api_key" ? "api_key" : "user",
+        workspaceId,
+        requestId: correlationId,
+        source:
+          authContext.context.authType === "api_key" ? "api_key" : "session",
+        resourceType: "scraper",
+        resourceId: result.result.scraperId,
+        credits: isByok ? 0 : calculateMiningCost(miningDepth),
+        metadata: {
+          keyword,
+          miningDepth,
+          timeWindow,
+          subreddits: targetSubreddits.length,
+          ...(flairs.length > 0 ? { flairs } : {}),
+          botAccountFilter,
+          includeSavedReplies,
+          skipLinkOnlyPosts,
+          plan,
+          isByok,
+        },
+      });
+      trackServerFunnelEvent(
+        "scan_started",
+        {
+          userId,
+          scraperId: result.result.scraperId,
+          miningDepth,
+          subreddits: targetSubreddits.length,
+          plan,
+          timeWindow,
+        },
+        { path: "/api/search", source: "api" },
+      );
+    }
+
     const response = apiJson(result.result, 200, correlationId);
     response.headers.set(
       "x-idempotency-replayed",
@@ -532,7 +631,14 @@ export async function POST(req: Request) {
     );
     return response;
   } catch (error) {
-    console.error("Search API Error:", error);
+    logger.error(
+      {
+        event: "search.api_error",
+        requestId: correlationId,
+        error: error instanceof Error ? error.message : String(error),
+      },
+      "Search API Error",
+    );
     return apiError(
       500,
       "INTERNAL_SERVER_ERROR",

@@ -13,12 +13,13 @@ import {
 import { cn } from "@/lib/utils";
 import { primaryBtn } from "@/components/landing/primitives";
 import { completeOnboardingAction } from "../actions";
+import { getSafeNextPath } from "@/lib/auth-redirect";
 
 const BENEFITS = [
   {
     icon: Target,
     label: "Your subreddits are being monitored for pain points",
-    tint: "bg-orange-400 text-orange-900",
+    tint: "bg-orange-400 text-neutral-900",
   },
   {
     icon: Lightbulb,
@@ -41,29 +42,30 @@ export default function OnboardingCelebration() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const niche = searchParams.get("niche");
+  const nextPath = getSafeNextPath(searchParams.get("next"), "/dashboard");
   const [countdown, setCountdown] = useState(5);
 
   useEffect(() => {
     if (countdown <= 0) {
       completeOnboardingAction().then(() => {
-        router.push("/dashboard");
+        router.push(nextPath);
       });
       return;
     }
     const timer = setTimeout(() => setCountdown((c) => c - 1), 1000);
     return () => clearTimeout(timer);
-  }, [countdown, router]);
+  }, [countdown, nextPath, router]);
 
   const handleDashNow = async () => {
     await completeOnboardingAction();
-    router.push("/dashboard");
+    router.push(nextPath);
   };
 
   return (
     <div>
       {/* Hero */}
       <div className="flex flex-col items-center gap-5 text-center">
-        <div className="flex size-14 items-center justify-center rounded-2xl border border-black/5 bg-orange-400 text-orange-900">
+        <div className="flex size-14 items-center justify-center rounded-2xl border border-black/5 bg-orange-400 text-neutral-900">
           <Sparkles className="size-6" />
         </div>
 
@@ -71,7 +73,7 @@ export default function OnboardingCelebration() {
           <span className="text-xs font-medium text-neutral-600">
             Onboarding complete
           </span>
-          <h1 className="mt-3 font-display text-4xl leading-[1.15] font-medium text-balance text-neutral-900 sm:text-5xl">
+          <h1 className="font-display mt-3 text-4xl leading-[1.15] font-medium text-balance text-neutral-900 sm:text-5xl">
             You&apos;re all set{niche ? ` for ${niche}` : ""}!
           </h1>
           <p className="mx-auto mt-4 max-w-md text-base text-pretty text-neutral-500 sm:text-lg">
@@ -117,9 +119,7 @@ export default function OnboardingCelebration() {
           <ArrowRight className="size-4" />
         </button>
 
-        <p className="text-xs text-neutral-500">
-          Redirecting in {countdown}s
-        </p>
+        <p className="text-xs text-neutral-500">Redirecting in {countdown}s</p>
       </div>
     </div>
   );

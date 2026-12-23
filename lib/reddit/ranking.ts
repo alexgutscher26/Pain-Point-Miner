@@ -83,6 +83,10 @@ export function scoreRedditPostRelevance(
 
   score += Math.min(20, Math.log10(Math.max(1, post.score) + 1) * 8);
   score += Math.min(25, Math.log10(Math.max(1, post.num_comments) + 1) * 12);
+  // Awards are a strong signal of community validation.
+  if ((post.awards ?? 0) > 0) {
+    score += Math.min(12, Math.log10(post.awards! + 1) * 8);
+  }
 
   const ageHours = Math.max(
     0,

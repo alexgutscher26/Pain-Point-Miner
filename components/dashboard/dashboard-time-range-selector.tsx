@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Clock } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { iconTile } from "@/components/landing/primitives";
 
 export type TimeRangeWindow = "24h" | "7d" | "30d" | "90d" | "1y" | "all";
 
@@ -45,13 +47,16 @@ export function DashboardTimeRangeSelector({
         : "30d";
 
   return (
-    <div
-      className={`flex items-center gap-1 rounded-xl border border-zinc-200 bg-white/80 p-1 shadow-2xs backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-900/80 ${className}`}
-    >
-      <div className="hidden items-center pr-1 pl-2 text-zinc-400 sm:flex">
-        <Clock className="h-3.5 w-3.5" />
-      </div>
-      <div className="flex items-center gap-0.5 overflow-x-auto">
+    <div className={cn("flex max-w-full items-center gap-2", className)}>
+      <span
+        className={cn(
+          iconTile,
+          "hidden size-6 shrink-0 rounded-md bg-blue-400 text-blue-900 sm:flex",
+        )}
+      >
+        <Clock className="size-3" strokeWidth={2.5} />
+      </span>
+      <div className="scrollbar-none flex items-center gap-1.5 overflow-x-auto">
         {TIME_RANGE_OPTIONS.map((opt) => {
           const isActive = activeWindow === opt.id;
           return (
@@ -59,11 +64,12 @@ export function DashboardTimeRangeSelector({
               key={opt.id}
               href={getHref(opt.id)}
               title={opt.subLabel}
-              className={`rounded-lg px-2.5 py-1 font-mono text-[11px] font-bold tracking-wider whitespace-nowrap uppercase transition-all sm:px-3 ${
+              className={cn(
+                "rounded-lg border px-3 py-2 text-sm leading-none font-medium whitespace-nowrap transition-colors duration-150",
                 isActive
-                  ? "bg-[#ff4500] text-white shadow-xs"
-                  : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
-              }`}
+                  ? "border-neutral-200 bg-white text-neutral-800 drop-shadow-xs"
+                  : "border-transparent bg-neutral-100 text-neutral-600 hover:text-neutral-800",
+              )}
             >
               {opt.label}
             </Link>

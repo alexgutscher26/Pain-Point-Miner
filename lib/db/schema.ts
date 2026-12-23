@@ -114,6 +114,14 @@ export const user = pgTable(
       precision: 3,
       mode: "date",
     }),
+    utmSource: text("utm_source"),
+    utmMedium: text("utm_medium"),
+    utmCampaign: text("utm_campaign"),
+    utmContent: text("utm_content"),
+    utmTerm: text("utm_term"),
+    signupReferrer: text("signup_referrer"),
+    signupLandingPath: text("signup_landing_path"),
+    attributionSource: text("attribution_source"),
   },
   (table) => [
     uniqueIndex("user_email_key").using(
@@ -371,6 +379,12 @@ export const scraper = pgTable(
       .default(sql`'{}'::text[]`),
     miningDepth: text().default("basic").notNull(),
     timeWindow: text().default("90d").notNull(),
+    flairFilters: text()
+      .array()
+      .default(sql`'{}'::text[]`),
+    botAccountFilter: boolean().default(true).notNull(),
+    includeSavedReplies: boolean().default(true).notNull(),
+    skipLinkOnlyPosts: boolean().default(true).notNull(),
     reportSaved: boolean().default(false).notNull(),
     reportCategory: text().default("Uncategorized").notNull(),
     reportSavedAt: timestamp({ precision: 3, mode: "date" }),
@@ -455,6 +469,12 @@ export const scraperPost = pgTable(
     subreddit: text(),
     commentCount: integer().default(0).notNull(),
     qualityScore: doublePrecision().default(0).notNull(),
+    flair: text(),
+    awards: integer().default(0).notNull(),
+    crosspostSubreddits: text()
+      .array()
+      .default(sql`'{}'::text[]`),
+    isCrosspost: boolean().default(false).notNull(),
     skipReason: text(),
     createdAt: timestamp({ precision: 3, mode: "date" })
       .default(sql`CURRENT_TIMESTAMP`)
@@ -1054,6 +1074,46 @@ export const userNotificationPreferences = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// API Key — hashed credentials for AI agents and programmatic access
+export const apiKey = pgTable(
+  "api_key",
+  {
+    id: text().primaryKey().notNull(),
+    name: text().notNull(),
+    keyPrefix: text("key_prefix").notNull(),
+    keyHash: text("key_hash").notNull(),
+    userId: text("user_id").notNull(),
+    requestCount: integer("request_count").default(0).notNull(),
+    rateLimitPerMinute: integer("rate_limit_per_minute").default(120).notNull(),
+    lastUsedAt: timestamp("last_used_at", { precision: 3, mode: "date" }),
+    revokedAt: timestamp("revoked_at", { precision: 3, mode: "date" }),
+    createdAt: timestamp("created_at", { precision: 3, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { precision: 3, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("api_key_keyHash_key").using(
+      "btree",
+      table.keyHash.asc().nullsLast().op("text_ops"),
+    ),
+    index("api_key_userId_idx").using(
+      "btree",
+      table.userId.asc().nullsLast().op("text_ops"),
+    ),
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [user.id],
+      name: "api_key_userId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // Scraper Run Event — per-phase timing/metrics for granular run observability
 // ---------------------------------------------------------------------------
 export const scraperRunEvent = pgTable(
@@ -1078,6 +1138,190 @@ export const scraperRunEvent = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Extraction Failure — dead-letter queue for failed AI extractions
+// ---------------------------------------------------------------------------
+export const extractionFailures = pgTable(
+  "extraction_failures",
+  {
+    id: text().primaryKey().notNull(),
+    userId: text("user_id").notNull(),
+    scraperId: text("scraper_id").notNull(),
+    workspaceId: text("workspace_id"),
+    runId: text("run_id"),
+    requestId: text("request_id"),
+    postId: text("post_id"),
+    subreddit: text(),
+    postTitle: text("post_title"),
+    postUrl: text("post_url"),
+    payload: jsonb().$type<Record<string, unknown>>(),
+    errorMessage: text("error_message").notNull(),
+    attemptCount: integer("attempt_count").default(1).notNull(),
+    /** pending = waiting for manual replay, replayed = handled. */
+    status: text().default("pending").notNull(),
+    createdAt: timestamp("created_at", { precision: 3, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { precision: 3, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    index("extraction_failures_status_createdAt_idx").on(
+      table.status,
+      table.createdAt,
+    ),
+    index("extraction_failures_userId_createdAt_idx").on(
+      table.userId,
+      table.createdAt,
+    ),
+    index("extraction_failures_runId_idx").on(table.runId),
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [user.id],
+      name: "extraction_failures_userId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.scraperId],
+      foreignColumns: [scraper.id],
+      name: "extraction_failures_scraperId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Billing Audit Log — structured trail for billing-affecting actions
+// ---------------------------------------------------------------------------
+export const billingAuditLog = pgTable(
+  "billing_audit_log",
+  {
+    id: text().primaryKey().notNull(),
+    event: text().notNull(),
+    userId: text("user_id").notNull(),
+    actorId: text("actor_id"),
+    actorType: text("actor_type").default("user").notNull(),
+    workspaceId: text("workspace_id"),
+    requestId: text("request_id"),
+    source: text(),
+    resourceType: text("resource_type"),
+    resourceId: text("resource_id"),
+    amountUsd: doublePrecision("amount_usd"),
+    credits: integer(),
+    planFrom: text("plan_from"),
+    planTo: text("plan_to"),
+    ltdTier: text("ltd_tier"),
+    metadata: jsonb().$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { precision: 3, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    index("billing_audit_log_userId_createdAt_idx").on(
+      table.userId,
+      table.createdAt,
+    ),
+    index("billing_audit_log_event_createdAt_idx").on(
+      table.event,
+      table.createdAt,
+    ),
+    index("billing_audit_log_requestId_idx").on(table.requestId),
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [user.id],
+      name: "billing_audit_log_userId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Ops Alert Log — recorded admin notifications for threshold breaches
+// ---------------------------------------------------------------------------
+export const opsAlertLog = pgTable(
+  "ops_alert_log",
+  {
+    id: text().primaryKey().notNull(),
+    alertType: text("alert_type").notNull(),
+    severity: text().default("warning").notNull(),
+    windowStart: timestamp("window_start", {
+      precision: 3,
+      mode: "date",
+    }).notNull(),
+    windowEnd: timestamp("window_end", {
+      precision: 3,
+      mode: "date",
+    }).notNull(),
+    observedRate: doublePrecision("observed_rate").notNull(),
+    threshold: doublePrecision().notNull(),
+    errorCount: integer("error_count").default(0).notNull(),
+    totalCount: integer("total_count").default(0).notNull(),
+    message: text().notNull(),
+    notified: boolean().default(false).notNull(),
+    channels: text()
+      .array()
+      .default(sql`'{}'::text[]`),
+    metadata: jsonb().$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { precision: 3, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    index("ops_alert_log_alertType_createdAt_idx").on(
+      table.alertType,
+      table.createdAt,
+    ),
+    index("ops_alert_log_createdAt_idx").on(table.createdAt),
+  ],
+);
+
+export const savedReply = pgTable(
+  "saved_reply",
+  {
+    id: text().primaryKey().notNull(),
+    runId: text("run_id").notNull(),
+    userId: text("user_id").notNull(),
+    workspaceId: text("workspace_id"),
+    postId: text("post_id").notNull(),
+    subreddit: text(),
+    commentId: text("comment_id").notNull(),
+    parentId: text("parent_id"),
+    body: text().notNull(),
+    author: text(),
+    score: integer().default(0).notNull(),
+    permalink: text(),
+    depth: integer().default(0).notNull(),
+    createdUtc: integer("created_utc").notNull(),
+    createdAt: timestamp("created_at", { precision: 3, mode: "date" })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.runId],
+      foreignColumns: [scraperRun.id],
+      name: "saved_reply_run_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [user.id],
+      name: "saved_reply_user_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    index("saved_reply_run_id_idx").on(table.runId),
+    index("saved_reply_post_id_idx").on(table.postId),
+    index("saved_reply_subreddit_idx").on(table.subreddit),
+    index("saved_reply_score_idx").on(table.score),
   ],
 );
 

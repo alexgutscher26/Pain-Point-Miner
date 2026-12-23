@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { painPoint, painPointEmbedding } from "@/lib/db/schema";
 import { str, num } from "@/lib/env";
+import { logger } from "@/lib/logger";
 
 const EMBEDDING_MODEL = "openai/text-embedding-3-small";
 const EMBEDDING_PROVIDER = "openrouter";
@@ -137,8 +138,13 @@ export async function embedPainPoint(
   try {
     embedding = await generateEmbedding(text, apiKeyOverride);
   } catch (err) {
-    console.warn(
-      `[Embeddings] Remote embedding unavailable (${err instanceof Error ? err.message : String(err)}). Using local fallback embedding.`,
+    logger.warn(
+      {
+        event: "embeddings.local_fallback",
+        painPointId,
+        error: err instanceof Error ? err.message : String(err),
+      },
+      "Remote embedding unavailable; using local fallback embedding",
     );
     embedding = generateLocalFallbackEmbedding(text);
     provider = "local-hash";

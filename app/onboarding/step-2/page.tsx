@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { withNextParam } from "@/lib/auth-redirect";
 import {
   iconTile,
   primaryBtn,
@@ -92,7 +93,11 @@ const NICHE_SUBREDDITS: Record<
     },
   ],
   agency: [
-    { name: "freelance", subscribers: "950k", description: "Freelance community" },
+    {
+      name: "freelance",
+      subscribers: "950k",
+      description: "Freelance community",
+    },
     {
       name: "marketing",
       subscribers: "1.1m",
@@ -135,6 +140,7 @@ export default function OnboardingStep2() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const niche = searchParams.get("niche") || "saas";
+  const rawNext = searchParams.get("next");
   const [selected, setSelected] = useState<string[]>([]);
   const [search, setSearch] = useState("");
 
@@ -164,7 +170,9 @@ export default function OnboardingStep2() {
     if (selected.length > 0) {
       params.set("subreddits", selected.join(","));
     }
-    router.push(`/onboarding/step-3?${params.toString()}`);
+    router.push(
+      withNextParam(`/onboarding/step-3?${params.toString()}`, rawNext),
+    );
   };
 
   return (
@@ -177,7 +185,7 @@ export default function OnboardingStep2() {
           Step 2 of 3 · Communities
         </span>
       </div>
-      <h1 className="mt-3 font-display text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl">
+      <h1 className="font-display mt-3 text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl">
         Pick your subreddits
       </h1>
       <p className="mt-3 text-base text-pretty text-neutral-500 sm:text-lg">
@@ -279,7 +287,11 @@ export default function OnboardingStep2() {
       <div className="mt-10 flex flex-col-reverse items-stretch justify-between gap-4 border-t border-neutral-200 pt-6 sm:flex-row sm:items-center">
         <button
           type="button"
-          onClick={() => router.push(`/onboarding/step-1?niche=${niche}`)}
+          onClick={() =>
+            router.push(
+              withNextParam(`/onboarding/step-1?niche=${niche}`, rawNext),
+            )
+          }
           className="inline-flex cursor-pointer items-center justify-center gap-2 text-sm font-medium text-neutral-500 transition-colors hover:text-neutral-900"
         >
           <ArrowLeft className="size-3.5" />
@@ -292,7 +304,12 @@ export default function OnboardingStep2() {
             onClick={() => {
               const params = new URLSearchParams();
               if (niche) params.set("niche", niche);
-              router.push(`/onboarding/step-3?${params.toString()}`);
+              router.push(
+                withNextParam(
+                  `/onboarding/step-3?${params.toString()}`,
+                  rawNext,
+                ),
+              );
             }}
             className={cn(secondaryBtn, "h-10")}
           >

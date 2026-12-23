@@ -6,19 +6,18 @@ import {
   ArrowRight,
   ArrowLeft,
   Search,
-  Users,
-  Sliders,
   CheckCircle2,
   Lock,
   Clock,
-  Compass,
 } from "lucide-react";
 import { MINING_PRESETS, type MiningDepth } from "@/lib/mining-presets";
 import {
   getTimeWindowLabel,
+  TIME_WINDOWS,
   type TimeWindow,
 } from "@/lib/time-window";
 import { cn } from "@/lib/utils";
+import { primaryBtn, secondaryBtn } from "@/components/landing/primitives";
 
 export interface ScanWizardProps {
   keyword: string;
@@ -34,6 +33,14 @@ export interface ScanWizardProps {
   setTimeWindow: (tw: TimeWindow) => void;
   customPatterns: string;
   setCustomPatterns: (patterns: string) => void;
+  flairs?: string;
+  setFlairs?: (flairs: string) => void;
+  botAccountFilter?: boolean;
+  setBotAccountFilter?: (value: boolean) => void;
+  includeSavedReplies?: boolean;
+  setIncludeSavedReplies?: (value: boolean) => void;
+  skipLinkOnlyPosts?: boolean;
+  setSkipLinkOnlyPosts?: (value: boolean) => void;
   isSearching: boolean;
   onStartScan: () => void;
   allowedDepths?: MiningDepth[];
@@ -86,6 +93,9 @@ const COMMUNITY_BUNDLES = [
   },
 ];
 
+const inputClass =
+  "w-full rounded-lg border border-neutral-200 bg-white px-4 py-3 text-sm font-medium text-neutral-900 shadow-xs transition-all placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-4 focus:ring-neutral-200 focus:outline-none";
+
 export function ScanWizard({
   keyword,
   setKeyword,
@@ -100,6 +110,14 @@ export function ScanWizard({
   setTimeWindow,
   customPatterns,
   setCustomPatterns,
+  flairs = "",
+  setFlairs,
+  botAccountFilter = true,
+  setBotAccountFilter,
+  includeSavedReplies = true,
+  setIncludeSavedReplies,
+  skipLinkOnlyPosts = true,
+  setSkipLinkOnlyPosts,
   isSearching,
   onStartScan,
   allowedDepths = ["basic", "deep"],
@@ -111,25 +129,10 @@ export function ScanWizard({
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
 
   const steps = [
-    {
-      step: 1,
-      title: "Topic & Niche",
-      icon: Compass,
-      desc: "What are you hunting?",
-    },
-    { step: 2, title: "Communities", icon: Users, desc: "Target subreddits" },
-    {
-      step: 3,
-      title: "Depth & Horizon",
-      icon: Sliders,
-      desc: "Extraction intensity",
-    },
-    {
-      step: 4,
-      title: "Review & Launch",
-      icon: CheckCircle2,
-      desc: "Verify configuration",
-    },
+    { step: 1, title: "Topic & Niche", desc: "What are you hunting?" },
+    { step: 2, title: "Communities", desc: "Target subreddits" },
+    { step: 3, title: "Depth & Horizon", desc: "Extraction intensity" },
+    { step: 4, title: "Review & Launch", desc: "Verify configuration" },
   ];
 
   const handleNext = () => {
@@ -148,11 +151,10 @@ export function ScanWizard({
   const isStep2Valid = selectedSubredditList.length > 0;
 
   return (
-    <div className="space-y-8 rounded-2xl border-2 border-white/10 bg-[#111111] p-6 shadow-xl sm:p-8">
-      {/* Wizard Progress Bar */}
-      <div className="grid grid-cols-2 gap-3 border-b border-white/10 pb-6 sm:grid-cols-4">
+    <div className="space-y-8 overflow-hidden rounded-xl border border-neutral-200 bg-white p-6 shadow-xs sm:p-8">
+      {/* Wizard step bar */}
+      <div className="-mx-6 -mt-6 grid grid-cols-4 divide-x divide-neutral-200 border-b border-neutral-200 bg-neutral-50 sm:-mx-8 sm:-mt-8">
         {steps.map((s) => {
-          const Icon = s.icon;
           const isActive = currentStep === s.step;
           const isCompleted = currentStep > s.step;
 
@@ -169,31 +171,38 @@ export function ScanWizard({
                   setCurrentStep(4);
               }}
               className={cn(
-                "flex items-center gap-3 rounded-xl border p-3 text-left transition-all",
-                isActive
-                  ? "border-[#ff4500] bg-[#ff4500]/10 text-white shadow-xs"
-                  : isCompleted
-                    ? "border-emerald-500/30 bg-emerald-500/5 text-zinc-300"
-                    : "border-white/5 bg-white/2 text-zinc-500 opacity-60",
+                "flex cursor-pointer items-center justify-center gap-2.5 p-3 text-left transition-colors sm:justify-start sm:gap-3 sm:p-4",
+                isActive ? "bg-white" : "bg-transparent hover:bg-white/60",
               )}
             >
               <div
                 className={cn(
-                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold",
+                  "flex size-7 shrink-0 items-center justify-center rounded-lg border border-black/5 text-xs font-medium transition-colors",
                   isActive
-                    ? "bg-[#ff4500] text-white"
+                    ? "bg-orange-400 text-neutral-900"
                     : isCompleted
-                      ? "bg-emerald-500 text-white"
-                      : "bg-white/10 text-zinc-400",
+                      ? "bg-green-400 text-green-900"
+                      : "bg-neutral-200 text-neutral-600",
                 )}
               >
-                {isCompleted ? <CheckCircle2 className="h-4 w-4" /> : s.step}
+                {isCompleted ? (
+                  <CheckCircle2 className="size-4" strokeWidth={2.5} />
+                ) : (
+                  <span>{s.step}</span>
+                )}
               </div>
-              <div className="min-w-0">
-                <p className="truncate font-mono text-xs font-black tracking-wider text-white uppercase">
+              <div className="hidden min-w-0 sm:block">
+                <p
+                  className={cn(
+                    "truncate text-sm font-medium",
+                    isActive || isCompleted
+                      ? "text-neutral-900"
+                      : "text-neutral-500",
+                  )}
+                >
                   {s.title}
                 </p>
-                <p className="truncate text-[11px] text-zinc-400">{s.desc}</p>
+                <p className="truncate text-xs text-neutral-500">{s.desc}</p>
               </div>
             </button>
           );
@@ -204,20 +213,20 @@ export function ScanWizard({
       {currentStep === 1 && (
         <div className="animate-in fade-in-50 space-y-6 duration-300">
           <div>
-            <span className="font-mono text-[10px] font-black tracking-widest text-[#ff4500] uppercase">
+            <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
               Step 1 of 4: Define Your Mining Target
             </span>
-            <h3 className="mt-1 text-xl font-black tracking-tight text-white uppercase sm:text-2xl">
+            <h3 className="font-display mt-3 text-2xl leading-[1.2] font-medium text-neutral-900 sm:text-3xl">
               What friction or software category are you exploring?
             </h3>
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-2 text-sm leading-relaxed text-neutral-500 sm:text-base">
               Enter keywords describing customer headaches, competitor tool
               names, or friction phrases.
             </p>
           </div>
 
           <div className="space-y-2">
-            <label className="font-mono text-xs font-bold tracking-wider text-zinc-300 uppercase">
+            <label className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
               Target Keyword or Problem Query
             </label>
             <div className="relative">
@@ -226,13 +235,13 @@ export function ScanWizard({
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
                 placeholder="e.g. customer support ticketing, invoice chasing, slow onboarding"
-                className="w-full rounded-xl border border-white/15 bg-black px-4 py-3.5 pl-11 font-mono text-sm text-white placeholder-zinc-500 shadow-inner focus:border-[#ff4500] focus:ring-1 focus:ring-[#ff4500] focus:outline-hidden"
+                className={cn(inputClass, "pl-11")}
                 autoFocus
               />
-              <Search className="absolute top-4 left-3.5 h-4 w-4 text-zinc-500" />
+              <Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-neutral-400" />
             </div>
             {keyword.trim().length > 0 && keyword.trim().length < 2 && (
-              <p className="text-xs text-amber-400">
+              <p className="text-xs text-amber-700">
                 Please enter at least 2 characters.
               </p>
             )}
@@ -241,30 +250,54 @@ export function ScanWizard({
           {/* Quick Preset Ideas */}
           <div className="space-y-3 pt-2">
             <div className="flex items-center justify-between">
-              <p className="flex items-center gap-1.5 font-mono text-xs font-bold tracking-wider text-zinc-400 uppercase">
-                <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+              <p className="flex items-center gap-1.5 text-xs font-medium text-neutral-500">
+                <Sparkles className="size-3.5 text-neutral-400" />
                 <span>Or choose a high-converting niche template:</span>
               </p>
             </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {TOPIC_PRESETS.map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => {
-                    setKeyword(preset.keyword);
-                    setSubreddits(preset.suggestedSubs.join(", "));
-                  }}
-                  className="group flex flex-col items-start rounded-xl border border-white/10 bg-white/5 p-3.5 text-left transition-all hover:border-[#ff4500]/50 hover:bg-[#ff4500]/5"
-                >
-                  <span className="font-mono text-xs font-bold text-zinc-200 group-hover:text-[#ff8a57]">
-                    {preset.label}
-                  </span>
-                  <span className="mt-1 max-w-full truncate font-mono text-[11px] text-zinc-400">
-                    Query: &quot;{preset.keyword}&quot;
-                  </span>
-                </button>
-              ))}
+              {TOPIC_PRESETS.map((preset) => {
+                const isSelected = keyword.trim() === preset.keyword;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      setKeyword(preset.keyword);
+                      setSubreddits(preset.suggestedSubs.join(", "));
+                    }}
+                    className={cn(
+                      "group flex cursor-pointer flex-col items-start rounded-xl border p-3.5 text-left transition-colors",
+                      isSelected
+                        ? "border-neutral-900 bg-neutral-50 shadow-xs"
+                        : "border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50",
+                    )}
+                  >
+                    <span className="flex w-full items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-neutral-900">
+                        {preset.label}
+                      </span>
+                      {isSelected ? (
+                        <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-[#e8f5ec] text-[#1c6e30]">
+                          <CheckCircle2
+                            className="size-3.5"
+                            strokeWidth={2.5}
+                          />
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="mt-1 max-w-full truncate text-xs text-neutral-500">
+                      Query: &quot;{preset.keyword}&quot;
+                    </span>
+                    <span className="mt-2 w-full truncate text-xs font-medium text-neutral-500">
+                      {isSelected
+                        ? `Selected · ${preset.suggestedSubs.map((sub) => `r/${sub}`).join(", ")}`
+                        : `${preset.suggestedSubs.length} communities included`}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -274,13 +307,13 @@ export function ScanWizard({
       {currentStep === 2 && (
         <div className="animate-in fade-in-50 space-y-6 duration-300">
           <div>
-            <span className="font-mono text-[10px] font-black tracking-widest text-[#ff4500] uppercase">
+            <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
               Step 2 of 4: Select Discussion Hubs
             </span>
-            <h3 className="mt-1 text-xl font-black tracking-tight text-white uppercase sm:text-2xl">
+            <h3 className="font-display mt-3 text-2xl leading-[1.2] font-medium text-neutral-900 sm:text-3xl">
               Where do your target users vent and ask for recommendations?
             </h3>
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-2 text-sm leading-relaxed text-neutral-500 sm:text-base">
               Add subreddits separated by commas or select from popular
               community bundles.
             </p>
@@ -288,11 +321,11 @@ export function ScanWizard({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="font-mono text-xs font-bold tracking-wider text-zinc-300 uppercase">
+              <label className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
                 Subreddits ({selectedSubredditList.length} of{" "}
                 {maxSubredditsLimit})
               </label>
-              <span className="font-mono text-xs text-zinc-400">
+              <span className="text-xs text-neutral-500">
                 {selectedSubredditList.length === 0
                   ? "At least 1 required"
                   : "Valid"}
@@ -303,27 +336,27 @@ export function ScanWizard({
               value={subreddits}
               onChange={(e) => setSubreddits(e.target.value)}
               placeholder="e.g. saas, startups, smallbusiness, webdev"
-              className="w-full rounded-xl border border-white/15 bg-black p-3.5 font-mono text-sm text-white placeholder-zinc-500 shadow-inner focus:border-[#ff4500] focus:ring-1 focus:ring-[#ff4500] focus:outline-hidden"
+              className={inputClass}
             />
           </div>
 
           {/* Active Subreddit Badges */}
           {selectedSubredditList.length > 0 && (
             <div className="space-y-2">
-              <p className="font-mono text-[11px] font-bold text-zinc-400 uppercase">
-                Active Selection:
+              <p className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                Active selection:
               </p>
               <div className="flex flex-wrap gap-2">
                 {selectedSubredditList.map((sub) => (
                   <span
                     key={sub}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#ff4500]/30 bg-[#ff4500]/10 px-3 py-1 font-mono text-xs text-[#ff8a57]"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1 text-xs font-medium text-neutral-800"
                   >
                     <span>r/{sub}</span>
                     <button
                       type="button"
                       onClick={() => onRemoveSubreddit(sub)}
-                      className="ml-1 cursor-pointer text-zinc-400 hover:text-white"
+                      className="ml-1 cursor-pointer text-neutral-400 hover:text-neutral-900"
                       title="Remove subreddit"
                     >
                       ×
@@ -336,7 +369,7 @@ export function ScanWizard({
 
           {/* Community Bundles */}
           <div className="space-y-3 pt-2">
-            <p className="font-mono text-xs font-bold tracking-wider text-zinc-400 uppercase">
+            <p className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
               1-Click Community Bundles:
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -350,12 +383,12 @@ export function ScanWizard({
                     );
                     setSubreddits(merged.join(", "));
                   }}
-                  className="flex flex-col items-start rounded-xl border border-white/10 bg-white/5 p-3 text-left transition-all hover:border-[#ff4500]/50 hover:bg-[#ff4500]/5"
+                  className="flex cursor-pointer flex-col items-start rounded-xl border border-neutral-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-neutral-300"
                 >
-                  <span className="font-mono text-xs font-bold text-white">
+                  <span className="text-sm font-medium text-neutral-900">
                     {bundle.name}
                   </span>
-                  <span className="mt-1 font-mono text-[10px] text-zinc-400">
+                  <span className="mt-1 text-xs text-neutral-500">
                     +{bundle.subs.map((s) => `r/${s}`).join(", ")}
                   </span>
                 </button>
@@ -369,13 +402,13 @@ export function ScanWizard({
       {currentStep === 3 && (
         <div className="animate-in fade-in-50 space-y-6 duration-300">
           <div>
-            <span className="font-mono text-[10px] font-black tracking-widest text-[#ff4500] uppercase">
+            <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
               Step 3 of 4: Depth & Time Horizon
             </span>
-            <h3 className="mt-1 text-xl font-black tracking-tight text-white uppercase sm:text-2xl">
+            <h3 className="font-display mt-3 text-2xl leading-[1.2] font-medium text-neutral-900 sm:text-3xl">
               Choose extraction intensity and historical window
             </h3>
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-2 text-sm leading-relaxed text-neutral-500 sm:text-base">
               Deeper scans crawl comments and multi-sort indices for maximum
               problem detection.
             </p>
@@ -383,7 +416,7 @@ export function ScanWizard({
 
           {/* Mining Depth Cards */}
           <div className="space-y-3">
-            <label className="font-mono text-xs font-bold tracking-wider text-zinc-300 uppercase">
+            <label className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
               Mining Depth Tier
             </label>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -406,29 +439,29 @@ export function ScanWizard({
                       setMiningDepth(d);
                     }}
                     className={cn(
-                      "relative flex flex-col rounded-xl border p-4 text-left transition-all",
+                      "relative flex cursor-pointer flex-col rounded-xl border p-4 text-left transition-colors",
                       isSelected
-                        ? "border-[#ff4500] bg-[#ff4500]/10 text-white shadow-md"
+                        ? "border-neutral-900 bg-neutral-50 shadow-xs"
                         : isAllowed
-                          ? "border-white/10 bg-white/5 text-zinc-300 hover:border-white/20"
-                          : "cursor-not-allowed border-white/5 bg-black/40 text-zinc-600 opacity-75",
+                          ? "border-neutral-200 bg-white hover:border-neutral-300"
+                          : "cursor-not-allowed border-neutral-200 bg-neutral-50 text-neutral-400 opacity-75",
                     )}
                   >
                     {!isAllowed && (
-                      <div className="absolute top-3 right-3 flex items-center gap-1 rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-400">
-                        <Lock className="h-2.5 w-2.5" />
+                      <div className="absolute top-3 right-3 flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-neutral-600">
+                        <Lock className="size-2.5" />
                         <span>Pro</span>
                       </div>
                     )}
-                    <span className="font-mono text-sm font-black text-white uppercase">
+                    <span className="text-sm font-medium text-neutral-900">
                       {preset.label}
                     </span>
-                    <span className="mt-1 text-[11px] leading-snug text-zinc-400">
+                    <span className="mt-1 text-xs leading-snug text-neutral-500">
                       {preset.description}
                     </span>
-                    <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2 font-mono text-[10px] text-zinc-400">
+                    <div className="mt-3 flex items-center justify-between border-t border-neutral-200 pt-2 text-[11px] text-neutral-500">
                       <span>{preset.postsPerSub} posts/sub</span>
-                      <span className="font-bold text-amber-400">
+                      <span className="font-mono font-medium text-[#c2410c]">
                         {preset.estimatedCredits} CR
                       </span>
                     </div>
@@ -440,26 +473,74 @@ export function ScanWizard({
 
           {/* Time Window Buttons */}
           <div className="space-y-3">
-            <label className="flex items-center gap-1.5 font-mono text-xs font-bold tracking-wider text-zinc-300 uppercase">
-              <Clock className="h-3.5 w-3.5 text-zinc-400" />
+            <label className="flex items-center gap-1.5 font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+              <Clock className="size-3.5 text-neutral-400" />
               <span>Historical Time Horizon</span>
             </label>
-            <div className="flex flex-wrap gap-2">
-              {(["30d", "90d", "1y", "all"] as TimeWindow[]).map((tw) => (
+            <div className="flex flex-wrap gap-2 rounded-xl border border-neutral-200 bg-neutral-50 p-2">
+              {TIME_WINDOWS.map((tw) => (
                 <button
                   key={tw}
                   type="button"
+                  aria-pressed={timeWindow === tw}
                   onClick={() => setTimeWindow(tw)}
                   className={cn(
-                    "rounded-xl px-4 py-2 font-mono text-xs font-bold uppercase transition-all",
+                    "flex cursor-pointer items-center rounded-lg border px-3.5 py-2 text-sm leading-none font-medium whitespace-nowrap transition-colors duration-150",
                     timeWindow === tw
-                      ? "border border-[#ff4500] bg-[#ff4500] text-white shadow-xs"
-                      : "border border-white/10 bg-white/5 text-zinc-400 hover:bg-white/10 hover:text-white",
+                      ? "border-neutral-200 bg-white text-neutral-800 drop-shadow-xs"
+                      : "border-transparent text-neutral-600 hover:text-neutral-800",
                   )}
                 >
                   {getTimeWindowLabel(tw)}
                 </button>
               ))}
+            </div>
+          </div>
+
+          {/* Ingest Filters */}
+          <div className="space-y-3">
+            <label
+              htmlFor="wizard-flairs"
+              className="flex items-center gap-1.5 font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase"
+            >
+              <span>Flair Filter &amp; Ingest Options</span>
+            </label>
+            <input
+              id="wizard-flairs"
+              type="text"
+              value={flairs}
+              onChange={(e) => setFlairs?.(e.target.value)}
+              placeholder="Only posts with flairs: e.g. Question, Help Needed"
+              className={inputClass}
+            />
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-medium text-neutral-700">
+                <input
+                  type="checkbox"
+                  checked={botAccountFilter}
+                  onChange={(e) => setBotAccountFilter?.(e.target.checked)}
+                  className="size-4 accent-neutral-900"
+                />
+                Exclude bot accounts
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-medium text-neutral-700">
+                <input
+                  type="checkbox"
+                  checked={skipLinkOnlyPosts}
+                  onChange={(e) => setSkipLinkOnlyPosts?.(e.target.checked)}
+                  className="size-4 accent-neutral-900"
+                />
+                Skip link-only posts
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-medium text-neutral-700">
+                <input
+                  type="checkbox"
+                  checked={includeSavedReplies}
+                  onChange={(e) => setIncludeSavedReplies?.(e.target.checked)}
+                  className="size-4 accent-neutral-900"
+                />
+                Save top replies
+              </label>
             </div>
           </div>
         </div>
@@ -469,49 +550,79 @@ export function ScanWizard({
       {currentStep === 4 && (
         <div className="animate-in fade-in-50 space-y-6 duration-300">
           <div>
-            <span className="font-mono text-[10px] font-black tracking-widest text-emerald-400 uppercase">
+            <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
               Step 4 of 4: Review Scan Configuration
             </span>
-            <h3 className="mt-1 text-xl font-black tracking-tight text-white uppercase sm:text-2xl">
+            <h3 className="font-display mt-3 text-2xl leading-[1.2] font-medium text-neutral-900 sm:text-3xl">
               Ready to execute your intelligence run
             </h3>
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-2 text-sm leading-relaxed text-neutral-500 sm:text-base">
               Confirm your scan parameters below. Mining will start immediately
               and stream results in real time.
             </p>
           </div>
 
-          <div className="space-y-4 rounded-xl border border-white/10 bg-[#161616] p-5 font-mono text-xs">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <span className="text-zinc-400 uppercase">Target Query</span>
-              <span className="font-bold text-white">
+          <div className="space-y-4 rounded-xl border border-neutral-200 bg-neutral-50 p-5 text-sm">
+            <div className="flex items-center justify-between gap-4 border-b border-neutral-200 pb-3">
+              <span className="font-mono text-[11px] tracking-[0.08em] text-neutral-500 uppercase">
+                Target Query
+              </span>
+              <span className="font-medium text-neutral-900">
                 &quot;{keyword}&quot;
               </span>
             </div>
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <span className="text-zinc-400 uppercase">
+            <div className="flex items-center justify-between gap-4 border-b border-neutral-200 pb-3">
+              <span className="font-mono text-[11px] tracking-[0.08em] text-neutral-500 uppercase">
                 Target Communities
               </span>
-              <span className="font-bold text-[#ff8a57]">
+              <span className="font-medium text-neutral-900">
                 {selectedSubredditList.map((s) => `r/${s}`).join(", ")}
               </span>
             </div>
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <span className="text-zinc-400 uppercase">Depth Tier</span>
-              <span className="font-bold text-white uppercase">
+            <div className="flex items-center justify-between gap-4 border-b border-neutral-200 pb-3">
+              <span className="font-mono text-[11px] tracking-[0.08em] text-neutral-500 uppercase">
+                Depth Tier
+              </span>
+              <span className="font-medium text-neutral-900">
                 {MINING_PRESETS[miningDepth].label} (
                 {MINING_PRESETS[miningDepth].postsPerSub} posts/sub)
               </span>
             </div>
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <span className="text-zinc-400 uppercase">Time Window</span>
-              <span className="font-bold text-white">
+            <div className="flex items-center justify-between gap-4 border-b border-neutral-200 pb-3">
+              <span className="font-mono text-[11px] tracking-[0.08em] text-neutral-500 uppercase">
+                Time Window
+              </span>
+              <span className="font-medium text-neutral-900">
                 {getTimeWindowLabel(timeWindow)}
               </span>
             </div>
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-zinc-400 uppercase">Estimated Credits</span>
-              <span className="text-sm font-bold text-amber-400">
+            <div className="flex items-center justify-between gap-4 border-b border-neutral-200 pb-3">
+              <span className="font-mono text-[11px] tracking-[0.08em] text-neutral-500 uppercase">
+                Flair Filter
+              </span>
+              <span className="font-medium text-neutral-900">
+                {flairs.trim() || "Any flair"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-4 border-b border-neutral-200 pb-3">
+              <span className="font-mono text-[11px] tracking-[0.08em] text-neutral-500 uppercase">
+                Ingest
+              </span>
+              <span className="text-right font-medium text-neutral-900">
+                {[
+                  botAccountFilter ? "Bots excluded" : null,
+                  skipLinkOnlyPosts ? "Link-only skipped" : null,
+                  includeSavedReplies ? "Saved replies on" : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "All posts kept"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-4 pt-1">
+              <span className="font-mono text-[11px] tracking-[0.08em] text-neutral-500 uppercase">
+                Estimated Credits
+              </span>
+              <span className="font-mono text-sm font-medium text-[#c2410c]">
                 {estimatedCredits} CR
               </span>
             </div>
@@ -520,14 +631,10 @@ export function ScanWizard({
       )}
 
       {/* Wizard Footer Navigation */}
-      <div className="flex items-center justify-between border-t border-white/10 pt-6">
+      <div className="-mx-6 -mb-6 flex items-center justify-between border-t border-neutral-200 bg-neutral-50 px-6 py-4 sm:-mx-8 sm:-mb-8 sm:px-8">
         {currentStep > 1 ? (
-          <button
-            type="button"
-            onClick={handleBack}
-            className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 font-mono text-xs font-bold text-zinc-300 uppercase transition-colors hover:bg-white/10"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
+          <button type="button" onClick={handleBack} className={secondaryBtn}>
+            <ArrowLeft className="size-4" />
             <span>Back</span>
           </button>
         ) : (
@@ -542,19 +649,25 @@ export function ScanWizard({
               (currentStep === 1 && !isStep1Valid) ||
               (currentStep === 2 && !isStep2Valid)
             }
-            className="flex items-center gap-2 rounded-xl border border-[#ff8a57] bg-[#ff4500] px-6 py-2.5 font-mono text-xs font-black tracking-wider text-white uppercase shadow-md transition-all hover:bg-[#ff571a] active:scale-95 disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/5 disabled:text-zinc-600"
+            className={cn(
+              primaryBtn,
+              "px-6 disabled:cursor-not-allowed disabled:opacity-50",
+            )}
           >
             <span>Next Step</span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            <ArrowRight className="size-4" />
           </button>
         ) : (
           <button
             type="button"
             onClick={onStartScan}
             disabled={isSearching || !isStep1Valid || !isStep2Valid}
-            className="flex items-center gap-2 rounded-xl border border-emerald-500 bg-emerald-600 px-8 py-3 font-mono text-xs font-black tracking-wider text-white uppercase shadow-lg shadow-emerald-950/40 transition-all hover:bg-emerald-500 active:scale-95 disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/5 disabled:text-zinc-600"
+            className={cn(
+              primaryBtn,
+              "px-8 py-3 disabled:cursor-not-allowed disabled:opacity-50",
+            )}
           >
-            <Sparkles className="h-4 w-4" />
+            <Sparkles className="size-4" />
             <span>
               {isSearching ? "Launching Run..." : "Launch Mining Run →"}
             </span>

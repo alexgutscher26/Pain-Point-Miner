@@ -1,102 +1,157 @@
 import type { Metadata } from "next";
-import { Header } from "@/components/landing/Header";
-import { Footer } from "@/components/landing/Footer";
-import { siteConfig } from "@/lib/seo";
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
 import {
-  Search,
-  Sparkles,
-  TrendingUp,
+  ArrowRight,
   Filter,
   MessageSquare,
+  Search,
+  Sparkles,
   Target,
-  ArrowRight,
+  TrendingUp,
   Zap,
-  Database,
 } from "lucide-react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { notFound } from "next/navigation";
+import { Header } from "@/components/landing/Header";
+import { Footer } from "@/components/landing/Footer";
+import { NewsletterSignup } from "@/components/landing/NewsletterSignup";
+import { FreeToolClient } from "@/components/free-tools/FreeToolClient";
+import {
+  CtaCard,
+  GridSection,
+  Pill,
+  iconTile,
+  primaryBtn,
+  secondaryBtn,
+} from "@/components/landing/primitives";
+import { constructMetadata, constructOgImageUrl } from "@/lib/seo";
+import type { FreeToolSlug } from "@/lib/free-tools";
+import { cn } from "@/lib/utils";
 
-const freeTools = {
+type FreeToolConfig = {
+  title: string;
+  tagline: string;
+  description: string;
+  icon: ReactNode;
+  inputLabel: string;
+  placeholder: string;
+  buttonText: string;
+  seoKeywords: string[];
+  inputType?: "text" | "url";
+  examples: ReadonlyArray<{ label: string; value: string }>;
+  requiredMessage: string;
+  idleMessage: string;
+};
+
+const freeTools: Record<FreeToolSlug, FreeToolConfig> = {
   "pain-point-miner": {
-    title: "Free Reddit ThreddIQ",
-    tagline: "Instantly extract root frustrations from any subreddit.",
+    title: "Reddit Pain Point Miner",
+    tagline: "Find stored Reddit pain points for an indexed subreddit.",
     description:
-      "Our AI-powered engine scans the top 100 threads in any subreddit to find the 'Desperation Index'. This tool helps you validate SaaS ideas before writing a single line of code.",
-    icon: <Search className="h-12 w-12 text-[#ff4500]" />,
-    placeholder: "e.g. r/startups or r/SaaS",
-    buttonText: "Mine Insights",
+      "Enter a subreddit to see real pain points already saved from public Reddit threads. We show stored counts, average pain score, urgency, comments, and links to the source threads. If a subreddit is not in the index yet, run a free starter scan to mine it.",
+    icon: <Search />,
+    inputLabel: "Subreddit name or URL",
+    placeholder: "e.g. r/SaaS or r/startups",
+    buttonText: "Find stored pain points",
     seoKeywords: [
       "reddit pain points",
       "validation tool",
       "market research free",
       "saas idea finder",
     ],
-    demoResult: {
-      label: "Top Pain Point",
-      value: "High churn in PLG tools",
-      confidence: "94%",
-    },
+    examples: [
+      { label: "r/SaaS", value: "r/SaaS" },
+      { label: "r/Entrepreneur", value: "r/Entrepreneur" },
+      { label: "r/startups", value: "r/startups" },
+      { label: "r/smallbusiness", value: "r/smallbusiness" },
+    ],
+    requiredMessage: "Enter a subreddit such as r/SaaS.",
+    idleMessage:
+      "Enter a subreddit to search real stored pain points. No signup needed.",
   },
   "opportunity-scoreboard": {
     title: "Reddit Opportunity Scoreboard",
-    tagline: "Score any market niche based on Reddit activity and sentiment.",
+    tagline:
+      "Check real pain score, urgency, comments, and budget signals for a keyword.",
     description:
-      "Enter a keyword, and we'll scan its ecosystem on Reddit. We calculate the Opportunity Score based on thread volume, upvote velocity, and comment density.",
-    icon: <TrendingUp className="h-12 w-12 text-emerald-500" />,
-    placeholder: "e.g. 'Project Management' or 'Next.js'",
-    buttonText: "Check Score",
+      "Enter a keyword. We search stored pain points that mention it and show real counts, average pain score, urgency, comments, and budget signals. No score is predicted when no data matches.",
+    icon: <TrendingUp />,
+    inputLabel: "Keyword or phrase",
+    placeholder: "e.g. pricing, churn, hiring",
+    buttonText: "Check stored data",
     seoKeywords: [
       "reddit opportunity",
       "market score",
       "keyword research reddit",
       "niche validation",
     ],
-    demoResult: {
-      label: "Niche Score",
-      value: "8.4 / 10",
-      confidence: "High Demand",
-    },
+    examples: [
+      { label: "pricing", value: "pricing" },
+      { label: "churn", value: "churn" },
+      { label: "hiring", value: "hiring" },
+      { label: "automation", value: "automation" },
+    ],
+    requiredMessage: "Enter a keyword such as pricing or churn.",
+    idleMessage:
+      "Enter a keyword to see real averages from stored pain points. No signup needed.",
   },
   "sentiment-context-map": {
     title: "Sentiment Context Map",
-    tagline: "Map the emotional tone of any Reddit conversation.",
+    tagline: "See the stored sentiment labels for an indexed Reddit thread.",
     description:
-      "Upload a Reddit thread URL to see a sentiment map. We categorize comments into 'Desperate', 'Frustrated', 'Indifferent', and 'Happy' using advanced NLP.",
-    icon: <Filter className="h-12 w-12 text-blue-500" />,
-    placeholder: "Paste Reddit Thread URL...",
-    buttonText: "Map Sentiment",
+      "Paste a Reddit thread URL that is already in the ThreddIQ index. We show the sentiment labels, pain score, urgency, and comment count saved for that thread. Threads outside the index can be checked with a free starter scan.",
+    icon: <Filter />,
+    inputLabel: "Reddit thread URL",
+    placeholder: "https://www.reddit.com/r/.../comments/...",
+    buttonText: "Check thread sentiment",
     seoKeywords: [
       "reddit sentiment analysis",
       "thread tone checker",
       "reddit nlp",
       "customer sentiment tool",
     ],
-    demoResult: {
-      label: "Emotional Tone",
-      value: "Predominantly Frustrated",
-      confidence: "72% Desperation",
-    },
+    inputType: "url",
+    examples: [
+      {
+        label: "Sample cash-flow thread",
+        value:
+          "https://www.reddit.com/r/SaaS/comments/1ukr852/part_2_the_3_fixes_that_changed_how_i_launch/",
+      },
+      {
+        label: "Sample first-users thread",
+        value:
+          "https://www.reddit.com/r/SaaS/comments/1vbolvs/what_i_would_today_do_to_get_my_first_20_users_in/",
+      },
+    ],
+    requiredMessage: "Paste a Reddit thread URL.",
+    idleMessage:
+      "Paste an indexed Reddit thread URL to see its stored sentiment labels. No signup needed.",
   },
   "reddit-lead-generator": {
-    title: "Reddit Lead Generator (Lite)",
-    tagline: "Find the exact users who need your solution right now.",
+    title: "Reddit Buyer-Signal Finder (Lite)",
+    tagline:
+      "Find stored Reddit complaints that match your keyword, with source links.",
     description:
-      "Scan for users asking 'How do I X?' or 'Alternatives to Y'. This tool gives you a list of prospective customers who are actively looking for a solution.",
-    icon: <MessageSquare className="h-12 w-12 text-purple-500" />,
-    placeholder: "e.g. 'Looking for a CRM'",
-    buttonText: "Generate Leads",
+      "Search stored pain points by keyword or phrase. See matching complaints, budget quotes when people shared them, and links to the public source thread. Reddit usernames are not shown.",
+    icon: <MessageSquare />,
+    inputLabel: "Keyword or phrase",
+    placeholder: "e.g. CRM, pricing, churn",
+    buttonText: "Find matching pain points",
     seoKeywords: [
-      "reddit lead generation",
-      "find customers on reddit",
-      "outreach tool",
-      "market intelligence",
+      "reddit buyer signals",
+      "reddit customer complaints",
+      "reddit pain point search",
+      "stored reddit complaints",
     ],
-    demoResult: {
-      label: "Leads Found",
-      value: "42 Qualified Users",
-      confidence: "Real Intent",
-    },
+    examples: [
+      { label: "CRM", value: "CRM" },
+      { label: "pricing", value: "pricing" },
+      { label: "churn", value: "churn" },
+      { label: "email", value: "email" },
+    ],
+    requiredMessage: "Enter a keyword or phrase.",
+    idleMessage:
+      "Enter a keyword to search stored pain points and budget quotes. No signup needed.",
   },
 };
 
@@ -112,12 +167,23 @@ export async function generateMetadata({
   params: { slug: string };
 }): Promise<Metadata> {
   const { slug } = await params;
-  const tool = freeTools[slug as keyof typeof freeTools];
+  const tool = freeTools[slug as FreeToolSlug];
   if (!tool) return {};
 
-  return {
-    title: `${tool.title} - Free Tools | ${siteConfig.name}`,
+  const metadata = constructMetadata({
+    title: `${tool.title} — Free Tool`,
     description: tool.description,
+    path: `/free-tools/${slug}`,
+    ogImage: constructOgImageUrl({
+      title: tool.title,
+      description: tool.description,
+      badge: "Free Tool",
+      category: "ThreddIQ Free Tools",
+    }),
+  });
+
+  return {
+    ...metadata,
     keywords: tool.seoKeywords.join(", "),
   };
 }
@@ -128,108 +194,83 @@ export default async function FreeToolPage({
   params: { slug: string };
 }) {
   const { slug } = await params;
-  const tool = freeTools[slug as keyof typeof freeTools];
+  const tool = freeTools[slug as FreeToolSlug];
 
   if (!tool) {
     notFound();
   }
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#0a0a0a] font-sans text-zinc-300 selection:bg-[#ff4500]/30">
+    <div className="min-h-screen overflow-x-hidden bg-white font-sans text-neutral-900 selection:bg-orange-500/10 selection:text-[#c2410c]">
       <Header />
 
-      <main className="flex flex-col items-center px-6 pt-32 pb-24">
-        <div className="w-full max-w-[1240px]">
-          {/* Section Header */}
-          <header className="mb-20 text-center">
-            <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-[#ff4500]/20 bg-[#ff4500]/10 px-4 py-1.5">
-              <Sparkles className="h-4 w-4 text-[#ff4500]" />
-              <span className="text-xs font-black tracking-widest text-white uppercase">
-                Free SEO Tool
-              </span>
+      <main className="flex w-full flex-col">
+        <GridSection>
+          <header className="relative overflow-clip border-b border-[#e5e5e5] px-5 pt-12 pb-12 text-center sm:px-10 sm:pt-16 sm:pb-14">
+            <div
+              aria-hidden
+              className="dub-hero-grid pointer-events-none absolute inset-x-0 top-0 h-[320px]"
+            />
+            <div className="relative">
+              <Pill>
+                <span
+                  className={cn(iconTile, "bg-orange-400 text-neutral-900")}
+                >
+                  <Sparkles className="size-2.5" strokeWidth={2.5} />
+                </span>
+                Free research tool
+              </Pill>
+              <h1 className="font-display mx-auto mt-5 max-w-3xl text-4xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-5xl">
+                {tool.title}
+              </h1>
+              <p className="mx-auto mt-4 max-w-2xl text-base text-pretty text-neutral-500 sm:text-lg">
+                {tool.tagline}
+              </p>
             </div>
-            <h1 className="mb-6 text-[48px] leading-tight font-extrabold tracking-tight text-white md:text-[80px]">
-              {tool.title}
-            </h1>
-            <p className="mx-auto max-w-2xl text-xl leading-relaxed font-medium text-zinc-400 md:text-2xl">
-              {tool.tagline}
-            </p>
           </header>
 
-          {/* Interactive Tool UI */}
-          <section className="group relative mb-24 overflow-hidden rounded-[48px] border-2 border-white/5 bg-[#0f0f0f] p-8 shadow-2xl md:p-16">
-            <div className="pointer-events-none absolute top-0 right-0 h-64 w-64 bg-[#ff4500]/10 opacity-20 blur-[100px] transition-opacity group-hover:opacity-40" />
-            <div className="pointer-events-none absolute bottom-0 left-0 h-64 w-64 bg-blue-500/10 opacity-10 blur-[100px]" />
-
-            <div className="relative z-10 mx-auto flex max-w-3xl flex-col items-center">
-              <div className="mb-10 rounded-3xl border border-white/10 bg-white/5 p-6 transition-transform duration-500 group-hover:scale-110">
-                {tool.icon}
-              </div>
-
-              <div className="relative mb-8 w-full">
-                <input
-                  type="text"
-                  placeholder={tool.placeholder}
-                  className="w-full rounded-2xl border border-white/10 bg-black/50 px-8 py-6 text-lg font-bold text-white shadow-2xl outline-hidden transition-all focus:border-[#ff4500]/50 md:rounded-3xl md:text-xl"
-                />
-                <div className="absolute top-1/2 right-4 hidden -translate-y-1/2 md:block">
-                  <Database className="h-6 w-6 text-zinc-700" />
-                </div>
-              </div>
-
-              <Button
-                size="lg"
-                className="mb-12 w-full rounded-2xl bg-[#ff4500] px-12 py-7 text-xl font-black text-white shadow-xl shadow-[#ff4500]/20 hover:bg-[#ff5a1a]"
-              >
-                {tool.buttonText} <ArrowRight className="ml-2 h-6 w-6" />
-              </Button>
-
-              {/* Demo Result Visualizer */}
-              <div className="w-full animate-pulse rounded-3xl border border-white/5 bg-black/30 p-8 opacity-40 grayscale backdrop-blur-md transition-all group-hover:animate-none group-hover:opacity-100 group-hover:grayscale-0">
-                <div className="flex flex-col items-center justify-between gap-6 sm:flex-row">
-                  <div className="flex flex-col items-center gap-1 text-center sm:items-start sm:text-left">
-                    <span className="text-[11px] font-black tracking-widest text-zinc-500 uppercase">
-                      {tool.demoResult.label}
-                    </span>
-                    <span className="text-2xl font-black text-white">
-                      {tool.demoResult.value}
-                    </span>
-                  </div>
-                  <div className="flex flex-col items-center gap-1 text-center sm:items-end sm:text-right">
-                    <span className="text-[11px] font-black tracking-widest text-zinc-500 uppercase">
-                      Reliability Score
-                    </span>
-                    <span className="text-2xl font-black text-emerald-500">
-                      {tool.demoResult.confidence}
-                    </span>
-                  </div>
-                </div>
-                <div className="mt-6 flex flex-col items-center gap-1"></div>
-              </div>
+          <section className="border-b border-[#e5e5e5] px-5 py-10 sm:px-10 sm:py-12">
+            <div className="mx-auto max-w-3xl rounded-2xl border border-neutral-200 bg-neutral-50 p-5 sm:p-8">
+              <FreeToolClient
+                slug={slug as FreeToolSlug}
+                icon={tool.icon}
+                inputLabel={tool.inputLabel}
+                placeholder={tool.placeholder}
+                buttonText={tool.buttonText}
+                inputType={tool.inputType}
+                examples={tool.examples}
+                requiredMessage={tool.requiredMessage}
+                idleMessage={tool.idleMessage}
+              />
             </div>
           </section>
 
-          {/* Features / SEO Content */}
-          <div className="grid grid-cols-1 items-center gap-24 lg:grid-cols-2">
+          <section className="grid grid-cols-1 gap-10 px-5 py-12 sm:px-10 sm:py-16 lg:grid-cols-2 lg:items-center">
             <div>
-              <h2 className="mb-8 text-4xl font-extrabold tracking-tight text-white">
+              <div className="flex items-center gap-2">
+                <span className={cn(iconTile, "bg-blue-400 text-blue-900")}>
+                  <Zap className="size-2.5" strokeWidth={2.5} />
+                </span>
+                <span className="text-xs font-medium text-neutral-600">
+                  How it works
+                </span>
+              </div>
+              <h2 className="font-display mt-3 max-w-lg text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl">
                 How our {tool.title} helps you build better products.
               </h2>
-              <p className="mb-10 text-xl leading-relaxed font-medium text-zinc-400">
-                {tool.description} Unlike manual research, our AI doesn&apos;t
-                just look for words—it looks for intent, desperation, and
-                willingness to pay.
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-neutral-500 sm:text-lg">
+                {tool.description}
               </p>
-              <ul className="space-y-6">
+              <ul className="mt-7 space-y-4 border-t border-neutral-200 pt-6">
                 {[
-                  "Scan unlimited threads with semantic grouping.",
-                  "Filter by specific sentiment markers (e.g. 'I hate that...').",
-                  "Export your research as high-quality validation data.",
-                  "Use it for programmatic SEO and market targeting.",
+                  "Searches real pain points already stored from public Reddit threads.",
+                  "Shows pain score, urgency, comment count, and source-thread links.",
+                  "Shows budget quotes when a stored row contains one.",
+                  "Free to use. A starter account can run a live scan for new subreddits or keywords.",
                 ].map((feature) => (
-                  <li key={feature} className="flex items-start gap-4">
-                    <Zap className="mt-0.5 h-6 w-6 shrink-0 text-[#ff4500]" />
-                    <span className="text-lg font-bold text-zinc-300">
+                  <li key={feature} className="flex items-start gap-3">
+                    <CheckIcon />
+                    <span className="text-sm leading-relaxed font-medium text-neutral-700">
                       {feature}
                     </span>
                   </li>
@@ -237,33 +278,48 @@ export default async function FreeToolPage({
               </ul>
             </div>
 
-            <div className="group rounded-[40px] border border-white/5 bg-linear-to-b from-[#1c0c0a] to-[#0a0a0a] p-12 text-center">
-              <div className="mx-auto mb-10 flex h-20 w-20 items-center justify-center rounded-3xl border border-white/10 bg-white/5 transition-transform duration-500 group-hover:rotate-12">
-                <Target className="h-10 w-10 text-[#ff4500]" />
-              </div>
-              <h3 className="mb-6 text-3xl font-extrabold text-white">
-                Want to unlock full power?
-              </h3>
-              <p className="mb-10 text-xl font-medium text-zinc-500">
-                Get pro monitoring, unlimited scans, and advanced AI reporting
-                with a premium ThreddIQ account.
-              </p>
-              <Button
-                asChild
-                size="lg"
-                className="w-full rounded-2xl bg-[#ff4500] py-7 text-xl font-black text-white hover:bg-[#ff5a1a]"
+            <CtaCard
+              icon={<Target />}
+              title="Want deeper research?"
+              description="Get monthly scan credits, deeper mining, saved reports, and a tailored build spec for your coding agent with a lifetime ThreddIQ plan."
+              footnote="Start with one free sample scan. No credit card required."
+            >
+              <Link
+                href="/sign-up?next=%2Fdashboard%2Fsearch"
+                className={cn(primaryBtn, "h-10")}
               >
-                <Link href="/sign-up">Get Started Now</Link>
-              </Button>
-              <p className="mt-6 text-[11px] font-bold tracking-widest text-zinc-500 uppercase">
-                No credit card required to get started
-              </p>
-            </div>
-          </div>
-        </div>
+                Get started free
+                <ArrowRight className="size-4" />
+              </Link>
+              <Link href="/pricing" className={cn(secondaryBtn, "h-10")}>
+                See lifetime plans
+              </Link>
+            </CtaCard>
+          </section>
+        </GridSection>
       </main>
 
+      <NewsletterSignup source="free-tools" />
       <Footer />
     </div>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 20 20"
+      fill="none"
+      className="mt-0.5 size-4 shrink-0 text-[#c2410c]"
+    >
+      <path
+        d="M4.5 10.5 8 14l7.5-8"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

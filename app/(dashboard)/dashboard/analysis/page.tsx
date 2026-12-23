@@ -17,6 +17,8 @@ import { useMiningStream, type MiningPhase } from "@/hooks/use-mining-stream";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { LiveScanCounter } from "@/components/dashboard/live-scan-counter";
+import { iconTile, primaryBtn } from "@/components/landing/primitives";
+import { cn } from "@/lib/utils";
 
 export default function AnalysisPage() {
   const searchParams = useSearchParams();
@@ -64,6 +66,15 @@ export default function AnalysisPage() {
     }
 
     if (isDone) {
+      if (painPointCount === 0) {
+        toast.info("Scan complete — no strong pain points", {
+          description:
+            "No scan credit was used. Open the report to see what we checked and how to widen your next scan.",
+          id: `mining-${scraperId}`,
+          duration: 6000,
+        });
+        return;
+      }
       toast.success("Mining Complete", {
         description: `Discovered ${painPointCount} unique pain points.`,
         id: `mining-${scraperId}`,
@@ -119,7 +130,7 @@ export default function AnalysisPage() {
 
     return [
       {
-        icon: <Search className="h-4 w-4" />,
+        icon: <Search className="size-4" />,
         title: "Collecting Reddit posts...",
         description:
           postsFetched > 0
@@ -137,7 +148,7 @@ export default function AnalysisPage() {
         status: stepStatus("scanning"),
       },
       {
-        icon: <BrainCircuit className="h-4 w-4" />,
+        icon: <BrainCircuit className="size-4" />,
         title: "Extracting pain points...",
         description:
           painPointCount > 0
@@ -146,19 +157,23 @@ export default function AnalysisPage() {
         status: stepStatus("extracting"),
       },
       {
-        icon: <Sparkles className="h-4 w-4" />,
+        icon: <Sparkles className="size-4" />,
         title: "Clustering repeated themes...",
         description:
           phase === "completed" || phase === "clustering"
-            ? `Clustered ${painPointCount} insights into high-value opportunities.`
+            ? painPointCount > 0
+              ? `Clustered ${painPointCount} insights into high-value opportunities.`
+              : "No repeated pain themes passed the signal threshold."
             : "Structuring data hierarchies for the final report...",
         status: stepStatus("clustering"),
       },
       {
-        icon: <BarChart4 className="h-4 w-4" />,
+        icon: <BarChart4 className="size-4" />,
         title: "Finalizing Report...",
         description: isDone
-          ? "Scoring market viability and difficulty scores."
+          ? painPointCount > 0
+            ? "Scoring market viability and difficulty scores."
+            : "Preparing your scan summary and next steps."
           : "Preparing your analysis dashboard...",
         status: stepStatus("completed"),
       },
@@ -170,165 +185,216 @@ export default function AnalysisPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-10rem)] w-full max-w-4xl flex-col items-center justify-center p-8">
-      {/* Top Icon */}
-      <div className="relative mb-8">
-        <div className="relative flex h-20 w-20 items-center justify-center border border-[#ff4500]/45 bg-[#0c0c0c] text-[#ff4500] shadow-[3px_3px_0px_0px_rgba(255,69,0,0.3)]">
-          <Eye className="h-10 w-10 animate-pulse" />
-        </div>
-      </div>
+    <div className="relative flex min-h-[calc(100vh-10rem)] w-full flex-col items-center bg-white font-sans text-neutral-900 antialiased selection:bg-orange-500/10 selection:text-[#c2410c]">
+      <div
+        aria-hidden
+        className="dub-hero-grid pointer-events-none absolute inset-x-0 top-0 h-[460px]"
+      />
 
       {/* Header */}
-      <div className="mb-12 text-center">
-        <h2 className="mb-4 text-4xl font-black tracking-tight text-white uppercase">
-          Mining Market Secrets
-        </h2>
-        <p className="text-lg font-medium text-zinc-400">
-          Our specialized algorithms are decoding the Reddit pulse for you.
-        </p>
-        <p className="mt-3 font-mono text-[11px] font-black tracking-widest text-amber-400 uppercase">
-          Active window: {timeWindow}
-        </p>
-      </div>
-
-      {/* Progress Card */}
-      <div className="relative w-full overflow-hidden border-2 border-white/15 bg-[#111] shadow-[6px_6px_0px_0px_rgba(0,0,0,0.65)]">
-        <div className="absolute top-0 left-0 h-px w-full bg-linear-to-r from-transparent via-[#ff4500]/20 to-transparent"></div>
-
-        <div className="space-y-10 p-10">
-          {/* Rate Limit Warnings */}
-          {throttleWarnings.length > 0 && (
-            <div className="mb-8 space-y-2.5 border border-amber-500/20 bg-amber-500/5 p-5 font-mono text-[11px] leading-relaxed tracking-widest text-amber-400 uppercase">
-              <div className="mb-2 flex items-center gap-2 font-black text-amber-500">
-                <AlertTriangle className="h-3.5 w-3.5" />
-                Rate Limit Protocol Alerts
-              </div>
-              {throttleWarnings.map((warning) => (
-                <div
-                  key={warning}
-                  className="flex gap-2 border-l-2 border-amber-500/30 pl-3"
-                >
-                  <span className="tabular-nums opacity-40">
-                    [
-                    {new Date().toLocaleTimeString([], {
-                      hour12: false,
-                      minute: "2-digit",
-                      second: "2-digit",
-                    })}
-                    ]
-                  </span>
-                  <span className="font-bold">{warning}</span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Overall Progress */}
-          <div className="space-y-4">
-            <div className="flex items-end justify-between">
-              <p className="font-mono text-[11px] font-black tracking-widest text-zinc-400 uppercase">
-                Analysis Progress
-              </p>
-              <p className="text-lg font-black text-[#ff4500]">{progress}%</p>
-            </div>
-            <div className="h-2 w-full overflow-hidden border border-white/10 bg-white/5">
-              <div
-                className="h-full bg-[#ff4500] shadow-[0_0_15px_rgba(255,69,0,0.5)] transition-all duration-1000"
-                style={{ width: `${progress}%` }}
-              ></div>
-            </div>
-            <div className="flex items-center gap-2 font-mono text-[11px] font-bold tracking-wide text-zinc-500 uppercase">
-              <div className="h-1.5 w-1.5 animate-ping bg-[#ff4500]"></div>
-              {statusText}
-            </div>
+      <div className="relative w-full px-4 pt-10 pb-8 sm:px-10 sm:pt-14">
+        <div className="mx-auto flex max-w-2xl flex-col items-center text-center">
+          <div className="flex items-center gap-2">
+            <span className={cn(iconTile, "bg-orange-400 text-neutral-900")}>
+              <Eye className="size-2.5 animate-pulse" strokeWidth={2.5} />
+            </span>
+            <span className="text-xs font-medium text-neutral-600">
+              Live scan
+            </span>
           </div>
-
-          {/* Live Stream Ingestion & Extraction Counters */}
-          <LiveScanCounter
-            postsFetched={postsFetched}
-            postsSkipped={postsSkipped}
-            commentsFetched={commentsFetched}
-            painPointCount={painPointCount}
-            subreddits={subreddits}
-            phase={phase}
-            progress={progress}
-          />
-
-          {/* Timeline Steps */}
-          <div className="relative space-y-0">
-            <div className="absolute top-6 bottom-6 left-[19px] w-px bg-white/10"></div>
-
-            {steps.map((step) => (
-              <AnalysisStep
-                key={step.title}
-                icon={step.icon}
-                title={step.title}
-                description={step.description}
-                status={step.status as "completed" | "in-progress" | "pending"}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* Footer info */}
-        <div className="flex items-center justify-between border-t border-white/10 bg-white/2 px-10 py-6">
-          <div className="flex items-center gap-2.5 font-mono text-[11px] font-bold tracking-widest text-zinc-500 uppercase">
-            <Clock className="h-4 w-4" />
-            {isDone ? "Mining complete" : `${progress}% — ${statusText}`}
-          </div>
-          <button
-            disabled={!isDone}
-            onClick={() => router.push(`/dashboard/reports/${scraperId}`)}
-            className="group flex items-center gap-2 border border-[#ff8a57] bg-[#ff4500] px-6 py-2.5 font-mono text-[12px] font-black tracking-widest text-white uppercase transition-colors disabled:cursor-not-allowed disabled:border-white/20 disabled:bg-white/5 disabled:text-zinc-500"
-          >
-            {isDone
-              ? "View Detailed Report"
-              : hasFailed
-                ? "Scan Failed"
-                : "Processing..."}{" "}
-            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-          </button>
+          <h1 className="font-display mt-3 text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl md:text-5xl">
+            Mining Market Secrets
+          </h1>
+          <p className="mt-3 max-w-xl text-base text-pretty text-neutral-500 sm:text-lg">
+            Our specialized algorithms are decoding the Reddit pulse for you.
+          </p>
+          <span className="mt-5 inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 font-mono text-xs font-medium text-neutral-600 shadow-xs">
+            <Clock className="size-3.5 text-neutral-500" />
+            Active window: {timeWindow}
+          </span>
         </div>
       </div>
 
-      {/* Pro Tip & Active Signals */}
-      <div className="mt-8 flex w-full max-w-2xl flex-col gap-4">
-        {customPatterns.length > 0 && (
-          <div className="relative overflow-hidden border-2 border-amber-500/25 bg-amber-500/5 p-6">
-            <div className="relative z-10">
-              <p className="mb-3 flex items-center gap-2 font-mono text-[10px] font-black tracking-widest text-amber-500 uppercase">
-                <Sparkles className="h-3.5 w-3.5" />
-                Active Custom Intelligence Signals
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {customPatterns.map((pattern) => (
-                  <div
-                    key={pattern}
-                    className="border border-amber-500/20 bg-amber-500/10 px-3 py-1 font-mono text-xs font-bold text-amber-400"
-                  >
-                    {pattern}
+      <div className="relative w-full px-4 pb-14 sm:px-10">
+        <div className="mx-auto w-full max-w-3xl space-y-5">
+          {/* Progress Card */}
+          <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs">
+            <div className="space-y-8 p-5 sm:p-8">
+              {/* Rate Limit Warnings */}
+              {throttleWarnings.length > 0 && (
+                <div className="space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-4 text-xs leading-relaxed text-neutral-700">
+                  <div className="mb-2 flex items-center gap-2">
+                    <span
+                      className={cn(iconTile, "bg-orange-400 text-neutral-900")}
+                    >
+                      <AlertTriangle className="size-2.5" strokeWidth={2.5} />
+                    </span>
+                    <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-600 uppercase">
+                      Mining alerts
+                    </span>
                   </div>
-                ))}
+                  {throttleWarnings.map((warning) => (
+                    <div
+                      key={warning}
+                      className="flex gap-2 border-l-2 border-[#c2410c] pl-3"
+                    >
+                      <span className="font-mono text-[#c2410c] tabular-nums">
+                        [
+                        {new Date().toLocaleTimeString([], {
+                          hour12: false,
+                          minute: "2-digit",
+                          second: "2-digit",
+                        })}
+                        ]
+                      </span>
+                      <span className="font-medium">{warning}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Overall Progress */}
+              <div className="space-y-3">
+                <div className="flex items-end justify-between gap-3">
+                  <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                    Analysis progress
+                  </span>
+                  <span className="font-mono text-[28px] leading-none font-medium tracking-[-0.03em] text-[#c2410c] tabular-nums">
+                    {progress}%
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-100">
+                  <div
+                    className="h-full rounded-full bg-[#c2410c] transition-all duration-1000"
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+                <div className="flex items-center gap-2 text-sm text-neutral-500">
+                  <span className="size-1.5 animate-pulse rounded-full bg-[#c2410c]" />
+                  {statusText}
+                </div>
+              </div>
+
+              {/* Live Stream Ingestion & Extraction Counters */}
+              <LiveScanCounter
+                postsFetched={postsFetched}
+                postsSkipped={postsSkipped}
+                commentsFetched={commentsFetched}
+                painPointCount={painPointCount}
+                subreddits={subreddits}
+                phase={phase}
+                progress={progress}
+              />
+
+              {/* Timeline Steps */}
+              <div className="rounded-xl border border-neutral-200 bg-white">
+                <div className="flex items-center gap-2 border-b border-neutral-200 px-5 py-4">
+                  <span className={cn(iconTile, "bg-green-400 text-green-900")}>
+                    <Sparkles className="size-2.5" strokeWidth={2.5} />
+                  </span>
+                  <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                    Execution pipeline
+                  </span>
+                </div>
+                <div className="divide-y divide-neutral-200">
+                  {steps.map((step, idx) => (
+                    <AnalysisStep
+                      key={step.title}
+                      index={idx}
+                      icon={step.icon}
+                      title={step.title}
+                      description={step.description}
+                      status={
+                        step.status as "completed" | "in-progress" | "pending"
+                      }
+                    />
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-        )}
 
-        <div className="relative flex items-start gap-4 overflow-hidden border-2 border-[#ff4500]/25 bg-[#ff4500]/5 p-6">
-          <div className="relative z-10 border border-[#ff4500]/35 bg-[#ff4500]/10 p-2 text-[#ff4500]">
-            <Sparkles className="h-5 w-5" />
+            {/* Footer info */}
+            <div className="flex flex-col items-start justify-between gap-4 border-t border-neutral-200 bg-neutral-50 px-5 py-5 sm:flex-row sm:items-center sm:px-8">
+              <div className="flex items-center gap-2 font-mono text-xs text-neutral-500">
+                <Clock className="size-3.5" />
+                {isDone ? "Mining complete" : `${progress}% — ${statusText}`}
+              </div>
+              <button
+                disabled={!isDone}
+                onClick={() => router.push(`/dashboard/reports/${scraperId}`)}
+                className={cn(
+                  primaryBtn,
+                  "disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400 disabled:shadow-none disabled:hover:ring-0",
+                )}
+              >
+                {isDone
+                  ? painPointCount > 0
+                    ? "View Detailed Report"
+                    : "View Scan Summary"
+                  : hasFailed
+                    ? "Scan Failed"
+                    : "Processing..."}{" "}
+                <ArrowRight className="size-4" />
+              </button>
+            </div>
           </div>
-          <div className="relative z-10">
-            <p className="mb-1.5 flex items-center gap-2 font-mono text-[10px] font-black tracking-widest text-[#ff4500] uppercase">
-              Intelligence Protocol Active
-            </p>
-            <p className="text-[13px] leading-relaxed font-medium text-zinc-400">
-              Our engine is specifically hunting for{" "}
-              <span className="text-zinc-200">Pain Intensity</span>,{" "}
-              <span className="text-zinc-200">Budgets</span>, and{" "}
-              <span className="text-zinc-200">Switching Costs</span>. We ignore
-              generic comments to find high-conviction market gaps.
-            </p>
+
+          {/* Pro Tip & Active Signals */}
+          <div className="flex w-full flex-col gap-4">
+            {customPatterns.length > 0 && (
+              <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-5">
+                <div className="mb-3 flex items-center gap-2">
+                  <span
+                    className={cn(iconTile, "bg-orange-400 text-neutral-900")}
+                  >
+                    <Sparkles className="size-2.5" strokeWidth={2.5} />
+                  </span>
+                  <span className="text-xs font-medium text-neutral-600">
+                    Active custom intelligence signals
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {customPatterns.map((pattern) => (
+                    <div
+                      key={pattern}
+                      className="rounded-md border border-neutral-200 bg-white px-2.5 py-1 font-mono text-xs text-neutral-700"
+                    >
+                      {pattern}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-start gap-4 rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+              <span
+                className={cn(
+                  iconTile,
+                  "size-8 rounded-lg bg-orange-400 text-neutral-900",
+                )}
+              >
+                <Sparkles className="size-4" strokeWidth={2.5} />
+              </span>
+              <div>
+                <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                  Intelligence protocol active
+                </span>
+                <p className="mt-2 text-sm leading-relaxed text-neutral-500">
+                  Our engine is specifically hunting for{" "}
+                  <span className="font-medium text-neutral-900">
+                    Pain Intensity
+                  </span>
+                  ,{" "}
+                  <span className="font-medium text-neutral-900">Budgets</span>,
+                  and{" "}
+                  <span className="font-medium text-neutral-900">
+                    Switching Costs
+                  </span>
+                  . We ignore generic comments to find high-conviction market
+                  gaps.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -338,60 +404,76 @@ export default function AnalysisPage() {
 
 function AnalysisSkeletonView() {
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-10rem)] w-full max-w-4xl flex-col items-center justify-center p-8">
-      <div className="relative mb-8">
-        <div className="relative flex h-20 w-20 items-center justify-center border border-[#ff4500]/35 bg-[#0c0c0c] shadow-[3px_3px_0px_0px_rgba(255,69,0,0.2)]">
-          <div className="h-10 w-10 animate-pulse rounded-full border border-[#ff4500]/45 bg-[#ff4500]/12"></div>
+    <div className="relative flex min-h-[calc(100vh-10rem)] w-full flex-col items-center bg-white">
+      <div
+        aria-hidden
+        className="dub-hero-grid pointer-events-none absolute inset-x-0 top-0 h-[460px]"
+      />
+
+      <div className="relative w-full px-4 pt-10 pb-8 sm:px-10 sm:pt-14">
+        <div className="mx-auto flex max-w-2xl flex-col items-center text-center">
+          <Skeleton className="h-3 w-20 rounded bg-neutral-100" />
+          <Skeleton className="mt-3 h-10 w-72 rounded-lg bg-neutral-200" />
+          <Skeleton className="mt-3 h-4 w-96 max-w-full rounded bg-neutral-100" />
+          <Skeleton className="mt-5 h-7 w-40 rounded-lg bg-neutral-100" />
         </div>
       </div>
 
-      <div className="mb-12 text-center">
-        <Skeleton className="mx-auto mb-4 h-11 w-80 rounded-none bg-white/10" />
-        <Skeleton className="mx-auto h-5 w-96 max-w-full rounded-none bg-white/8" />
-        <Skeleton className="mx-auto mt-4 h-3 w-36 rounded-none bg-amber-500/12" />
-      </div>
+      <div className="relative w-full px-4 pb-14 sm:px-10">
+        <div className="mx-auto w-full max-w-3xl space-y-5">
+          <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs">
+            <div className="space-y-8 p-5 sm:p-8">
+              <div className="space-y-3">
+                <div className="flex items-end justify-between">
+                  <Skeleton className="h-3 w-28 rounded bg-neutral-100" />
+                  <Skeleton className="h-7 w-14 rounded bg-neutral-200" />
+                </div>
+                <Skeleton className="h-1.5 w-full rounded-full bg-neutral-100" />
+                <Skeleton className="h-3 w-48 rounded bg-neutral-100" />
+              </div>
 
-      <div className="relative w-full overflow-hidden border-2 border-white/15 bg-[#111] shadow-[6px_6px_0px_0px_rgba(0,0,0,0.65)]">
-        <div className="absolute top-0 left-0 h-px w-full bg-linear-to-r from-transparent via-[#ff4500]/20 to-transparent"></div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {["ct-sk1", "ct-sk2", "ct-sk3", "ct-sk4"].map((key) => (
+                  <div
+                    key={key}
+                    className="space-y-3 rounded-xl border border-neutral-200 bg-white p-5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <Skeleton className="h-3 w-24 rounded bg-neutral-100" />
+                      <Skeleton className="size-8 rounded-lg bg-neutral-100" />
+                    </div>
+                    <Skeleton className="h-7 w-24 rounded bg-neutral-200" />
+                    <Skeleton className="h-3 w-32 rounded bg-neutral-100" />
+                  </div>
+                ))}
+              </div>
 
-        <div className="space-y-10 p-10">
-          <div className="space-y-4">
-            <div className="flex items-end justify-between">
-              <Skeleton className="h-3 w-28 rounded-none bg-white/8" />
-              <Skeleton className="h-7 w-14 rounded-none bg-[#ff4500]/12" />
+              <div className="rounded-xl border border-neutral-200 bg-white">
+                <div className="border-b border-neutral-200 px-5 py-4">
+                  <Skeleton className="h-3 w-32 rounded bg-neutral-100" />
+                </div>
+                <div className="divide-y divide-neutral-200">
+                  {["st-sk1", "st-sk2", "st-sk3", "st-sk4"].map((stepId) => (
+                    <AnalysisSkeletonStep key={stepId} />
+                  ))}
+                </div>
+              </div>
             </div>
-            <div className="h-2 w-full overflow-hidden border border-white/10 bg-white/5">
-              <div className="h-full w-1/3 animate-pulse bg-[#ff4500]/25"></div>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="h-2 w-2 animate-pulse rounded-full bg-[#ff4500]/70"></div>
-              <Skeleton className="h-3 w-48 rounded-none bg-white/8" />
+
+            <div className="flex items-center justify-between border-t border-neutral-200 bg-neutral-50 px-5 py-5 sm:px-8">
+              <Skeleton className="h-3 w-40 rounded bg-neutral-100" />
+              <Skeleton className="h-10 w-44 rounded-lg bg-neutral-200" />
             </div>
           </div>
 
-          <div className="relative space-y-0">
-            <div className="absolute top-6 bottom-6 left-[19px] w-px bg-white/10"></div>
-            {["st-sk1", "st-sk2", "st-sk3", "st-sk4"].map((stepId) => (
-              <AnalysisSkeletonStep key={stepId} />
-            ))}
+          <div className="flex items-start gap-4 rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+            <Skeleton className="size-8 rounded-lg bg-neutral-100" />
+            <div className="flex-1 space-y-3">
+              <Skeleton className="h-3 w-44 rounded bg-neutral-100" />
+              <Skeleton className="h-4 w-full rounded bg-neutral-100" />
+              <Skeleton className="h-4 w-5/6 rounded bg-neutral-100" />
+            </div>
           </div>
-        </div>
-
-        <div className="flex items-center justify-between border-t border-white/10 bg-white/2 px-10 py-6">
-          <div className="flex items-center gap-2.5">
-            <Skeleton className="h-4 w-4 rounded-full bg-white/8" />
-            <Skeleton className="h-3 w-40 rounded-none bg-white/8" />
-          </div>
-          <Skeleton className="h-10 w-44 rounded-none bg-[#ff4500]/12" />
-        </div>
-      </div>
-
-      <div className="relative mt-8 flex w-full max-w-2xl items-start gap-4 overflow-hidden border-2 border-[#ff4500]/25 bg-[#ff4500]/5 p-6">
-        <Skeleton className="h-10 w-10 rounded-none border border-[#ff4500]/35 bg-[#ff4500]/12" />
-        <div className="flex-1 space-y-3">
-          <Skeleton className="h-3 w-44 rounded-none bg-[#ff4500]/12" />
-          <Skeleton className="h-4 w-full rounded-none bg-white/8" />
-          <Skeleton className="h-4 w-5/6 rounded-none bg-white/8" />
         </div>
       </div>
     </div>
@@ -400,19 +482,15 @@ function AnalysisSkeletonView() {
 
 function AnalysisSkeletonStep() {
   return (
-    <div className="flex gap-6 p-5">
-      <div className="relative z-10">
-        <div className="flex h-10 w-10 items-center justify-center border border-white/15 bg-white/5">
-          <div className="h-4 w-4 animate-pulse rounded-full bg-[#ff4500]/55"></div>
-        </div>
-      </div>
+    <div className="flex gap-4 px-5 py-5 sm:px-6">
+      <Skeleton className="h-4 w-5 rounded bg-neutral-100" />
+      <Skeleton className="size-8 shrink-0 rounded-lg bg-neutral-100" />
       <div className="flex-1">
         <div className="mb-2 flex items-center gap-3">
-          <Skeleton className="h-6 w-52 rounded-none bg-white/10" />
-          <Skeleton className="h-5 w-20 rounded-none bg-[#ff4500]/12" />
+          <Skeleton className="h-5 w-52 rounded bg-neutral-200" />
+          <Skeleton className="h-5 w-20 rounded bg-neutral-100 md:block" />
         </div>
-        <Skeleton className="mb-2 h-4 w-full max-w-lg rounded-none bg-white/8" />
-        <Skeleton className="h-4 w-4/5 max-w-md rounded-none bg-white/8" />
+        <Skeleton className="h-4 w-full max-w-lg rounded bg-neutral-100" />
       </div>
     </div>
   );
@@ -423,48 +501,60 @@ function AnalysisStep({
   title,
   description,
   status,
+  index,
 }: {
   icon: React.ReactNode;
   title: string;
   description: string;
   status: "completed" | "in-progress" | "pending";
+  index: number;
 }) {
   return (
     <div
-      className={`flex gap-6 p-5 transition-all duration-500 ${status === "pending" ? "opacity-45 grayscale" : "opacity-100"}`}
+      className={`flex gap-4 px-5 py-5 transition-opacity duration-500 sm:px-6 ${
+        status === "pending" ? "opacity-50" : "opacity-100"
+      }`}
     >
-      <div className="relative z-10">
-        <div
-          className={`flex h-10 w-10 items-center justify-center border transition-all duration-500 ${
-            status === "completed"
-              ? "border-emerald-400/45 bg-emerald-500/10 text-emerald-300"
-              : status === "in-progress"
-                ? "animate-pulse border-[#ff4500]/70 bg-[#ff4500]/20 text-[#ff4500] shadow-[0_0_15px_rgba(255,69,0,0.35)]"
-                : "border-white/15 bg-white/5 text-zinc-600"
-          }`}
-        >
-          {status === "completed" ? <CheckCircle2 className="h-5 w-5" /> : icon}
-        </div>
+      <span className="pt-1.5 font-mono text-sm font-medium text-[#c2410c]">
+        {String(index + 1).padStart(2, "0")}
+      </span>
+      <div
+        className={cn(
+          "flex size-8 shrink-0 items-center justify-center rounded-lg border border-black/5 transition-all duration-500",
+          status === "completed"
+            ? "bg-green-400 text-green-900"
+            : status === "in-progress"
+              ? "bg-orange-400 text-neutral-900"
+              : "bg-neutral-200 text-neutral-600",
+        )}
+      >
+        {status === "completed" ? (
+          <CheckCircle2 className="size-4" strokeWidth={2.5} />
+        ) : (
+          icon
+        )}
       </div>
-      <div className="flex-1">
-        <div className="mb-1 flex items-center gap-3">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
           <p
-            className={`text-lg font-black tracking-tight ${status === "pending" ? "text-zinc-500" : "text-zinc-100"}`}
+            className={`font-display text-base leading-snug font-medium ${
+              status === "pending" ? "text-neutral-500" : "text-neutral-900"
+            }`}
           >
             {title}
           </p>
           {status === "completed" && (
-            <span className="border border-emerald-400/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-[9px] font-black tracking-widest text-emerald-300 uppercase">
+            <span className="rounded-md bg-[#e8f5ec] px-2 py-1 font-mono text-[11px] leading-none font-medium text-[#1c6e30]">
               Analyzed
             </span>
           )}
           {status === "in-progress" && (
-            <span className="border border-[#ff4500]/40 bg-[#ff4500]/10 px-2 py-0.5 font-mono text-[9px] font-black tracking-widest text-[#ff4500] uppercase">
+            <span className="rounded-md bg-orange-100 px-2 py-1 font-mono text-[11px] leading-none font-medium text-neutral-900">
               In Progress
             </span>
           )}
         </div>
-        <p className="max-w-lg text-sm leading-relaxed font-medium text-zinc-500">
+        <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-neutral-500">
           {description}
         </p>
       </div>

@@ -78,7 +78,7 @@
   --color-steel: #d4d4d4;
   --color-graphite: #525252;
   --color-mute: #737373;
-  --color-brand: #ff4500;
+  --color-brand: #c2410c;
 }
 
 :root {
@@ -88,7 +88,7 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: #ff4500;
+  --primary: #c2410c;
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
@@ -117,8 +117,8 @@
   --background-light: #0a0a0a;
   --background-dark: #0a0a0a;
 
-  --font-display: "Satoshi", var(--font-sans), ui-sans-serif, system-ui,
-    sans-serif;
+  --font-display:
+    "Satoshi", var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 .dark {
@@ -128,7 +128,7 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: #ff4500;
+  --primary: #c2410c;
   --primary-foreground: oklch(0.205 0 0);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
@@ -164,6 +164,23 @@
   }
   html {
     @apply font-sans;
+    scroll-behavior: smooth;
+    scroll-padding-top: 4.5rem;
+  }
+
+  /* Visible keyboard focus for every interactive element on public and app pages. */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  [role="button"]:focus-visible,
+  [role="tab"]:focus-visible,
+  [role="menuitem"]:focus-visible,
+  [tabindex]:not([tabindex="-1"]):focus-visible {
+    outline: 2px solid #c2410c !important;
+    outline-offset: 2px;
   }
 }
 
@@ -177,6 +194,15 @@
 }
 
 @layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
   .skeleton-shimmer {
     position: relative;
     overflow: hidden;
@@ -315,7 +341,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .animate-slide-up-fade {
+    animation: none;
+  }
+
+  .skeleton-shimmer::after {
     animation: none;
   }
 }

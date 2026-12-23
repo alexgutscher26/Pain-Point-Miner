@@ -42,7 +42,7 @@ const PRESETS: SignalPreset[] = [
   {
     id: "hubspot",
     name: "HubSpot",
-    dot: "#f54a00",
+    dot: "#c2410c",
     category: "CRM & Automation",
     subreddit: "r/sales",
     author: "u/growth_vp_dan",
@@ -146,7 +146,7 @@ const PRESETS: SignalPreset[] = [
   {
     id: "loom",
     name: "Loom",
-    dot: "#22863a",
+    dot: "#1c6b30",
     category: "Video & Remote",
     subreddit: "r/remote",
     author: "u/alex_productlead",
@@ -195,11 +195,11 @@ const TABS = [
   {
     id: "miner",
     label: "Pain Point Miner",
-    tint: "bg-orange-400 text-orange-900",
+    tint: "bg-orange-400 text-neutral-900",
     icon: Flame,
     caption: {
       title: "Pain Point Miner",
-      desc: "Mine thousands of unfiltered Reddit complaints into verified pain points and buyer budgets.",
+      desc: "Mine unfiltered Reddit complaints into verified pain points and buyer budgets.",
       cta: "Explore the miner",
       href: "/#features",
     },
@@ -282,8 +282,7 @@ export function ProductShowcase() {
           <div
             className="size-full rounded-t-xl border-x border-t border-neutral-200 px-1.5 pt-1.5 sm:rounded-t-[1.25rem] sm:px-3 sm:pt-3"
             style={{
-              WebkitMaskImage:
-                "linear-gradient(black 55%, transparent 97%)",
+              WebkitMaskImage: "linear-gradient(black 55%, transparent 97%)",
               maskImage: "linear-gradient(black 55%, transparent 97%)",
             }}
           >
@@ -291,7 +290,7 @@ export function ProductShowcase() {
               {/* App chrome */}
               <div className="flex h-11 shrink-0 items-center justify-between border-b border-neutral-200 px-4">
                 <div className="flex min-w-0 items-center gap-2 text-xs">
-                  <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-brand text-white">
+                  <span className="bg-brand flex size-5 shrink-0 items-center justify-center rounded-md text-white">
                     <LogoIcon className="size-2.5" />
                   </span>
                   <span className="font-medium whitespace-nowrap text-neutral-900">
@@ -388,7 +387,7 @@ function MinerView({
         <div className="flex flex-col border-b border-neutral-200 p-4 sm:p-5 md:border-r md:border-b-0">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <span className="flex size-6 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-white">
+              <span className="bg-brand flex size-6 items-center justify-center rounded-full text-[10px] font-bold text-white">
                 r/
               </span>
               <div className="text-[11px] leading-tight">
@@ -409,20 +408,24 @@ function MinerView({
             {active.title}
           </h3>
           <div className="mt-2.5 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-xs leading-relaxed text-neutral-600">
-            {active.rawComment.split(active.highlightPhrase).map((part, i, arr) => (
-              <span key={i}>
-                {part}
-                {i < arr.length - 1 && (
-                  <mark className="rounded bg-orange-100 px-1 py-0.5 font-medium text-neutral-900">
-                    {active.highlightPhrase}
-                  </mark>
-                )}
-              </span>
-            ))}
+            {active.rawComment
+              .split(active.highlightPhrase)
+              .map((part, i, arr) => (
+                <span key={i}>
+                  {part}
+                  {i < arr.length - 1 && (
+                    <mark className="rounded bg-orange-100 px-1 py-0.5 font-medium text-neutral-900">
+                      {active.highlightPhrase}
+                    </mark>
+                  )}
+                </span>
+              ))}
           </div>
           <div className="mt-auto flex items-center justify-between pt-3 text-[10px] text-neutral-500">
             <span>Raw Reddit complaint</span>
-            <span className="font-mono tracking-wide uppercase">Unfiltered</span>
+            <span className="font-mono tracking-wide uppercase">
+              Unfiltered
+            </span>
           </div>
         </div>
 
@@ -527,7 +530,7 @@ function TeardownView({
           <span className="hidden text-xs text-neutral-600 sm:block">
             {preset.insight.willingnessToPay}
           </span>
-          <span className="flex items-center gap-1 font-mono text-xs font-medium text-[#f54a00] sm:justify-end">
+          <span className="flex items-center gap-1 font-mono text-xs font-medium text-[#c2410c] sm:justify-end">
             {preset.insight.opportunityScore}
             <TrendingUp className="size-3" />
           </span>
@@ -553,7 +556,7 @@ function NichesView() {
           </h3>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-1 text-[11px] font-medium text-neutral-600">
-          <span className="size-1.5 animate-pulse rounded-full bg-[#22863a]" />
+          <span className="size-1.5 animate-pulse rounded-full bg-[#1c6b30]" />
           Real-time scan
         </span>
       </div>
@@ -574,15 +577,15 @@ function NichesView() {
                 </span>
               </div>
               <div className="flex shrink-0 items-baseline gap-2 font-mono">
-                <span className="text-xs font-medium text-[#f54a00]">
+                <span className="text-xs font-medium text-[#c2410c]">
                   {row.density}%
                 </span>
-                <span className="text-[10px] text-[#22863a]">{row.growth}</span>
+                <span className="text-[10px] text-[#1c6b30]">{row.growth}</span>
               </div>
             </div>
             <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white ring-1 ring-neutral-200 ring-inset">
               <div
-                className="h-full rounded-full bg-[#f54a00]"
+                className="h-full rounded-full bg-[#c2410c]"
                 style={{ width: `${row.density}%` }}
               />
             </div>
@@ -597,7 +600,7 @@ function NichesView() {
 
       <Link
         href="/niches"
-        className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-neutral-900 hover:text-[#f54a00]"
+        className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-neutral-900 hover:text-[#c2410c]"
       >
         Explore pre-mined niches
         <ArrowRight className="size-3" />

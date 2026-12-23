@@ -1,16 +1,20 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   Bell,
+  Bot,
+  ChevronRight,
   Key,
   Loader2,
   Shield,
   SlidersHorizontal,
   User2,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -40,6 +44,23 @@ import {
   toOpportunityScore,
 } from "@/lib/dashboard-metrics";
 import { Slider } from "@/components/ui/slider";
+import {
+  iconTile,
+  primaryBtn,
+  secondaryBtn,
+} from "@/components/landing/primitives";
+import { PlanGate } from "@/components/dashboard/plan-gate";
+import {
+  IntegrationSettings,
+  type PublicIntegrationsState,
+} from "@/components/dashboard/integration-settings";
+import {
+  AgentAccessSettings,
+  type AgentApiKey,
+} from "@/components/dashboard/agent-access-settings";
+import type { BillingPlan } from "@/lib/plan-entitlements";
+import { trackFunnelEvent } from "@/lib/analytics";
+import { cn } from "@/lib/utils";
 
 export interface SettingsFormValues {
   fullName: string;
@@ -59,9 +80,25 @@ export interface SettingsFormValues {
 export function SettingsPageClient({
   initialValues,
   sampleOpportunities = [],
+  currentPlan,
+  byokEnabled,
+  hasNotionExport,
+  hasOutboundWebhooks,
+  initialIntegrations,
+  initialApiKeys = [],
+  maxActiveApiKeys = 10,
+  defaultApiKeyRateLimit = 120,
 }: {
   initialValues: SettingsFormValues;
   sampleOpportunities?: any[];
+  currentPlan: BillingPlan;
+  byokEnabled: boolean;
+  hasNotionExport: boolean;
+  hasOutboundWebhooks: boolean;
+  initialIntegrations: PublicIntegrationsState;
+  initialApiKeys?: AgentApiKey[];
+  maxActiveApiKeys?: number;
+  defaultApiKeyRateLimit?: number;
 }) {
   const router = useRouter();
   const [values, setValues] = useState<SettingsFormValues>(initialValues);
@@ -87,6 +124,50 @@ export function SettingsPageClient({
       userAgent: string | null;
     }>
   >([]);
+
+  const sectionLinks = [
+    { id: "profile", label: "Profile", icon: User2 },
+    { id: "security", label: "Security", icon: Shield },
+    { id: "byok", label: "BYOK", icon: Key },
+    { id: "integrations", label: "Integrations", icon: Zap },
+    { id: "agent-access", label: "AI Agents", icon: Bot },
+    { id: "scoring", label: "Scoring Engine", icon: SlidersHorizontal },
+    { id: "notifications", label: "Notifications", icon: Bell },
+    { id: "scan-defaults", label: "Scan Defaults", icon: SlidersHorizontal },
+    { id: "danger-zone", label: "Danger Zone", icon: AlertTriangle },
+  ];
+  const [activeSection, setActiveSection] = useState("profile");
+
+  useEffect(() => {
+    const sections = sectionLinks
+      .map((link) => document.getElementById(`settings-${link.id}`))
+      .filter((element): element is HTMLElement => Boolean(element));
+    if (sections.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort(
+            (a, b) => a.boundingClientRect.top - b.boundingClientRect.top,
+          )[0];
+        if (visible?.target.id) {
+          setActiveSection(visible.target.id.replace("settings-", ""));
+        }
+      },
+      { rootMargin: "-96px 0px -65% 0px", threshold: 0 },
+    );
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const scrollToSection = (id: string) => {
+    setActiveSection(id);
+    document
+      .getElementById(`settings-${id}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -308,86 +389,184 @@ export function SettingsPageClient({
     }
   }
 
+  const weightSum =
+    values.scoringWeights.w1 +
+    values.scoringWeights.w2 +
+    values.scoringWeights.w3 +
+    values.scoringWeights.w4;
+
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-8 p-8">
-      <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-        <div>
-          <div className="mb-3 flex items-center gap-2">
-            <div className="h-px w-8 bg-[#ff4500]" />
-            <p className="font-mono text-[11px] font-bold tracking-[0.2em] text-[#ff4500] uppercase">
-              Dashboard Settings
-            </p>
+    <div className="w-full bg-white font-sans text-neutral-900 antialiased selection:bg-orange-500/10 selection:text-[#c2410c]">
+      {/* Page Header */}
+      <header className="relative overflow-hidden">
+        <div
+          aria-hidden
+          className="dub-hero-grid pointer-events-none absolute inset-x-0 top-0 h-[460px]"
+        />
+
+        <div className="relative px-4 pt-5 pb-10 sm:px-10 sm:pt-8 sm:pb-14">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <span
+                  className={cn(iconTile, "bg-orange-400 text-neutral-900")}
+                >
+                  <SlidersHorizontal className="size-2.5" strokeWidth={2.5} />
+                </span>
+                <span className="text-xs font-medium text-neutral-600">
+                  Dashboard Settings
+                </span>
+              </div>
+              <h1 className="font-display mt-3 text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl md:text-5xl">
+                Settings
+              </h1>
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-neutral-500 sm:text-lg">
+                Manage your account preferences, notifications, and scan
+                defaults.
+              </p>
+            </div>
+
+            <button
+              type="submit"
+              form="settings-form"
+              disabled={isSaving}
+              className={cn(
+                primaryBtn,
+                "h-10 shrink-0 px-5 text-sm disabled:cursor-not-allowed disabled:opacity-60",
+              )}
+            >
+              {isSaving && <Loader2 className="size-4 animate-spin" />}
+              {isSaving ? "Saving..." : "Save Changes"}
+            </button>
           </div>
-          <h2 className="mb-3 text-3xl leading-none font-black tracking-tight text-zinc-900">
-            Settings
-          </h2>
-          <p className="text-sm font-medium text-zinc-500">
-            Manage your account preferences, notifications, and scan defaults.
-          </p>
         </div>
-        <button
-          type="submit"
-          form="settings-form"
-          disabled={isSaving}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#ff4500] px-6 py-2.5 font-mono text-[12px] font-black tracking-[0.15em] text-white uppercase shadow-sm transition-all hover:bg-[#e63e00] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
-          {isSaving ? "Saving..." : "Save Changes"}
-        </button>
+      </header>
+
+      {/* Section switcher strip */}
+      <div className="sticky top-14 z-10 border-y border-[#e5e5e5] bg-neutral-50">
+        <div className="px-4 py-4 sm:px-10 sm:py-5">
+          <nav
+            aria-label="Settings sections"
+            className="flex items-center gap-2"
+          >
+            <span className="mr-1 hidden shrink-0 font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase sm:block">
+              Sections
+            </span>
+            <div className="scrollbar-none flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+              {sectionLinks.map((link) => {
+                const LinkIcon = link.icon;
+                const isActive = activeSection === link.id;
+                return (
+                  <button
+                    key={link.id}
+                    type="button"
+                    aria-current={isActive ? "true" : undefined}
+                    onClick={() => scrollToSection(link.id)}
+                    className={cn(
+                      "flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-2 text-sm leading-none font-medium whitespace-nowrap transition-colors duration-150",
+                      isActive
+                        ? "border-neutral-200 bg-white text-neutral-800 drop-shadow-xs"
+                        : "border-transparent bg-neutral-100 text-neutral-600 hover:text-neutral-800",
+                    )}
+                  >
+                    <LinkIcon className="size-3.5" />
+                    {link.label}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        </div>
       </div>
 
-      {errorMessage && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 font-mono text-sm text-rose-700">
-          {errorMessage}
-        </div>
-      )}
+      <div className="px-4 py-10 sm:px-10 sm:py-14">
+        {errorMessage && (
+          <div className="mb-8 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            {errorMessage}
+          </div>
+        )}
 
-      <form id="settings-form" onSubmit={handleSubmit} className="space-y-6">
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-          <section className="rounded-2xl border border-zinc-200/50 bg-white/60 p-6 shadow-sm backdrop-blur-md md:p-8 xl:col-span-2">
-            <h3 className="mb-6 flex items-center gap-2.5 text-lg font-black tracking-tight text-zinc-900">
-              <User2 className="h-5 w-5 text-[#ff4500]" />
+        <form
+          id="settings-form"
+          onSubmit={handleSubmit}
+          className="space-y-10 sm:space-y-12"
+        >
+          {/* Profile */}
+          <section
+            id="settings-profile"
+            className="scroll-mt-32 border-t border-neutral-200 pt-8 first:border-t-0 first:pt-0 sm:pt-10"
+          >
+            <div className="flex items-center gap-2">
+              <span className={cn(iconTile, "bg-blue-400 text-blue-900")}>
+                <User2 className="size-2.5" strokeWidth={2.5} />
+              </span>
+              <span className="text-xs font-medium text-neutral-600">
+                Your account
+              </span>
+            </div>
+            <h2 className="font-display mt-3 text-2xl leading-[1.2] font-medium text-neutral-900 sm:text-3xl">
               Profile
-            </h3>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field
-                label="Full Name"
-                value={values.fullName}
-                onChange={(value) =>
-                  setValues((prev) => ({ ...prev, fullName: value }))
-                }
-              />
-              <Field
-                label="Email"
-                type="email"
-                value={values.email}
-                onChange={(value) =>
-                  setValues((prev) => ({ ...prev, email: value }))
-                }
-              />
-              <Field
-                label="Company"
-                value={values.company}
-                onChange={(value) =>
-                  setValues((prev) => ({ ...prev, company: value }))
-                }
-              />
-              <Field
-                label="Role"
-                value={values.role}
-                onChange={(value) =>
-                  setValues((prev) => ({ ...prev, role: value }))
-                }
-              />
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-neutral-500">
+              Your personal details and contact information.
+            </p>
+
+            <div className="mt-6 rounded-xl border border-neutral-200 bg-white p-5 shadow-xs sm:p-6">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <Field
+                  label="Full Name"
+                  value={values.fullName}
+                  onChange={(value) =>
+                    setValues((prev) => ({ ...prev, fullName: value }))
+                  }
+                />
+                <Field
+                  label="Email"
+                  type="email"
+                  value={values.email}
+                  onChange={(value) =>
+                    setValues((prev) => ({ ...prev, email: value }))
+                  }
+                />
+                <Field
+                  label="Company"
+                  value={values.company}
+                  onChange={(value) =>
+                    setValues((prev) => ({ ...prev, company: value }))
+                  }
+                />
+                <Field
+                  label="Role"
+                  value={values.role}
+                  onChange={(value) =>
+                    setValues((prev) => ({ ...prev, role: value }))
+                  }
+                />
+              </div>
             </div>
           </section>
 
-          <section className="rounded-2xl border border-zinc-200/50 bg-white/60 p-6 shadow-sm backdrop-blur-md md:p-8">
-            <h3 className="mb-5 flex items-center gap-2.5 text-lg font-black tracking-tight text-zinc-900">
-              <Shield className="h-5 w-5 text-[#ff4500]" />
+          {/* Security */}
+          <section
+            id="settings-security"
+            className="scroll-mt-32 border-t border-neutral-200 pt-8 sm:pt-10"
+          >
+            <div className="flex items-center gap-2">
+              <span className={cn(iconTile, "bg-orange-400 text-neutral-900")}>
+                <Shield className="size-2.5" strokeWidth={2.5} />
+              </span>
+              <span className="text-xs font-medium text-neutral-600">
+                Access control
+              </span>
+            </div>
+            <h2 className="font-display mt-3 text-2xl leading-[1.2] font-medium text-neutral-900 sm:text-3xl">
               Security
-            </h3>
-            <div className="space-y-3">
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-neutral-500">
+              Password and active session controls.
+            </p>
+
+            <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <ActionButton
                 label="Change Password"
                 onClick={() => setIsChangePasswordOpen(true)}
@@ -401,227 +580,307 @@ export function SettingsPageClient({
               />
             </div>
           </section>
-        </div>
 
-        {/* BYOK (Bring Your Own Key) Card */}
-        <section className="group relative overflow-hidden rounded-2xl border border-zinc-200/50 bg-white/60 p-6 shadow-sm backdrop-blur-md md:p-8">
-          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-            <div>
-              <div className="flex items-center gap-2">
-                <Key className="h-5 w-5 text-[#ff4500]" />
-                <h3 className="text-lg font-black tracking-tight text-zinc-900">
-                  BYOK — Bring Your Own AI Key (OpenRouter)
-                </h3>
-                <span className="rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 uppercase">
-                  Bypass Plan Limits
-                </span>
-              </div>
-              <p className="mt-2 max-w-3xl text-sm text-zinc-500">
-                Want unlimited mining without a monthly subscription? Add your
-                personal{" "}
-                <a
-                  href="https://openrouter.ai/keys"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-bold text-[#ff4500] hover:underline"
-                >
-                  OpenRouter API key
-                </a>
-                . All AI extraction and embedding costs will be billed directly
-                to your OpenRouter account at cost (fractions of a cent per
-                scan).
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-6 max-w-xl">
-            <label className="block font-mono text-[11px] font-bold tracking-widest text-zinc-500 uppercase">
-              OpenRouter API Key
-            </label>
-            <div className="mt-2 flex gap-3">
-              <input
-                type="password"
-                placeholder="sk-or-v1-..."
-                value={values.customApiKey}
-                onChange={(e) =>
-                  setValues((prev) => ({
-                    ...prev,
-                    customApiKey: e.target.value,
-                  }))
-                }
-                className="w-full rounded-xl border border-zinc-200 bg-white px-4 py-2.5 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-[#ff4500] focus:ring-1 focus:ring-[#ff4500] focus:outline-none"
-              />
-              {values.customApiKey && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setValues((prev) => ({ ...prev, customApiKey: "" }))
-                  }
-                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2 font-mono text-xs text-zinc-600 hover:bg-zinc-100"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-            <p className="mt-2 text-xs text-zinc-400">
-              Your key is encrypted in your personal settings and used strictly
-              for your own mining runs.
-            </p>
-          </div>
-        </section>
-
-        <section className="group relative overflow-hidden rounded-2xl border border-zinc-200/50 bg-white/60 p-6 shadow-sm backdrop-blur-md md:p-8">
-          <div className="absolute top-0 right-0 p-4">
-            <span className="rounded-full border border-[#ff4500]/25 bg-[#ff4500]/5 px-2.5 py-1 font-mono text-[10px] font-black tracking-[0.15em] text-[#ff4500] uppercase">
-              Pro Feature
-            </span>
-          </div>
-
-          <h3 className="mb-2 flex items-center gap-2.5 text-lg font-black tracking-tight text-zinc-900">
-            <SlidersHorizontal className="h-5 w-5 text-[#ff4500]" />
-            Opportunity Scoring Engine
-          </h3>
-          <p className="mb-8 max-w-2xl text-sm text-zinc-500">
-            Fine-tune the weights for the Opportunity Score. Changes are applied
-            dynamically to all extracted insights.
-          </p>
-
-          <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
-            <div className="space-y-8">
-              <WeightSlider
-                label="Pain Intensity (w1)"
-                value={values.scoringWeights.w1}
-                description="How severe is the problem being described?"
-                onChange={(v) =>
-                  setValues((prev) => ({
-                    ...prev,
-                    scoringWeights: { ...prev.scoringWeights, w1: v },
-                  }))
-                }
-              />
-              <WeightSlider
-                label="Monetization Score (w2)"
-                value={values.scoringWeights.w2}
-                description="Willingness to pay and budget indicators."
-                onChange={(v) =>
-                  setValues((prev) => ({
-                    ...prev,
-                    scoringWeights: { ...prev.scoringWeights, w2: v },
-                  }))
-                }
-              />
-              <WeightSlider
-                label="Urgency (w3)"
-                value={values.scoringWeights.w3}
-                description="How soon does the user need a solution?"
-                onChange={(v) =>
-                  setValues((prev) => ({
-                    ...prev,
-                    scoringWeights: { ...prev.scoringWeights, w3: v },
-                  }))
-                }
-              />
-              <WeightSlider
-                label="Market Maturity (w4)"
-                value={values.scoringWeights.w4}
-                description="Level of existing solution saturation."
-                onChange={(v) =>
-                  setValues((prev) => ({
-                    ...prev,
-                    scoringWeights: { ...prev.scoringWeights, w4: v },
-                  }))
-                }
-              />
-
-              <div className="border-t border-zinc-200/50 pt-4">
-                <div className="flex items-center justify-between">
-                  <p className="font-mono text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
-                    Total Weight Sum
-                  </p>
-                  <p
-                    className={`font-mono text-sm font-black ${
-                      Math.abs(
-                        values.scoringWeights.w1 +
-                          values.scoringWeights.w2 +
-                          values.scoringWeights.w3 +
-                          values.scoringWeights.w4 -
-                          1.0,
-                      ) < 0.01
-                        ? "text-emerald-600"
-                        : "text-rose-600"
-                    }`}
+          {/* BYOK (Bring Your Own Key) */}
+          <section
+            id="settings-byok"
+            className="scroll-mt-32 border-t border-neutral-200 pt-8 sm:pt-10"
+          >
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={cn(iconTile, "bg-purple-400 text-purple-900")}
                   >
-                    {(
-                      values.scoringWeights.w1 +
-                      values.scoringWeights.w2 +
-                      values.scoringWeights.w3 +
-                      values.scoringWeights.w4
-                    ).toFixed(2)}
-                    / 1.00
+                    <Key className="size-2.5" strokeWidth={2.5} />
+                  </span>
+                  <span className="text-xs font-medium text-neutral-600">
+                    Bring your own key
+                  </span>
+                </div>
+                <h2 className="font-display mt-3 text-2xl leading-[1.2] font-medium text-pretty text-neutral-900 sm:text-3xl">
+                  BYOK — Bring Your Own AI Key (OpenRouter)
+                </h2>
+              </div>
+              <span
+                className={cn(
+                  "inline-flex w-fit shrink-0 items-center rounded-md px-2.5 py-1 font-mono text-[11px] font-medium",
+                  byokEnabled
+                    ? "bg-[#e8f5ec] text-[#1c6e30]"
+                    : "border border-orange-200 bg-orange-50 text-[#9a3412]",
+                )}
+              >
+                {byokEnabled
+                  ? "Monthly scan credit limit waived"
+                  : "Paid plan feature"}
+              </span>
+            </div>
+
+            {byokEnabled ? (
+              <div className="mt-6 rounded-xl border border-neutral-200 bg-white p-5 shadow-xs sm:p-6">
+                <p className="max-w-3xl text-sm leading-relaxed text-neutral-600 sm:text-base">
+                  Add your personal{" "}
+                  <a
+                    href="https://openrouter.ai/keys"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-neutral-900 underline decoration-neutral-300 underline-offset-4 transition-colors hover:text-[#c2410c]"
+                  >
+                    OpenRouter API key
+                  </a>
+                  . All AI extraction and embedding costs will be billed
+                  directly to your OpenRouter account at cost (fractions of a
+                  cent per scan). While a valid key is saved, your monthly scan
+                  limit is waived.
+                </p>
+
+                <div className="mt-5 max-w-xl">
+                  <label className="block font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                    OpenRouter API Key
+                  </label>
+                  <div className="mt-2 flex gap-3">
+                    <input
+                      type="password"
+                      placeholder="sk-or-v1-..."
+                      value={values.customApiKey}
+                      onChange={(e) =>
+                        setValues((prev) => ({
+                          ...prev,
+                          customApiKey: e.target.value,
+                        }))
+                      }
+                      className="h-10 w-full rounded-lg border border-neutral-200 bg-white px-3.5 text-sm text-neutral-900 transition-all outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-4 focus:ring-neutral-200"
+                    />
+                    {values.customApiKey && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setValues((prev) => ({ ...prev, customApiKey: "" }))
+                        }
+                        className={secondaryBtn}
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-neutral-500">
+                    Your key is stored in your personal settings and used only
+                    for your own mining runs.
                   </p>
                 </div>
               </div>
+            ) : (
+              <PlanGate
+                currentPlan={currentPlan}
+                minPlan="founder"
+                title="BYOK is a paid feature"
+                description="Add your own OpenRouter AI key and waive your monthly scan credit limit. Available on Founder Pass and Studio Master lifetime plans."
+                className="mt-6"
+                onUpgradeClick={() =>
+                  trackFunnelEvent("upgrade_clicked", {
+                    location: "settings_byok",
+                    plan: "founder",
+                  })
+                }
+              />
+            )}
+          </section>
+
+          {/* Integrations */}
+          <IntegrationSettings
+            initialIntegrations={initialIntegrations}
+            currentPlan={currentPlan}
+            hasNotionExport={hasNotionExport}
+            hasOutboundWebhooks={hasOutboundWebhooks}
+          />
+
+          {/* AI Agents & MCP */}
+          <AgentAccessSettings
+            initialKeys={initialApiKeys}
+            maxActiveKeys={maxActiveApiKeys}
+            defaultRateLimitPerMinute={defaultApiKeyRateLimit}
+          />
+
+          {/* Opportunity Scoring Engine */}
+          <section
+            id="settings-scoring"
+            className="scroll-mt-32 border-t border-neutral-200 pt-8 sm:pt-10"
+          >
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className={cn(iconTile, "bg-green-400 text-green-900")}>
+                    <SlidersHorizontal className="size-2.5" strokeWidth={2.5} />
+                  </span>
+                  <span className="text-xs font-medium text-neutral-600">
+                    Scoring engine
+                  </span>
+                </div>
+                <h2 className="font-display mt-3 text-2xl leading-[1.2] font-medium text-neutral-900 sm:text-3xl">
+                  Opportunity Scoring Engine
+                </h2>
+                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-neutral-500">
+                  Fine-tune the weights for the Opportunity Score. Changes are
+                  applied dynamically to all extracted insights.
+                </p>
+              </div>
+              <span className="hidden shrink-0 rounded-md border border-neutral-200 bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-neutral-600 sm:inline-flex">
+                Pro Feature
+              </span>
             </div>
 
-            <div className="rounded-xl border border-zinc-200/50 bg-white/30 p-6">
-              <h4 className="mb-6 flex items-center gap-2 font-mono text-[11px] font-black tracking-widest text-zinc-400 uppercase">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#ff4500]" />
-                Live Opportunity Preview
-              </h4>
-              <div className="space-y-4">
-                {sampleOpportunities.length === 0 ? (
-                  <div className="py-12 text-center font-mono text-xs text-zinc-500">
-                    No opportunities found to preview.
-                  </div>
-                ) : (
-                  sampleOpportunities.map((opp) => {
-                    const score = toOpportunityScore(
-                      [opp],
-                      values.scoringWeights,
-                    );
-                    const explanation = generateScoreExplanation(
-                      opp,
-                      values.scoringWeights,
-                    );
-                    return (
-                      <div
-                        key={opp.id}
-                        className="border-zinc-150/40 space-y-3 rounded-xl border bg-white/50 p-4 shadow-sm transition-all hover:bg-white/80"
+            <div className="mt-6 rounded-xl border border-neutral-200 bg-white p-5 shadow-xs sm:p-6">
+              <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+                <div className="space-y-8">
+                  <WeightSlider
+                    label="Pain Intensity (w1)"
+                    value={values.scoringWeights.w1}
+                    description="How severe is the problem being described?"
+                    onChange={(v) =>
+                      setValues((prev) => ({
+                        ...prev,
+                        scoringWeights: { ...prev.scoringWeights, w1: v },
+                      }))
+                    }
+                  />
+                  <WeightSlider
+                    label="Monetization Score (w2)"
+                    value={values.scoringWeights.w2}
+                    description="Willingness to pay and budget indicators."
+                    onChange={(v) =>
+                      setValues((prev) => ({
+                        ...prev,
+                        scoringWeights: { ...prev.scoringWeights, w2: v },
+                      }))
+                    }
+                  />
+                  <WeightSlider
+                    label="Urgency (w3)"
+                    value={values.scoringWeights.w3}
+                    description="How soon does the user need a solution?"
+                    onChange={(v) =>
+                      setValues((prev) => ({
+                        ...prev,
+                        scoringWeights: { ...prev.scoringWeights, w3: v },
+                      }))
+                    }
+                  />
+                  <WeightSlider
+                    label="Market Maturity (w4)"
+                    value={values.scoringWeights.w4}
+                    description="Level of existing solution saturation."
+                    onChange={(v) =>
+                      setValues((prev) => ({
+                        ...prev,
+                        scoringWeights: { ...prev.scoringWeights, w4: v },
+                      }))
+                    }
+                  />
+
+                  <div className="border-t border-neutral-200 pt-4">
+                    <div className="flex items-center justify-between">
+                      <p className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                        Total Weight Sum
+                      </p>
+                      <p
+                        className={cn(
+                          "font-mono text-sm font-medium",
+                          Math.abs(weightSum - 1.0) < 0.01
+                            ? "text-[#1c6e30]"
+                            : "text-rose-600",
+                        )}
                       >
-                        <div className="flex items-start justify-between gap-4">
-                          <p className="text-sm leading-tight font-bold text-zinc-800">
-                            {opp.title}
-                          </p>
-                          <span className="shrink-0 rounded-lg border border-[#ff4500]/25 bg-[#ff4500]/10 px-3 py-1 text-xl font-black text-[#ff4500]">
-                            {score}
-                          </span>
-                        </div>
-                        <p className="text-[11px] leading-relaxed font-medium text-zinc-500 italic">
-                          &quot;{explanation}&quot;
-                        </p>
+                        {weightSum.toFixed(2)} / 1.00
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-5 sm:p-6">
+                  <div className="mb-6 flex items-center gap-2">
+                    <span
+                      className={cn(iconTile, "bg-orange-400 text-neutral-900")}
+                    >
+                      <SlidersHorizontal
+                        className="size-2.5"
+                        strokeWidth={2.5}
+                      />
+                    </span>
+                    <span className="text-xs font-medium text-neutral-600">
+                      Live Opportunity Preview
+                    </span>
+                  </div>
+                  <div className="space-y-4">
+                    {sampleOpportunities.length === 0 ? (
+                      <div className="py-12 text-center text-sm text-neutral-500">
+                        No opportunities found to preview.
                       </div>
-                    );
-                  })
-                )}
+                    ) : (
+                      sampleOpportunities.map((opp) => {
+                        const score = toOpportunityScore(
+                          [opp],
+                          values.scoringWeights,
+                        );
+                        const explanation = generateScoreExplanation(
+                          opp,
+                          values.scoringWeights,
+                        );
+                        return (
+                          <div
+                            key={opp.id}
+                            className="space-y-3 rounded-lg border border-neutral-200 bg-white p-4"
+                          >
+                            <div className="flex items-start justify-between gap-4">
+                              <p className="text-sm leading-snug font-medium text-neutral-900">
+                                {opp.title}
+                              </p>
+                              <span className="shrink-0 font-mono text-2xl leading-none font-medium tracking-[-0.03em] text-[#c2410c]">
+                                {score}
+                              </span>
+                            </div>
+                            <p className="text-xs leading-relaxed text-neutral-500 italic">
+                              &quot;{explanation}&quot;
+                            </p>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <section className="rounded-2xl border border-zinc-200/50 bg-white/60 p-6 shadow-sm backdrop-blur-md md:p-8">
-            <div className="mb-6 flex items-center justify-between gap-3">
-              <h3 className="flex items-center gap-2.5 text-lg font-black tracking-tight text-zinc-900">
-                <Bell className="h-5 w-5 text-[#ff4500]" />
-                Notifications
-              </h3>
-              <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 font-mono text-[10px] font-black tracking-[0.15em] text-amber-600 uppercase">
+          {/* Notifications */}
+          <section
+            id="settings-notifications"
+            className="scroll-mt-32 border-t border-neutral-200 pt-8 sm:pt-10"
+          >
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className={cn(iconTile, "bg-blue-400 text-blue-900")}>
+                    <Bell className="size-2.5" strokeWidth={2.5} />
+                  </span>
+                  <span className="text-xs font-medium text-neutral-600">
+                    Alerts
+                  </span>
+                </div>
+                <h2 className="font-display mt-3 text-2xl leading-[1.2] font-medium text-neutral-900 sm:text-3xl">
+                  Notifications
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-neutral-500">
+                  Choose which updates reach your inbox.
+                </p>
+              </div>
+              <span className="inline-flex shrink-0 items-center rounded-md border border-neutral-200 bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-neutral-600">
                 Coming Soon
               </span>
             </div>
+
             <fieldset
               disabled
-              className="pointer-events-none space-y-4 opacity-60"
+              className="pointer-events-none mt-6 space-y-3 opacity-60"
             >
               <ToggleRow
                 title="Weekly market digest"
@@ -656,138 +915,171 @@ export function SettingsPageClient({
             </fieldset>
           </section>
 
-          <section className="rounded-2xl border border-zinc-200/50 bg-white/60 p-6 shadow-sm backdrop-blur-md md:p-8">
-            <h3 className="mb-6 flex items-center gap-2.5 text-lg font-black tracking-tight text-zinc-900">
-              <SlidersHorizontal className="h-5 w-5 text-[#ff4500]" />
-              Scan Defaults
-            </h3>
-            <div className="space-y-4">
-              <Field
-                label="Default Subreddit Count"
-                type="number"
-                min={1}
-                max={25}
-                value={values.defaultSubredditCount.toString()}
-                onChange={(value) =>
-                  setValues((prev) => ({
-                    ...prev,
-                    defaultSubredditCount: clampNumber(
-                      value,
-                      1,
-                      25,
-                      prev.defaultSubredditCount,
-                    ),
-                  }))
-                }
-              />
-              <Field
-                label="Minimum Opportunity Score"
-                type="number"
-                min={0}
-                max={100}
-                value={values.minimumOpportunityScore.toString()}
-                onChange={(value) =>
-                  setValues((prev) => ({
-                    ...prev,
-                    minimumOpportunityScore: clampNumber(
-                      value,
-                      0,
-                      100,
-                      prev.minimumOpportunityScore,
-                    ),
-                  }))
-                }
-              />
-              <Field
-                label="Default Locale"
-                value={values.defaultLocale}
-                onChange={(value) =>
-                  setValues((prev) => ({ ...prev, defaultLocale: value }))
-                }
-              />
+          {/* Scan Defaults */}
+          <section
+            id="settings-scan-defaults"
+            className="scroll-mt-32 border-t border-neutral-200 pt-8 sm:pt-10"
+          >
+            <div className="flex items-center gap-2">
+              <span className={cn(iconTile, "bg-orange-400 text-neutral-900")}>
+                <SlidersHorizontal className="size-2.5" strokeWidth={2.5} />
+              </span>
+              <span className="text-xs font-medium text-neutral-600">
+                Preferences
+              </span>
             </div>
-            <p className="mt-4 font-mono text-xs text-zinc-400">
-              Need higher limits?{" "}
-              <Link
-                href="/dashboard/billing"
-                className="font-bold text-[#ff4500] hover:text-[#ff6d33]"
-              >
-                Upgrade your plan
-              </Link>
-              .
+            <h2 className="font-display mt-3 text-2xl leading-[1.2] font-medium text-neutral-900 sm:text-3xl">
+              Scan Defaults
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-neutral-500">
+              Pre-filled values for new scans.
             </p>
+
+            <div className="mt-6 rounded-xl border border-neutral-200 bg-white p-5 shadow-xs sm:p-6">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <Field
+                  label="Default Subreddit Count"
+                  type="number"
+                  min={1}
+                  max={25}
+                  value={values.defaultSubredditCount.toString()}
+                  onChange={(value) =>
+                    setValues((prev) => ({
+                      ...prev,
+                      defaultSubredditCount: clampNumber(
+                        value,
+                        1,
+                        25,
+                        prev.defaultSubredditCount,
+                      ),
+                    }))
+                  }
+                />
+                <Field
+                  label="Minimum Opportunity Score"
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={values.minimumOpportunityScore.toString()}
+                  onChange={(value) =>
+                    setValues((prev) => ({
+                      ...prev,
+                      minimumOpportunityScore: clampNumber(
+                        value,
+                        0,
+                        100,
+                        prev.minimumOpportunityScore,
+                      ),
+                    }))
+                  }
+                />
+                <Field
+                  label="Default Locale"
+                  value={values.defaultLocale}
+                  onChange={(value) =>
+                    setValues((prev) => ({ ...prev, defaultLocale: value }))
+                  }
+                />
+              </div>
+              <p className="mt-4 text-xs leading-relaxed text-neutral-500">
+                Need higher limits?{" "}
+                <Link
+                  href="/dashboard/billing"
+                  className="inline-flex items-center gap-1 text-sm font-medium text-neutral-900 transition-colors hover:text-[#c2410c]"
+                >
+                  Upgrade your plan
+                </Link>
+                .
+              </p>
+            </div>
           </section>
-        </div>
-      </form>
+        </form>
 
-      <section className="rounded-2xl border border-rose-200 bg-rose-50/30 p-6 shadow-sm md:p-8">
-        <h3 className="mb-2 text-lg font-black tracking-tight text-rose-600">
-          Danger Zone
-        </h3>
-        <p className="mb-5 text-sm text-zinc-500">
-          Deleting your account removes all reports, scans, and team workspaces
-          permanently.
-        </p>
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <button
-              type="button"
-              className="rounded-xl border border-rose-200 bg-rose-600 px-5 py-2.5 font-mono text-[12px] font-black tracking-[0.15em] text-white uppercase transition-colors hover:bg-rose-500"
-            >
-              Delete Account
-            </button>
-          </AlertDialogTrigger>
-          <AlertDialogContent className="max-w-md rounded-2xl border border-zinc-200/50 bg-white/95 text-zinc-900 shadow-xl backdrop-blur-md">
-            <AlertDialogHeader className="place-items-start text-left">
-              <AlertDialogTitle className="font-black text-rose-600">
-                Delete your account?
-              </AlertDialogTitle>
-              <AlertDialogDescription className="text-zinc-550">
-                This action is permanent and removes your account and all
-                associated data. Type{" "}
-                <span className="font-bold text-zinc-900">DELETE</span> to
-                continue.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <input
-              type="text"
-              value={deleteConfirmation}
-              onChange={(event) => setDeleteConfirmation(event.target.value)}
-              placeholder="Type DELETE"
-              className="h-11 w-full rounded-xl border border-zinc-200 bg-white/50 px-3 font-mono text-sm text-zinc-900 transition-all outline-none focus:border-rose-500"
-            />
-            <AlertDialogFooter>
-              <AlertDialogCancel
-                className="rounded-xl border border-zinc-200/50 bg-white text-zinc-700 hover:bg-zinc-50"
-                onClick={() => setDeleteConfirmation("")}
-              >
-                Cancel
-              </AlertDialogCancel>
-              <AlertDialogAction
-                onClick={(event) => {
-                  event.preventDefault();
-                  void handleDeleteAccount();
-                }}
-                disabled={deleteConfirmation !== "DELETE" || isDeleting}
-                className="rounded-xl bg-rose-600 text-white hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isDeleting ? "Deleting..." : "Delete Account"}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </section>
+        {/* Danger Zone */}
+        <section
+          id="settings-danger-zone"
+          className="mt-10 scroll-mt-32 rounded-xl border border-rose-200 bg-white p-5 shadow-xs sm:mt-12 sm:p-6"
+        >
+          <div className="flex items-start gap-3">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600">
+              <AlertTriangle className="size-4" />
+            </span>
+            <div>
+              <h2 className="font-display text-2xl leading-[1.2] font-medium text-neutral-900 sm:text-3xl">
+                Danger Zone
+              </h2>
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-neutral-500">
+                Deleting your account removes all reports, scans, and team
+                workspaces permanently.
+              </p>
+            </div>
+          </div>
+          <div className="mt-6 border-t border-neutral-200 pt-5">
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <button
+                  type="button"
+                  className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-rose-600 bg-rose-600 px-5 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-rose-700"
+                >
+                  Delete Account
+                </button>
+              </AlertDialogTrigger>
+              <AlertDialogContent className="max-w-md rounded-xl border border-neutral-200 bg-white text-neutral-900 shadow-xl">
+                <AlertDialogHeader className="place-items-start text-left">
+                  <AlertDialogTitle className="font-display font-medium text-rose-700">
+                    Delete your account?
+                  </AlertDialogTitle>
+                  <AlertDialogDescription className="text-neutral-500">
+                    This action is permanent and removes your account and all
+                    associated data. Type{" "}
+                    <span className="font-medium text-neutral-900">DELETE</span>{" "}
+                    to continue.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <input
+                  type="text"
+                  value={deleteConfirmation}
+                  onChange={(event) =>
+                    setDeleteConfirmation(event.target.value)
+                  }
+                  placeholder="Type DELETE"
+                  className="h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 transition-all outline-none focus:border-rose-500"
+                />
+                <AlertDialogFooter>
+                  <AlertDialogCancel
+                    className="rounded-lg border border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-50"
+                    onClick={() => setDeleteConfirmation("")}
+                  >
+                    Cancel
+                  </AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={(event) => {
+                      event.preventDefault();
+                      void handleDeleteAccount();
+                    }}
+                    disabled={deleteConfirmation !== "DELETE" || isDeleting}
+                    className="rounded-lg bg-rose-600 text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isDeleting ? "Deleting..." : "Delete Account"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+        </section>
+      </div>
 
+      {/* Change Password Dialog */}
       <Dialog
         open={isChangePasswordOpen}
         onOpenChange={setIsChangePasswordOpen}
       >
-        <DialogContent className="max-w-md rounded-2xl border border-zinc-200/50 bg-white/95 text-zinc-900 shadow-xl backdrop-blur-md">
+        <DialogContent className="max-w-md rounded-xl border border-neutral-200 bg-white text-neutral-900">
           <DialogHeader>
-            <DialogTitle className="font-black text-zinc-900">
+            <DialogTitle className="font-display font-medium text-neutral-900">
               Change Password
             </DialogTitle>
-            <DialogDescription className="text-zinc-500">
+            <DialogDescription className="text-neutral-500">
               Update your password. Use at least 8 characters.
             </DialogDescription>
           </DialogHeader>
@@ -810,14 +1102,14 @@ export function SettingsPageClient({
               value={confirmNewPassword}
               onChange={setConfirmNewPassword}
             />
-            <label className="text-zinc-650 flex cursor-pointer items-center gap-3 text-sm">
+            <label className="flex cursor-pointer items-center gap-3 text-sm text-neutral-700">
               <input
                 type="checkbox"
                 checked={revokeOtherSessions}
                 onChange={(event) =>
                   setRevokeOtherSessions(event.target.checked)
                 }
-                className="h-4 w-4 rounded border-zinc-300 bg-white text-[#ff4500] focus:ring-[#ff4500]"
+                className="size-4 rounded border-neutral-300 bg-white accent-neutral-900 focus:ring-neutral-400"
               />
               Revoke other active sessions
             </label>
@@ -826,7 +1118,7 @@ export function SettingsPageClient({
             <button
               type="button"
               onClick={() => setIsChangePasswordOpen(false)}
-              className="rounded-xl border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-50"
+              className={secondaryBtn}
             >
               Cancel
             </button>
@@ -834,7 +1126,7 @@ export function SettingsPageClient({
               type="button"
               onClick={() => void handleChangePassword()}
               disabled={isChangingPassword}
-              className="rounded-xl bg-[#ff4500] px-4 py-2 text-sm font-semibold text-white hover:bg-[#e63e00] disabled:opacity-60"
+              className={cn(primaryBtn, "disabled:opacity-60")}
             >
               {isChangingPassword ? "Updating..." : "Update Password"}
             </button>
@@ -842,42 +1134,43 @@ export function SettingsPageClient({
         </DialogContent>
       </Dialog>
 
+      {/* Active Sessions Dialog */}
       <Dialog open={isSessionsOpen} onOpenChange={setIsSessionsOpen}>
-        <DialogContent className="rounded-2xl border border-zinc-200/50 bg-white/95 text-zinc-900 shadow-xl backdrop-blur-md sm:max-w-2xl">
+        <DialogContent className="rounded-xl border border-neutral-200 bg-white text-neutral-900 sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="font-black text-zinc-900">
+            <DialogTitle className="font-display font-medium text-neutral-900">
               Active Sessions
             </DialogTitle>
-            <DialogDescription className="text-zinc-500">
+            <DialogDescription className="text-neutral-500">
               Review and revoke active sessions for this account.
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-[360px] space-y-3 overflow-y-auto pr-1">
             {isLoadingSessions ? (
-              <div className="text-zinc-550 py-8 text-center text-sm">
+              <div className="py-8 text-center text-sm text-neutral-500">
                 Loading sessions...
               </div>
             ) : sessions.length === 0 ? (
-              <div className="text-zinc-550 py-8 text-center text-sm">
+              <div className="py-8 text-center text-sm text-neutral-500">
                 No active sessions found.
               </div>
             ) : (
               sessions.map((session) => (
                 <div
                   key={session.id}
-                  className="flex items-start justify-between gap-4 rounded-xl border border-zinc-200/50 bg-white/45 p-4 transition-all hover:bg-white/60"
+                  className="flex items-start justify-between gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-zinc-800">
+                    <p className="truncate text-sm font-medium text-neutral-900">
                       {session.userAgent || "Unknown device"}
                     </p>
-                    <p className="mt-1 text-xs text-zinc-500">
+                    <p className="mt-1 text-xs text-neutral-500">
                       IP: {session.ipAddress || "Unknown"} | Started:{" "}
                       {session.createdAt
                         ? new Date(session.createdAt).toLocaleString()
                         : "Unknown"}
                     </p>
-                    <p className="mt-1 text-xs text-zinc-500">
+                    <p className="mt-1 text-xs text-neutral-500">
                       Expires:{" "}
                       {session.expiresAt
                         ? new Date(session.expiresAt).toLocaleString()
@@ -888,7 +1181,7 @@ export function SettingsPageClient({
                     type="button"
                     onClick={() => void handleRevokeSession(session.id)}
                     disabled={isRevokingToken === session.id}
-                    className="shrink-0 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-100 disabled:opacity-60"
+                    className="shrink-0 cursor-pointer rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-60"
                   >
                     {isRevokingToken === session.id ? "Revoking..." : "Revoke"}
                   </button>
@@ -902,14 +1195,14 @@ export function SettingsPageClient({
               onClick={() => {
                 void loadSessions();
               }}
-              className="rounded-xl border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-50"
+              className={secondaryBtn}
             >
               Refresh
             </button>
             <button
               type="button"
               onClick={() => setIsSessionsOpen(false)}
-              className="rounded-xl bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800"
+              className={primaryBtn}
             >
               Close
             </button>
@@ -950,7 +1243,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="text-zinc-550 font-mono text-[11px] font-bold tracking-[0.14em] uppercase">
+      <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
         {label}
       </span>
       <input
@@ -959,7 +1252,7 @@ function Field({
         min={min}
         max={max}
         onChange={(event) => onChange(event.target.value)}
-        className="mt-2 h-11 w-full rounded-xl border border-zinc-200/50 bg-white/40 px-3 text-sm text-zinc-900 transition-all outline-none placeholder:text-zinc-400 focus:border-[#ff4500] focus:ring-4 focus:ring-[#ff4500]/10"
+        className="mt-2 h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 transition-all outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-4 focus:ring-neutral-200"
       />
     </label>
   );
@@ -977,16 +1270,18 @@ function ToggleRow({
   onCheckedChange: (checked: boolean) => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-zinc-200/50 bg-white/40 p-4 transition-all hover:bg-white/60">
+    <label className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4">
       <div>
-        <p className="text-sm font-bold text-zinc-800">{title}</p>
-        <p className="mt-1 text-xs text-zinc-500">{description}</p>
+        <p className="text-sm font-medium text-neutral-900">{title}</p>
+        <p className="mt-1 text-xs leading-relaxed text-neutral-500">
+          {description}
+        </p>
       </div>
       <input
         type="checkbox"
         checked={checked}
         onChange={(event) => onCheckedChange(event.target.checked)}
-        className="mt-1 h-4 w-4 rounded border-zinc-300 bg-white text-[#ff4500] focus:ring-[#ff4500]"
+        className="mt-1 size-4 rounded border-neutral-300 bg-white accent-neutral-900 focus:ring-neutral-400"
       />
     </label>
   );
@@ -1003,9 +1298,10 @@ function ActionButton({
     <button
       type="button"
       onClick={onClick}
-      className="w-full rounded-xl border border-zinc-200/50 bg-white/40 px-4 py-3 text-left font-mono text-sm font-semibold tracking-wide text-zinc-800 uppercase transition-all hover:border-[#ff4500] hover:bg-white/80 hover:text-zinc-900"
+      className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-5 py-4 text-left text-sm font-medium text-neutral-900 shadow-xs transition-all hover:border-neutral-400"
     >
       {label}
+      <ChevronRight className="size-4 shrink-0 text-neutral-400" />
     </button>
   );
 }
@@ -1023,14 +1319,14 @@ function WeightSlider({
 }) {
   return (
     <div className="space-y-4">
-      <div className="flex items-end justify-between">
+      <div className="flex items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-[11px] leading-none font-bold tracking-widest text-zinc-800 uppercase">
-            {label}
+          <p className="text-sm font-medium text-neutral-900">{label}</p>
+          <p className="mt-1 text-xs leading-relaxed text-neutral-500">
+            {description}
           </p>
-          <p className="mt-1 text-[11px] text-zinc-500">{description}</p>
         </div>
-        <p className="font-mono text-xs font-black text-[#ff4500]">
+        <p className="font-mono text-lg leading-none font-medium tracking-[-0.03em] text-[#c2410c]">
           {(value * 100).toFixed(0)}%
         </p>
       </div>
@@ -1039,7 +1335,7 @@ function WeightSlider({
         max={100}
         step={5}
         onValueChange={(vals) => onChange(vals[0] / 100)}
-        className="**:[[role=slider]]:border-[#ff4500] **:[[role=slider]]:bg-[#ff4500]"
+        className="**:[[role=slider]]:border-neutral-900 **:[[role=slider]]:bg-neutral-900"
       />
     </div>
   );

@@ -4,6 +4,7 @@ import * as schema from "./schema";
 import * as relations from "./relations";
 import crypto from "node:crypto";
 import { validateEnv } from "@/lib/env";
+import { logger } from "@/lib/logger";
 
 // Fail fast at server startup if critical env vars are missing.
 // Skip in test environments where env vars are mocked per-test.
@@ -21,15 +22,36 @@ const baseClient = postgres(connectionString, {
 class SlowQueryLogger {
   async logQuery(query: string, duration: number) {
     if (duration > 500) {
-      console.warn(`[SLOW QUERY] ${duration}ms: ${query.slice(0, 100)}...`);
+      logger.warn(
+        {
+          event: "db.slow_query",
+          durationMs: duration,
+          query: query.slice(0, 100),
+        },
+        "Slow database query detected",
+      );
       try {
         // Use baseClient directly to avoid proxy loop
         await baseClient`
           INSERT INTO slow_query_log (id, query, "durationMs", "createdAt")
           VALUES (${crypto.randomUUID()}, ${query}, ${duration}, ${new Date()})
-        `.catch((err) => console.error("Failed to log slow query:", err));
+        `.catch((err) =>
+          logger.error(
+            {
+              event: "db.slow_query_log_failed",
+              error: err instanceof Error ? err.message : String(err),
+            },
+            "Failed to log slow query",
+          ),
+        );
       } catch (err) {
-        console.error("Critical error in slow query logger:", err);
+        logger.error(
+          {
+            event: "db.slow_query_log_failed",
+            error: err instanceof Error ? err.message : String(err),
+          },
+          "Critical error in slow query logger",
+        );
       }
     }
   }

@@ -64,6 +64,34 @@
       "when": 1788125687225,
       "tag": "0008_handy_lady_vermin",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798018780158,
+      "tag": "0009_signup_attribution",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798020517718,
+      "tag": "0010_api_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798047887584,
+      "tag": "0011_observability_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798048754058,
+      "tag": "0012_reddit_ingest_intelligence",
+      "breakpoints": true
     }
   ]
 }

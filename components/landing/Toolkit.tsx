@@ -6,6 +6,7 @@ import { ArrowRight, BellRing, Sparkles, TrendingUp, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { LandingStats } from "@/lib/landing-stats";
 import { GridSection, iconTile } from "./primitives";
+import { trackFunnelEvent } from "@/lib/analytics";
 
 interface FeatureSuite {
   id: string;
@@ -14,7 +15,7 @@ interface FeatureSuite {
   subtitle: string;
   tint: string;
   icon: typeof Zap;
-  benefits: { title: string; desc: string }[];
+  benefits: { title: string; desc: string; status?: "planned" }[];
 }
 
 const FEATURES: FeatureSuite[] = [
@@ -24,7 +25,7 @@ const FEATURES: FeatureSuite[] = [
     title: "Semantic Pain & Churn Miner",
     subtitle:
       "Turn noisy Reddit discussions into structured customer dossiers and actionable product briefs.",
-    tint: "bg-orange-400 text-orange-900",
+    tint: "bg-orange-400 text-neutral-900",
     icon: Zap,
     benefits: [
       {
@@ -37,7 +38,7 @@ const FEATURES: FeatureSuite[] = [
       },
       {
         title: "One-Click Data Export",
-        desc: "Export opportunity dossiers and direct user permalinks to CSV, JSON, and Notion with complete metadata.",
+        desc: "Export opportunity dossiers and direct user permalinks to CSV or JSON on every plan, or send full reports to Notion on paid plans.",
       },
     ],
   },
@@ -66,24 +67,39 @@ const FEATURES: FeatureSuite[] = [
   },
   {
     id: "alerts",
-    badge: "Continuous Radar",
-    title: "Automated Webhooks & Instant Alerts",
+    badge: "Digest & Scan Events",
+    title: "Weekly Digest, Scan History & Webhooks",
     subtitle:
-      "Receive real-time notifications the moment target buyers complain about an incumbent or request an alternative.",
+      "Get a weekly email digest of top pain points, revisit past scans, and send signed scan-completion webhooks to your own tools on Studio Master.",
     tint: "bg-purple-400 text-purple-900",
     icon: BellRing,
     benefits: [
       {
-        title: "Real-Time Webhooks",
-        desc: "Dispatch custom JSON payloads to Make, Zapier, or your API server as fresh complaints emerge.",
+        title: "Weekly Email Digest",
+        desc: "Receive a weekly email with your top pain points from the past 7 days, your most active keyword, and your remaining scan credits. You can turn it off in Settings.",
       },
       {
-        title: "Team Notifications",
-        desc: "Deliver formatted pain point summaries directly to Slack or Discord channels.",
+        title: "Scan History & Saved Reports",
+        desc: "Keep every scan in your workspace. Paid plans can bookmark reports, save filter presets, and compare dossiers side by side.",
+      },
+      {
+        title: "Signed Scan-Completion Webhooks",
+        desc: "Studio Master sends one signed scan.completed event to Zapier, Make, or your own HTTPS API after a scan finishes. Add your receiver URL in Settings > Integrations.",
+      },
+      {
+        title: "Real-Time Pain-Point Alerts",
+        status: "planned",
+        desc: "Instant alerts for each matching Reddit post are planned. Today, webhooks fire once per completed scan, not when a new post appears.",
+      },
+      {
+        title: "Native Slack & Team Notifications",
+        status: "planned",
+        desc: "Native Slack, Discord, and team channel delivery are planned. Today, you can route scan-completion webhooks through Zapier, Make, or your own receiver.",
       },
       {
         title: "Custom Keyword Triggers",
-        desc: "Track bespoke competitor mentions and niche keywords across multiple communities simultaneously.",
+        status: "planned",
+        desc: "Automated alerts for saved keywords are planned. Today, every scan accepts your own keyword, and Studio Master adds custom patterns.",
       },
     ],
   },
@@ -93,8 +109,16 @@ export function Toolkit({ stats }: { stats: LandingStats }) {
   const [activeTab, setActiveTab] = useState<number>(0);
   const activeFeature = FEATURES[activeTab];
 
-  const previews = [
+  const previews: Record<
+    string,
     {
+      statTitle: string;
+      statValue: string;
+      statSubtitle: string;
+      highlights: string[];
+    }
+  > = {
+    mining: {
       statTitle: "Pain Points Classified",
       statValue: stats.painPoints.toLocaleString("en-US"),
       statSubtitle: "Real pain points mined from public Reddit threads",
@@ -104,7 +128,7 @@ export function Toolkit({ stats }: { stats: LandingStats }) {
         "Direct permalink verification",
       ],
     },
-    {
+    velocity: {
       statTitle: "Subreddits Monitored",
       statValue: stats.subreddits.toLocaleString("en-US"),
       statSubtitle: "Communities with mined pain points and active scanners",
@@ -114,18 +138,18 @@ export function Toolkit({ stats }: { stats: LandingStats }) {
         "Automated niche clustering",
       ],
     },
-    {
-      statTitle: "Pre-Mined Niches",
-      statValue: stats.niches.toLocaleString("en-US"),
-      statSubtitle: "Validated opportunities in the pre-mined niche library",
+    alerts: {
+      statTitle: "Signed Scan-Completion Webhook",
+      statValue: "1 event",
+      statSubtitle: "Sent once after a scan finishes on Studio Master",
       highlights: [
-        "Granular threshold controls",
-        "Digest summary frequencies",
-        "Direct outreach permalinks",
+        "Weekly email digest",
+        "Scan history & saved reports",
+        "Signed scan-completion webhooks (Studio Master)",
       ],
     },
-  ];
-  const preview = previews[activeTab] ?? previews[0];
+  };
+  const preview = previews[activeFeature.id] ?? previews.mining;
 
   return (
     <GridSection id="features" innerClassName="pt-10 pb-10 sm:pt-20">
@@ -139,7 +163,7 @@ export function Toolkit({ stats }: { stats: LandingStats }) {
             ThreddIQ Toolkit
           </span>
         </div>
-        <h2 className="mt-3 max-w-lg font-display text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl md:text-5xl">
+        <h2 className="font-display mt-3 max-w-lg text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl md:text-5xl">
           Everything you need to outposition competitors
         </h2>
         <p className="mt-3 max-w-xl text-base text-pretty text-neutral-500 sm:text-lg">
@@ -151,7 +175,7 @@ export function Toolkit({ stats }: { stats: LandingStats }) {
       {/* Panel */}
       <div
         id="toolkit"
-        className="mt-10 scroll-mt-20 border-y border-hairline bg-neutral-50 sm:mt-20"
+        className="border-hairline mt-10 scroll-mt-20 border-y bg-neutral-50 sm:mt-20"
       >
         {/* Suite tabs */}
         <div
@@ -194,7 +218,7 @@ export function Toolkit({ stats }: { stats: LandingStats }) {
               <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
                 {preview.statTitle}
               </span>
-              <div className="mt-2 font-mono text-[40px] leading-none font-medium tracking-[-0.03em] text-[#f54a00] sm:text-[48px]">
+              <div className="mt-2 font-mono text-[40px] leading-none font-medium tracking-[-0.03em] text-[#c2410c] sm:text-[48px]">
                 {preview.statValue}
               </div>
               <p className="mt-2.5 text-sm text-neutral-500">
@@ -211,7 +235,7 @@ export function Toolkit({ stats }: { stats: LandingStats }) {
                   key={h}
                   className="flex items-center gap-2.5 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700"
                 >
-                  <span className="size-1.5 shrink-0 rounded-full bg-[#f54a00]" />
+                  <span className="size-1.5 shrink-0 rounded-full bg-[#c2410c]" />
                   {h}
                 </div>
               ))}
@@ -220,10 +244,10 @@ export function Toolkit({ stats }: { stats: LandingStats }) {
 
           {/* Suite detail */}
           <div>
-            <span className="font-mono text-[11px] tracking-[0.12em] text-[#f54a00] uppercase">
+            <span className="font-mono text-[11px] tracking-[0.12em] text-[#c2410c] uppercase">
               {activeFeature.badge}
             </span>
-            <h3 className="mt-2 font-display text-2xl leading-[1.15] font-medium text-neutral-900 sm:text-3xl">
+            <h3 className="font-display mt-2 text-2xl leading-[1.15] font-medium text-neutral-900 sm:text-3xl">
               {activeFeature.title}
             </h3>
             <p className="mt-3 text-base leading-relaxed text-neutral-500">
@@ -232,23 +256,38 @@ export function Toolkit({ stats }: { stats: LandingStats }) {
 
             <div className="mt-6 border-t border-neutral-200">
               {activeFeature.benefits.map((b) => (
-                <div
-                  key={b.title}
-                  className="border-b border-neutral-200 py-4"
-                >
-                  <h4 className="text-[15px] font-medium text-neutral-900">
-                    {b.title}
-                  </h4>
+                <div key={b.title} className="border-b border-neutral-200 py-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="text-[15px] font-medium text-neutral-900">
+                      {b.title}
+                    </h4>
+                    {b.status === "planned" && (
+                      <span className="rounded-md border border-neutral-200 bg-neutral-100 px-2 py-0.5 font-mono text-[10px] font-medium tracking-[0.12em] text-neutral-600 uppercase">
+                        Planned
+                      </span>
+                    )}
+                  </div>
                   <p className="mt-1 text-sm leading-relaxed text-neutral-500">
                     {b.desc}
                   </p>
                 </div>
               ))}
             </div>
+            {activeFeature.benefits.some((b) => b.status === "planned") && (
+              <p className="mt-3 text-xs leading-relaxed text-neutral-500">
+                Planned items are not available yet.
+              </p>
+            )}
 
             <Link
-              href="/dashboard/search"
-              className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-neutral-900 transition-colors hover:text-[#f54a00]"
+              href="/sign-up?next=%2Fdashboard%2Fsearch"
+              onClick={() =>
+                trackFunnelEvent("cta_clicked", {
+                  location: "toolkit",
+                  feature: activeFeature.id,
+                })
+              }
+              className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-neutral-900 transition-colors hover:text-[#c2410c]"
             >
               Test this scanner live
               <ArrowRight className="size-3.5" />

@@ -30,6 +30,7 @@ export async function POST(req: Request) {
 
   try {
     const result = await processStripeWebhookEvent(event);
+
     return NextResponse.json({ received: true, ...result });
   } catch (err: any) {
     console.error(`Error processing webhook event ${event.type}:`, err);

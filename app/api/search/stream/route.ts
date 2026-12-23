@@ -71,7 +71,9 @@ function phaseToMessage(
     case "clustering":
       return `Extracted ${painPointCount} opportunities. Clustering insights...`;
     case "completed":
-      return `Analysis complete. Found ${painPointCount} pain points.`;
+      return painPointCount > 0
+        ? `Analysis complete. Found ${painPointCount} pain points.`
+        : "Analysis complete. No strong pain points found.";
     case "failed":
       return "Analysis failed. Please retry this scan.";
     case "canceled":

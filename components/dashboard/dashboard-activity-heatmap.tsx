@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { ActivityHeatmapData, HeatmapDay } from "@/lib/dashboard-analytics";
 import { Calendar, Flame, Zap, Award } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { iconTile } from "@/components/landing/primitives";
 
 interface DashboardActivityHeatmapProps {
   data: ActivityHeatmapData;
@@ -44,48 +46,64 @@ export function DashboardActivityHeatmap({
     weeks.push(currentWeek);
   }
 
-  const dayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const levelClass = (level: number) => {
+    if (level === 4) return "bg-[#c2410c]";
+    if (level === 3) return "bg-orange-400 hover:bg-orange-500";
+    if (level === 2) return "bg-orange-200 hover:bg-orange-300";
+    if (level === 1) return "bg-neutral-200 hover:bg-neutral-300";
+    return "bg-neutral-100 hover:bg-neutral-200";
+  };
 
   return (
     <div
-      className={`rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900/70 ${className}`}
+      className={cn(
+        "flex h-full flex-col rounded-xl border border-neutral-200 bg-white shadow-xs",
+        className,
+      )}
     >
       {/* Header & Stats */}
-      <div className="flex flex-col gap-4 border-b border-zinc-100 pb-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800/80">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#ff4500]/10 text-[#ff4500]">
-            <Calendar className="h-4 w-4" />
-          </div>
-          <div>
-            <h4 className="font-mono text-sm font-black tracking-tight text-zinc-950 uppercase dark:text-white">
-              Scan & Insight Activity
-            </h4>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Daily market ingestion over past 90 days
-            </p>
+      <div className="flex flex-col gap-3 border-b border-neutral-200 px-5 py-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div
+              className={cn(
+                iconTile,
+                "size-8 shrink-0 rounded-lg bg-green-400 text-green-900",
+              )}
+            >
+              <Calendar className="size-4" strokeWidth={2.5} />
+            </div>
+            <div className="min-w-0">
+              <h4 className="font-display text-base leading-tight font-medium tracking-tight text-neutral-900">
+                Scan &amp; Insight Activity
+              </h4>
+              <p className="mt-0.5 truncate text-xs text-neutral-500">
+                Daily market ingestion over past 90 days
+              </p>
+            </div>
           </div>
         </div>
 
         {/* Quick Streak Stats */}
-        <div className="flex items-center gap-4 font-mono text-xs">
-          <div className="flex items-center gap-1.5 rounded-lg border border-black/5 bg-zinc-50 px-2.5 py-1 dark:border-white/5 dark:bg-zinc-800/60">
-            <Flame className="h-3.5 w-3.5 text-[#ff4500]" />
-            <span className="text-zinc-500 dark:text-zinc-400">Streak:</span>
-            <strong className="text-zinc-900 dark:text-white">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <div className="flex items-center gap-1.5 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-1">
+            <Flame className="size-3 text-[#c2410c]" strokeWidth={2.5} />
+            <span className="text-neutral-500">Streak:</span>
+            <strong className="font-mono font-medium text-neutral-900">
               {data.currentStreak}d
             </strong>
           </div>
-          <div className="flex items-center gap-1.5 rounded-lg border border-black/5 bg-zinc-50 px-2.5 py-1 dark:border-white/5 dark:bg-zinc-800/60">
-            <Award className="h-3.5 w-3.5 text-amber-500" />
-            <span className="text-zinc-500 dark:text-zinc-400">Best:</span>
-            <strong className="text-zinc-900 dark:text-white">
+          <div className="flex items-center gap-1.5 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-1">
+            <Award className="size-3 text-purple-600" strokeWidth={2.5} />
+            <span className="text-neutral-500">Best:</span>
+            <strong className="font-mono font-medium text-neutral-900">
               {data.longestStreak}d
             </strong>
           </div>
-          <div className="flex items-center gap-1.5 rounded-lg border border-black/5 bg-zinc-50 px-2.5 py-1 dark:border-white/5 dark:bg-zinc-800/60">
-            <Zap className="h-3.5 w-3.5 text-emerald-500" />
-            <span className="text-zinc-500 dark:text-zinc-400">Total:</span>
-            <strong className="text-zinc-900 dark:text-white">
+          <div className="flex items-center gap-1.5 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-1">
+            <Zap className="size-3 text-[#1c6b30]" strokeWidth={2.5} />
+            <span className="text-neutral-500">Total:</span>
+            <strong className="font-mono font-medium text-neutral-900">
               {data.totalPainPoints} insights
             </strong>
           </div>
@@ -93,60 +111,54 @@ export function DashboardActivityHeatmap({
       </div>
 
       {/* Heatmap Grid */}
-      <div className="mt-5 overflow-x-auto pb-2">
-        <div className="inline-flex min-w-[580px] gap-1.5">
-          {/* Day of week labels */}
-          <div className="flex flex-col justify-between py-1 pr-2 font-mono text-[9px] text-zinc-400 select-none">
-            <span>Mon</span>
-            <span>Wed</span>
-            <span>Fri</span>
-          </div>
-
-          {/* Week Columns */}
-          <div className="flex gap-1.5">
-            {weeks.map((week, wIdx) => (
-              <div key={wIdx} className="flex flex-col gap-1.5">
-                {week.map((day, dIdx) => {
-                  const isPadding = day.date.startsWith("pad-");
-                  if (isPadding) {
-                    return <div key={dIdx} className="h-3.5 w-3.5 opacity-0" />;
-                  }
-
-                  let bgClass =
-                    "bg-zinc-100 hover:ring-1 hover:ring-zinc-400 dark:bg-zinc-800/70 dark:hover:ring-zinc-600";
-                  if (day.level === 1) {
-                    bgClass = "bg-[#ff4500]/30 hover:bg-[#ff4500]/40";
-                  } else if (day.level === 2) {
-                    bgClass = "bg-[#ff4500]/60 hover:bg-[#ff4500]/70";
-                  } else if (day.level === 3) {
-                    bgClass = "bg-[#ff4500]/85 hover:bg-[#ff4500]";
-                  } else if (day.level === 4) {
-                    bgClass =
-                      "bg-[#ff4500] shadow-[0_0_8px_rgba(255,69,0,0.6)]";
-                  }
-
+      <div className="flex flex-1 flex-col justify-center px-5 py-4">
+        <div
+          className="grid gap-1"
+          style={{
+            gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))`,
+          }}
+        >
+          {weeks.map((week, wIdx) => (
+            <div key={wIdx} className="flex flex-col gap-1">
+              {week.map((day, dIdx) => {
+                const isPadding = day.date.startsWith("pad-");
+                if (isPadding) {
                   return (
                     <div
-                      key={day.date}
-                      onMouseEnter={() => setHoveredDay(day)}
-                      onMouseLeave={() => setHoveredDay(null)}
-                      className={`h-3.5 w-3.5 cursor-pointer rounded-xs transition-transform hover:scale-125 ${bgClass}`}
+                      key={dIdx}
+                      className="aspect-square w-full opacity-0"
                     />
                   );
-                })}
-              </div>
-            ))}
-          </div>
+                }
+
+                return (
+                  <div
+                    key={day.date}
+                    onMouseEnter={() => setHoveredDay(day)}
+                    onMouseLeave={() => setHoveredDay(null)}
+                    className={cn(
+                      "aspect-square w-full cursor-pointer rounded-[3px] transition-transform hover:scale-110",
+                      levelClass(day.level),
+                    )}
+                  />
+                );
+              })}
+            </div>
+          ))}
+        </div>
+        <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-neutral-500">
+          <span>90 days ago</span>
+          <span>Today</span>
         </div>
       </div>
 
       {/* Footer Details / Legend & Tooltip readout */}
-      <div className="mt-3 flex flex-col items-center justify-between gap-2 border-t border-black/[0.04] pt-3 font-mono text-[11px] sm:flex-row dark:border-white/[0.06]">
+      <div className="mt-auto flex flex-col justify-between gap-2 border-t border-neutral-200 px-5 py-3 text-xs">
         {/* Dynamic Tooltip Info */}
-        <div className="flex min-h-[1.5rem] items-center text-zinc-600 dark:text-zinc-400">
+        <div className="flex min-h-[1.5rem] items-center text-neutral-600">
           {hoveredDay ? (
             <span>
-              <strong className="font-bold text-zinc-900 dark:text-white">
+              <strong className="font-medium text-neutral-900">
                 {new Date(hoveredDay.date + "T00:00:00").toLocaleDateString(
                   "en-US",
                   {
@@ -162,20 +174,20 @@ export function DashboardActivityHeatmap({
                 : `${hoveredDay.painPointsCount} pain points extracted across ${hoveredDay.runsCount} scan(s)`}
             </span>
           ) : (
-            <span className="text-zinc-400">
+            <span className="text-neutral-500">
               Hover over a square to inspect daily extraction volume
             </span>
           )}
         </div>
 
         {/* Legend */}
-        <div className="flex items-center gap-1.5 text-[10px] text-zinc-400">
+        <div className="flex items-center gap-1.5 text-[10px] text-neutral-500">
           <span>Less</span>
-          <div className="h-2.5 w-2.5 rounded-xs bg-zinc-100 dark:bg-zinc-800" />
-          <div className="h-2.5 w-2.5 rounded-xs bg-[#ff4500]/30" />
-          <div className="h-2.5 w-2.5 rounded-xs bg-[#ff4500]/60" />
-          <div className="h-2.5 w-2.5 rounded-xs bg-[#ff4500]/85" />
-          <div className="h-2.5 w-2.5 rounded-xs bg-[#ff4500]" />
+          <div className="size-2.5 rounded-[2px] bg-neutral-100" />
+          <div className="size-2.5 rounded-[2px] bg-neutral-200" />
+          <div className="size-2.5 rounded-[2px] bg-orange-200" />
+          <div className="size-2.5 rounded-[2px] bg-orange-400" />
+          <div className="size-2.5 rounded-[2px] bg-[#c2410c]" />
           <span>More</span>
         </div>
       </div>

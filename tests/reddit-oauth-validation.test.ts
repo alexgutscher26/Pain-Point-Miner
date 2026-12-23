@@ -320,7 +320,6 @@ describe("Reddit after/before Pagination Cursors", () => {
 
     const posts = await fetchSubredditPostsBatched("SaaS", "software", {
       maxPosts: 250,
-      delayMs: 0,
     });
 
     expect(posts).toHaveLength(250);

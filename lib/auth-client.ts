@@ -12,7 +12,21 @@ import { stripeClient } from "@better-auth/stripe/client";
 // when the sentinel API is not configured.
 const sentinelApiUrl = process.env.NEXT_PUBLIC_BETTER_AUTH_API_URL;
 const sentinelApiKey = process.env.NEXT_PUBLIC_BETTER_AUTH_API_KEY;
+// Pass a project-scoped identifyUrl (e.g. https://kv.better-auth.com/api/v1/projects/{id})
+// because @better-auth/infra cannot read BETTER_AUTH_KV_URL in browser bundles.
+const sentinelIdentifyUrl = (
+  process.env.NEXT_PUBLIC_BETTER_AUTH_IDENTIFY_URL ||
+  process.env.NEXT_PUBLIC_BETTER_AUTH_KV_URL
+)?.trim();
+const hasValidIdentifyUrl = Boolean(
+  sentinelIdentifyUrl && /^https?:\/\//i.test(sentinelIdentifyUrl),
+);
+const isLocalHost =
+  process.env.NODE_ENV === "production" &&
+  typeof window !== "undefined" &&
+  ["localhost", "127.0.0.1"].includes(window.location.hostname);
 const sentinelEnabled =
+  !isLocalHost &&
   Boolean(sentinelApiUrl && /^https?:\/\//i.test(sentinelApiUrl)) &&
   Boolean(sentinelApiKey);
 
@@ -25,7 +39,15 @@ export const authClient = createAuthClient({
     oneTimeTokenClient(),
     usernameClient(),
     lastLoginMethodClient(),
-    ...(sentinelEnabled ? [sentinelClient()] : []),
+    ...(sentinelEnabled
+      ? [
+          sentinelClient(
+            hasValidIdentifyUrl
+              ? { identifyUrl: sentinelIdentifyUrl }
+              : undefined,
+          ),
+        ]
+      : []),
     stripeClient(),
   ],
 });

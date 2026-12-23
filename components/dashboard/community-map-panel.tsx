@@ -10,6 +10,8 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
+import { cn } from "@/lib/utils";
+import { iconTile, secondaryBtn } from "@/components/landing/primitives";
 import type {
   CommunityPainPointRow,
   SubredditCommunityNode,
@@ -23,38 +25,20 @@ type CommunityMapPanelProps = {
 function toIntensityTone(intensity: number) {
   if (intensity >= 8) {
     return {
-      fill: "#ff4500",
-      fillMuted: "rgba(255, 69, 0, 0.08)",
-      border: "rgba(255, 69, 0, 0.25)",
-      text: "#9a2a00",
-      badgeText: "#ff4500",
-      badgeBg: "rgba(255, 69, 0, 0.05)",
-      badgeBorder: "rgba(255, 69, 0, 0.15)",
+      text: "#c2410c",
       badge: "High intensity",
     };
   }
 
   if (intensity >= 6) {
     return {
-      fill: "#ff7a33",
-      fillMuted: "rgba(255, 122, 51, 0.08)",
-      border: "rgba(255, 122, 51, 0.25)",
-      text: "#a14000",
-      badgeText: "#ff7a33",
-      badgeBg: "rgba(255, 122, 51, 0.05)",
-      badgeBorder: "rgba(255, 122, 51, 0.15)",
+      text: "#404040",
       badge: "Rising pain",
     };
   }
 
   return {
-    fill: "#f59e0b",
-    fillMuted: "rgba(245, 158, 11, 0.06)",
-    border: "rgba(245, 158, 11, 0.25)",
-    text: "#855300",
-    badgeText: "#d97706",
-    badgeBg: "rgba(245, 158, 11, 0.05)",
-    badgeBorder: "rgba(245, 158, 11, 0.15)",
+    text: "#737373",
     badge: "Emerging signal",
   };
 }
@@ -66,18 +50,10 @@ function getDesktopSpan(
   const ratio = largestCount > 0 ? node.painPointCount / largestCount : 0;
 
   if (ratio >= 0.85) {
-    return { colSpan: "md:col-span-6", rowSpan: "md:row-span-2" };
+    return { colSpan: "md:col-span-2", rowSpan: "" };
   }
 
-  if (ratio >= 0.55) {
-    return { colSpan: "md:col-span-4", rowSpan: "md:row-span-2" };
-  }
-
-  if (ratio >= 0.3) {
-    return { colSpan: "md:col-span-4", rowSpan: "md:row-span-1" };
-  }
-
-  return { colSpan: "md:col-span-3", rowSpan: "md:row-span-1" };
+  return { colSpan: "md:col-span-1", rowSpan: "" };
 }
 
 function formatUrgency(urgency: number | null) {
@@ -96,20 +72,19 @@ function formatDifficulty(difficulty: string | null) {
   const map: Record<string, { label: string; color: string }> = {
     weekend_project: {
       label: "Weekend Project",
-      color: "border-emerald-500/20 bg-emerald-500/10 text-emerald-600",
+      color: "border-black/5 bg-green-400 text-green-900",
     },
     side_project: {
       label: "Side Project",
-      color: "border-amber-500/20 bg-amber-500/10 text-amber-600",
+      color: "border-black/5 bg-blue-400 text-blue-900",
     },
     startup_mvp: {
       label: "Startup MVP",
-      color: "border-orange-500/20 bg-orange-500/10 text-orange-600",
+      color: "border-black/5 bg-orange-400 text-neutral-900",
     },
     vc_scale_moat: {
       label: "VC-Scale Moat",
-      color:
-        "border-rose-500/20 bg-rose-500/10 text-rose-600 shadow-[0_0_15px_rgba(244,63,94,0.05)]",
+      color: "border-black/5 bg-purple-400 text-purple-900",
     },
   };
   return map[difficulty || "weekend_project"] || map.weekend_project;
@@ -123,55 +98,53 @@ function CommunityPainPointCard({
   const tone = toIntensityTone(painPoint.score);
 
   return (
-    <div className="rounded-2xl border border-zinc-200/60 bg-white p-5 shadow-xs">
+    <div className="rounded-xl border border-neutral-200 bg-white p-4 shadow-xs">
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-2">
-          <p className="text-sm leading-tight font-extrabold text-zinc-900">
+          <p className="text-sm leading-tight font-medium text-neutral-900">
             {painPoint.title}
           </p>
-          <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
             <span>{formatUrgency(painPoint.urgency)}</span>
-            <span className="h-1 w-1 rounded-full bg-zinc-300" />
+            <span className="size-1 rounded-full bg-neutral-300" />
             <span>{formatSentiment(painPoint.sentiment)}</span>
-            <span className="h-1 w-1 rounded-full bg-zinc-300" />
+            <span className="size-1 rounded-full bg-neutral-300" />
             {(() => {
               const { label, color } = formatDifficulty(painPoint.difficulty);
               return (
-                <span className={`rounded-md border px-1.5 py-0.5 ${color}`}>
+                <span
+                  className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${color}`}
+                >
                   {label}
                 </span>
               );
             })()}
-            <span className="h-1 w-1 rounded-full bg-zinc-300" />
+            <span className="size-1 rounded-full bg-neutral-300" />
             <span>{Math.max(0, painPoint.mentionCount ?? 0)} mentions</span>
           </div>
         </div>
         <div
-          className="shrink-0 rounded-md border px-2 py-1 text-[10px] font-black tracking-widest uppercase"
-          style={{
-            color: tone.text,
-            borderColor: tone.border,
-            backgroundColor: tone.fillMuted,
-          }}
+          className="shrink-0 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-1 font-mono text-xs font-medium"
+          style={{ color: tone.text }}
         >
           {painPoint.score}/10
         </div>
       </div>
-      <div className="mt-4 flex items-center justify-between gap-4 border-t border-black/[0.03] pt-3">
+      <div className="mt-4 flex items-center justify-between gap-4 border-t border-neutral-200 pt-3">
         <div>
-          <p className="font-mono text-[9px] font-black tracking-widest text-zinc-400 uppercase">
+          <p className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
             Investigation
           </p>
-          <p className="text-sm font-bold text-zinc-700">
+          <p className="mt-1 text-sm font-medium text-neutral-900">
             {painPoint.reportTitle}
           </p>
         </div>
         <Link
           href={`/dashboard/reports/${painPoint.reportId}`}
-          className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-zinc-200 bg-white/60 px-3 py-2 font-mono text-[10px] font-black tracking-widest text-zinc-600 uppercase transition-all hover:border-[#ff4500] hover:bg-[#ff4500] hover:text-white"
+          className={cn(secondaryBtn, "px-3 py-1.5 text-xs")}
         >
           Open report
-          <ExternalLink className="h-3.5 w-3.5" />
+          <ExternalLink className="size-3.5" />
         </Link>
       </div>
     </div>
@@ -188,35 +161,47 @@ export function CommunityMapPanel({
 
   return (
     <>
-      <div className="animate-in fade-in overflow-hidden rounded-2xl border border-black/[0.05] bg-white/60 shadow-xs backdrop-blur-md duration-300">
-        <div className="flex items-center justify-between gap-4 border-b border-black/[0.05] bg-black/[0.01] px-8 py-6">
-          <div className="flex items-center gap-3">
-            <div className="h-2 w-2 rounded-full bg-[#ff4500]" />
-            <div>
-              <h4 className="text-lg font-black tracking-tight text-zinc-900">
+      <div className="flex h-full flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs">
+        <div className="flex items-center justify-between gap-4 border-b border-neutral-200 px-5 py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div
+              className={cn(
+                iconTile,
+                "size-8 shrink-0 rounded-lg bg-orange-400 text-neutral-900",
+              )}
+            >
+              <MapPinned className="size-4" strokeWidth={2.5} />
+            </div>
+            <div className="min-w-0">
+              <h4 className="font-display text-base leading-tight font-medium tracking-tight text-neutral-900">
                 Community Map
               </h4>
-              <p className="mt-1 font-mono text-[11px] font-bold tracking-widest text-zinc-500 uppercase">
+              <p className="mt-0.5 truncate text-xs text-neutral-500">
                 Subreddit problem density over {selectedWindowLabel}
               </p>
             </div>
           </div>
-          <div className="hidden items-center gap-2 rounded-full border border-black/[0.05] bg-black/[0.02] px-3.5 py-1.5 font-mono text-[10px] font-bold tracking-widest text-zinc-600 uppercase md:flex">
-            <Flame className="h-3.5 w-3.5 animate-pulse text-[#ff4500]" />
+          <div className="hidden shrink-0 items-center gap-1.5 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-1 font-mono text-[11px] font-medium text-neutral-600 sm:flex">
+            <Flame className="size-3 text-[#c2410c]" strokeWidth={2.5} />
             Color = avg intensity
           </div>
         </div>
 
         {nodes.length === 0 ? (
-          <div className="flex min-h-[320px] flex-col items-center justify-center gap-4 px-6 py-12 text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-black/[0.05] bg-black/[0.02] text-zinc-400">
-              <MapPinned className="h-8 w-8" />
+          <div className="flex min-h-[280px] flex-1 flex-col items-center justify-center gap-4 px-6 py-12 text-center">
+            <div
+              className={cn(
+                iconTile,
+                "size-10 rounded-lg bg-orange-400 text-neutral-900",
+              )}
+            >
+              <MapPinned className="size-4" strokeWidth={2.5} />
             </div>
-            <div className="space-y-2">
-              <p className="text-lg font-black text-zinc-900">
+            <div className="space-y-1">
+              <p className="font-display text-base font-medium text-neutral-900">
                 No community map yet
               </p>
-              <p className="max-w-md text-sm font-medium text-zinc-500">
+              <p className="max-w-md text-sm leading-relaxed text-neutral-500">
                 Run more investigations in this time window to see where pain is
                 concentrating across subreddits.
               </p>
@@ -224,7 +209,7 @@ export function CommunityMapPanel({
           </div>
         ) : (
           <>
-            <div className="hidden gap-4 p-5 md:grid md:auto-rows-[120px] md:grid-cols-12">
+            <div className="hidden flex-1 gap-3 p-4 md:grid md:grid-cols-2">
               {nodes.map((node) => {
                 const tone = toIntensityTone(node.averageIntensity);
                 const span = getDesktopSpan(node, largestCount);
@@ -234,50 +219,43 @@ export function CommunityMapPanel({
                     key={node.subreddit}
                     type="button"
                     onClick={() => setSelectedNode(node)}
-                    className={`${span.colSpan} ${span.rowSpan} group cursor-pointer rounded-2xl border p-5 text-left transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xs`}
-                    style={{
-                      borderColor: tone.border,
-                      backgroundColor: tone.fillMuted,
-                    }}
+                    className={cn(
+                      "group cursor-pointer rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-left transition-colors hover:border-neutral-400 hover:bg-white",
+                      span.colSpan,
+                      span.rowSpan,
+                    )}
                   >
-                    <div className="flex h-full flex-col justify-between">
+                    <div className="flex h-full flex-col justify-between gap-4">
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="text-base font-black text-zinc-900 transition-colors group-hover:text-[#ff4500]">
+                          <p className="text-sm font-medium text-neutral-900">
                             {node.label}
                           </p>
-                          <p className="mt-1 font-mono text-[10px] font-bold tracking-widest text-zinc-500 uppercase">
+                          <p className="mt-0.5 text-xs text-neutral-500">
                             {node.painPointCount} pain points
                           </p>
                         </div>
-                        <span
-                          className="rounded-full border px-2 py-0.5 font-mono text-[9px] font-black tracking-widest uppercase"
-                          style={{
-                            color: tone.badgeText,
-                            backgroundColor: tone.badgeBg,
-                            borderColor: tone.badgeBorder,
-                          }}
-                        >
+                        <span className="shrink-0 rounded-md border border-neutral-200 bg-white px-2 py-1 font-mono text-[11px] font-medium text-neutral-600">
                           {tone.badge}
                         </span>
                       </div>
                       <div className="flex items-end justify-between gap-3">
                         <div>
                           <p
-                            className="text-3xl font-black"
+                            className="font-mono text-xl leading-none font-medium tracking-[-0.03em]"
                             style={{ color: tone.text }}
                           >
                             {node.averageIntensity}/10
                           </p>
-                          <p className="text-zinc-450 font-mono text-[10px] font-bold tracking-widest uppercase">
+                          <p className="mt-1 text-xs text-neutral-500">
                             avg intensity
                           </p>
                         </div>
                         <div className="text-right">
-                          <p className="text-sm font-black text-zinc-800">
+                          <p className="font-mono text-sm font-medium text-neutral-900">
                             {node.averageUrgency}/10
                           </p>
-                          <p className="text-zinc-450 font-mono text-[10px] font-bold tracking-widest uppercase">
+                          <p className="mt-0.5 text-xs text-neutral-500">
                             urgency
                           </p>
                         </div>
@@ -296,29 +274,25 @@ export function CommunityMapPanel({
                     key={node.subreddit}
                     type="button"
                     onClick={() => setSelectedNode(node)}
-                    className="cursor-pointer rounded-xl border p-4 text-left transition-all duration-200"
-                    style={{
-                      borderColor: tone.border,
-                      backgroundColor: tone.fillMuted,
-                    }}
+                    className="cursor-pointer rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-left transition-colors hover:border-neutral-400"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div>
-                        <p className="text-sm font-black text-zinc-900">
+                        <p className="text-sm font-medium text-neutral-900">
                           {node.label}
                         </p>
-                        <p className="mt-1 font-mono text-[10px] font-bold tracking-widest text-zinc-500 uppercase">
+                        <p className="mt-1 text-xs text-neutral-500">
                           {node.painPointCount} pain points
                         </p>
                       </div>
                       <div className="text-right">
                         <p
-                          className="text-lg font-black"
+                          className="font-mono text-lg leading-none font-medium tracking-[-0.03em]"
                           style={{ color: tone.text }}
                         >
                           {node.averageIntensity}/10
                         </p>
-                        <p className="text-zinc-450 font-mono text-[10px] font-bold tracking-widest uppercase">
+                        <p className="mt-1 text-xs text-neutral-500">
                           avg intensity
                         </p>
                       </div>
@@ -328,9 +302,9 @@ export function CommunityMapPanel({
               })}
             </div>
 
-            <div className="border-t border-black/[0.05] bg-black/[0.005] px-8 py-4">
-              <p className="font-mono text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
-                Largest blocks reflect pain-point count. Hotter tones indicate
+            <div className="border-t border-neutral-200 bg-neutral-50 px-5 py-3">
+              <p className="text-xs leading-relaxed text-neutral-500">
+                Largest blocks reflect pain-point count. Darker tones indicate
                 stronger average intensity.
               </p>
             </div>
@@ -347,26 +321,26 @@ export function CommunityMapPanel({
         }}
         direction="right"
       >
-        <DrawerContent className="border-l border-zinc-200/50 bg-white/95 text-zinc-900 backdrop-blur-xl sm:max-w-xl">
+        <DrawerContent className="border-l border-neutral-200 bg-white text-neutral-900 sm:max-w-xl">
           {selectedNode ? (
             <>
-              <DrawerHeader className="border-b border-black/[0.05] px-6 py-5 text-left">
-                <div className="flex items-center gap-2 text-[#ff4500]">
-                  <Layers3 className="h-4 w-4" />
-                  <p className="font-mono text-[10px] font-black tracking-widest uppercase">
+              <DrawerHeader className="border-b border-neutral-200 px-6 py-5 text-left">
+                <div className="flex items-center gap-2 text-neutral-500">
+                  <Layers3 className="size-4" />
+                  <p className="font-mono text-[11px] tracking-[0.12em] uppercase">
                     Community drill-in
                   </p>
                 </div>
-                <DrawerTitle className="mt-2 text-2xl font-black tracking-tight text-zinc-900">
+                <DrawerTitle className="font-display mt-2 text-xl font-medium tracking-tight text-neutral-900">
                   {selectedNode.label}
                 </DrawerTitle>
-                <DrawerDescription className="mt-2 text-sm font-medium text-zinc-500">
+                <DrawerDescription className="mt-2 text-sm text-neutral-500">
                   {selectedNode.painPointCount} pain points, average intensity{" "}
                   {selectedNode.averageIntensity}/10, average urgency{" "}
                   {selectedNode.averageUrgency}/10.
                 </DrawerDescription>
               </DrawerHeader>
-              <div className="space-y-4 overflow-y-auto bg-zinc-50/30 px-6 py-6">
+              <div className="space-y-4 overflow-y-auto bg-neutral-50 px-6 py-6">
                 {selectedNode.topPainPoints.map((painPoint) => (
                   <CommunityPainPointCard
                     key={painPoint.id}

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
 // Mock dependencies
 vi.mock("@/lib/db", () => ({
@@ -7,6 +7,9 @@ vi.mock("@/lib/db", () => ({
     query: {
       user: {
         findFirst: vi.fn(),
+      },
+      userPreferences: {
+        findFirst: vi.fn().mockResolvedValue(null),
       },
     },
     insert: vi.fn(),
@@ -29,8 +32,8 @@ vi.mock("@/lib/reddit", () => ({
   fetchSubredditPostsMultiSort: vi.fn(),
   rankRedditPosts: vi.fn(),
   resolveProblemPatterns: vi.fn(),
-  isSubredditThrottled: vi.fn().mockReturnValue(false),
-  getGlobal429Rate: vi.fn().mockResolvedValue(0),
+  checkSubredditsHealth: vi.fn().mockResolvedValue([]),
+  getMinPostsPerDay: vi.fn().mockReturnValue(5),
   validateSubredditsBulk: vi
     .fn()
     .mockImplementation((subs: string[]) =>
@@ -44,6 +47,12 @@ vi.mock("@/lib/clustering", () => ({
 
 vi.mock("@/lib/reddit-idempotency", () => ({
   claimRedditPostForAiProcessing: vi.fn(),
+}));
+
+vi.mock("@/lib/outbound-webhooks", () => ({
+  deliverUserOutboundWebhook: vi
+    .fn()
+    .mockResolvedValue({ ok: true, status: 200, skipped: false }),
 }));
 
 import { db } from "@/lib/db";
@@ -92,6 +101,22 @@ describe("executeMiningRun", () => {
       // Verify the catch block logic
       expect(db.insert).toHaveBeenCalled(); // Should attempt to insert scraperRun with 'failed' state
       expect(db.update).toHaveBeenCalled();
+
+      const insertChain = (db.insert as any).mock.results[0]?.value;
+      const insertValuesCalls = (insertChain?.values?.mock?.calls ?? []).map(
+        (call: unknown[]) => call[0],
+      );
+      expect(insertValuesCalls).toContainEqual(
+        expect.objectContaining({ status: "failed", cost: 0 }),
+      );
+      const conflictCalls =
+        insertChain?.values?.mock?.results?.[0]?.value?.onConflictDoUpdate?.mock
+          ?.calls ?? [];
+      expect(conflictCalls).toContainEqual([
+        expect.objectContaining({
+          set: expect.objectContaining({ status: "failed", cost: 0 }),
+        }),
+      ]);
     });
 
     it("handles subreddit fetch errors but continues processing other subreddits", async () => {
@@ -291,6 +316,227 @@ describe("executeMiningRun", () => {
 
       expect(db.update).toHaveBeenCalled();
       expect(db.insert).toHaveBeenCalled();
+    });
+  });
+
+  describe("Outbound webhooks", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("delivers a scan.completed webhook after a successful run", async () => {
+      vi.stubEnv("STRIPE_PLUGIN_ENABLED", "false");
+      const { deliverUserOutboundWebhook } =
+        await import("@/lib/outbound-webhooks");
+      (deliverUserOutboundWebhook as any).mockClear();
+
+      (db.query.user.findFirst as any).mockResolvedValueOnce({
+        id: "pro-user",
+        ltdTier: "professional",
+      });
+
+      const mockPost = {
+        id: "post-webhook",
+        title: "Webhook post",
+        selftext: "Test",
+        author: "User1",
+        subreddit: "test-sub",
+        url: "http://test",
+        num_comments: 0,
+        created_utc: Date.now() / 1000,
+      };
+      (reddit.fetchSubredditPostsMultiSort as any).mockResolvedValue([
+        mockPost,
+      ]);
+      (reddit.resolveProblemPatterns as any).mockReturnValue([]);
+      (reddit.rankRedditPosts as any).mockImplementation(
+        (posts: any[]) => posts,
+      );
+      (reddit.filterPostsByProblemPatterns as any).mockImplementation(
+        (posts: any[]) => posts,
+      );
+      (reddit.fetchComments as any).mockResolvedValue([]);
+
+      const idempotency = await import("@/lib/reddit-idempotency");
+      (idempotency.claimRedditPostForAiProcessing as any).mockResolvedValue(
+        true,
+      );
+      (ai.extractPainPoints as any).mockResolvedValue([]);
+
+      const result = await executeMiningRun({
+        scraperId: "test-scraper",
+        keyword: "test",
+        subreddits: ["test-sub"],
+        customPatterns: [],
+        miningDepth: "basic",
+        timeWindow: "7d",
+        userId: "pro-user",
+        workspaceId: "test-workspace",
+      });
+
+      expect(deliverUserOutboundWebhook).toHaveBeenCalledTimes(1);
+      expect(deliverUserOutboundWebhook).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: "pro-user",
+          plan: "professional",
+          event: "scan.completed",
+          data: expect.objectContaining({
+            reportId: "test-scraper",
+            runId: result.runId,
+            keyword: "test",
+            miningDepth: "basic",
+            postsFetched: 1,
+            postsMatched: 1,
+            newPainPoints: 0,
+          }),
+        }),
+      );
+    });
+  });
+
+  describe("Empty scan credit refund", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("sets the completed run credit cost to 0 when no pain points are found", async () => {
+      vi.stubEnv("STRIPE_PLUGIN_ENABLED", "false");
+      (db.query.user.findFirst as any).mockResolvedValueOnce({
+        id: "founder-user",
+        ltdTier: "founder",
+      });
+
+      const mockPost = {
+        id: "post-empty",
+        title: "Quiet post",
+        selftext: "Nothing to extract",
+        author: "User1",
+        subreddit: "test-sub",
+        url: "http://test",
+        num_comments: 0,
+        created_utc: Date.now() / 1000,
+      };
+      (reddit.fetchSubredditPostsMultiSort as any).mockResolvedValue([
+        mockPost,
+      ]);
+      (reddit.resolveProblemPatterns as any).mockReturnValue([]);
+      (reddit.rankRedditPosts as any).mockImplementation(
+        (posts: any[]) => posts,
+      );
+      (reddit.filterPostsByProblemPatterns as any).mockImplementation(
+        (posts: any[]) => posts,
+      );
+      (reddit.fetchComments as any).mockResolvedValue([]);
+
+      const idempotency = await import("@/lib/reddit-idempotency");
+      (idempotency.claimRedditPostForAiProcessing as any).mockResolvedValue(
+        true,
+      );
+      (ai.extractPainPoints as any).mockResolvedValue([]);
+
+      const result = await executeMiningRun({
+        scraperId: "test-scraper",
+        keyword: "test",
+        subreddits: ["test-sub"],
+        customPatterns: [],
+        miningDepth: "deep",
+        timeWindow: "7d",
+        userId: "founder-user",
+        workspaceId: "test-workspace",
+      });
+
+      expect(result.newPainPoints).toBe(0);
+
+      const updateSetCalls = (db.update as any).mock.results.flatMap(
+        (entry: { value?: { set?: { mock?: { calls: unknown[][] } } } }) =>
+          entry.value?.set?.mock?.calls.map((call) => call[0]) ?? [],
+      );
+      expect(updateSetCalls).toContainEqual(
+        expect.objectContaining({
+          status: "completed",
+          newPainPoints: 0,
+          cost: 0,
+        }),
+      );
+    });
+  });
+
+  describe("BYOK paywall", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    async function runSinglePostWithSavedKey(user: Record<string, unknown>) {
+      vi.stubEnv("STRIPE_PLUGIN_ENABLED", "false");
+      (db.query.user.findFirst as any).mockResolvedValueOnce(user);
+      (db.query as any).userPreferences.findFirst.mockResolvedValueOnce({
+        customApiKey: "sk-or-v1-saved",
+      });
+
+      const mockPost = {
+        id: "post-byok",
+        title: "Test",
+        selftext: "Test",
+        author: "User1",
+        subreddit: "test-sub",
+        url: "http://test",
+        num_comments: 0,
+        created_utc: Date.now() / 1000,
+      };
+      (reddit.fetchSubredditPostsMultiSort as any).mockResolvedValue([
+        mockPost,
+      ]);
+      (reddit.resolveProblemPatterns as any).mockReturnValue([]);
+      (reddit.rankRedditPosts as any).mockImplementation(
+        (posts: any[]) => posts,
+      );
+      (reddit.filterPostsByProblemPatterns as any).mockImplementation(
+        (posts: any[]) => posts,
+      );
+      (reddit.fetchComments as any).mockResolvedValue([]);
+
+      const idempotency = await import("@/lib/reddit-idempotency");
+      (idempotency.claimRedditPostForAiProcessing as any).mockResolvedValue(
+        true,
+      );
+      (ai.extractPainPoints as any).mockResolvedValue([]);
+
+      await executeMiningRun({
+        scraperId: "test-scraper",
+        keyword: "test",
+        subreddits: ["test-sub"],
+        customPatterns: [],
+        miningDepth: "basic",
+        timeWindow: "7d",
+        userId: String(user.id),
+        workspaceId: "test-workspace",
+      });
+
+      return (ai.extractPainPoints as any).mock.calls.at(-1)?.[5];
+    }
+
+    it("ignores a saved key for free starter users even with a stale plan field", async () => {
+      const key = await runSinglePostWithSavedKey({
+        id: "free-user",
+        email: "free@example.com",
+        ltdTier: "none",
+        plan: "professional",
+        anonymizeRedditUsernames: false,
+      });
+
+      expect(key).toBeNull();
+    });
+
+    it("passes the saved key for paid Founder LTD users", async () => {
+      const key = await runSinglePostWithSavedKey({
+        id: "paid-user",
+        email: "paid@example.com",
+        ltdTier: "founder",
+        plan: null,
+        anonymizeRedditUsernames: false,
+      });
+
+      expect(key).toBe("sk-or-v1-saved");
     });
   });
 });

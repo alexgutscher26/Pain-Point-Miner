@@ -1,16 +1,29 @@
-/* eslint-disable react/no-unescaped-entities */
 "use client";
 
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import {
+  Activity,
+  ArrowRight,
+  Bookmark,
+  Check,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
-  Zap,
+  CircleDollarSign,
+  Clock,
   Copy,
-  Check,
-  Bookmark,
-  Share2,
+  DollarSign,
+  Download,
+  ExternalLink,
+  Filter,
+  Flame,
+  Lightbulb,
+  MessageSquare,
+  Quote,
+  Radar,
+  RotateCcw,
+  Sparkles,
+  TrendingUp,
+  Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
@@ -18,8 +31,24 @@ import { useParams } from "next/navigation";
 import { toast } from "sonner";
 import { ReportDetailSkeleton } from "@/components/dashboard/report-detail-skeleton";
 import { EmptyState } from "@/components/dashboard/empty-state";
+import { EmptyScanReport } from "@/components/dashboard/empty-scan-report";
+import type {
+  CommunityEvidenceItem,
+  ScanDiagnostics,
+} from "@/lib/empty-scan-recovery";
 import { MetricTooltip } from "@/components/ui/metric-tooltip";
-import { ReportShareModal } from "@/components/dashboard/report-share-modal";
+import { buildAgentPrompt, buildAgentPromptDetails } from "@/lib/agent-prompt";
+import {
+  buildReportCsv,
+  buildReportExportFilename,
+  buildReportJson,
+} from "@/lib/report-export";
+import { trackFunnelEvent } from "@/lib/analytics";
+import {
+  iconTile,
+  primaryBtn,
+  secondaryBtn,
+} from "@/components/landing/primitives";
 import {
   Dialog,
   DialogContent,
@@ -80,15 +109,13 @@ interface PainPoint {
   switchingCosts?: string;
   triedSolutions?: string[];
   difficulty:
-    | "weekend_project"
-    | "side_project"
-    | "startup_mvp"
-    | "vc_scale_moat";
+    "weekend_project" | "side_project" | "startup_mvp" | "vc_scale_moat";
   postUrl: string | null;
 }
 
 interface ReportData {
   isTeaser?: boolean;
+  isDemo?: boolean;
   reportId: string;
   title: string;
   date: string;
@@ -116,6 +143,8 @@ interface ReportData {
     bg: string;
   }[];
   topPainPoints: PainPoint[];
+  scanDiagnostics?: ScanDiagnostics;
+  communityEvidence?: CommunityEvidenceItem[];
   saasOpportunities?: {
     title: string;
     problemStatement: string;
@@ -140,7 +169,20 @@ function toTitleCase(value: string) {
     .join(" ");
 }
 
-function deriveIdeaTitle(pain: PainPoint, reportTitle: string): string {
+function formatCompactCount(value: number) {
+  return Intl.NumberFormat("en-US", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(value);
+}
+
+function deriveScore(pain: PainPoint): string {
+  return pain.validationScore
+    ? (pain.validationScore / 10).toFixed(1)
+    : (pain.intensity * 0.7 + (pain.monetization || 5) * 0.3).toFixed(1);
+}
+
+function deriveIdeaTitle(pain: PainPoint): string {
   let title = pain.title.trim();
   // Clean prefixes if any
   title = title.replace(/^lack of\s+/i, "Automated ");
@@ -239,7 +281,7 @@ function deriveCompetition(pain: PainPoint): string {
         !s.toLowerCase().includes("n/a"),
     );
     if (filtered.length > 0) {
-      return filtered.slice(0, 2).join(" & ");
+      return filtered.slice(0, 2).join(" &");
     }
   }
   if (
@@ -249,7 +291,7 @@ function deriveCompetition(pain: PainPoint): string {
     return pain.cluster.competitorIntel
       .map((c) => c.name)
       .slice(0, 2)
-      .join(" & ");
+      .join(" &");
   }
   return "Manual Workarounds & Ad-hoc Scripts";
 }
@@ -258,11 +300,6 @@ function deriveDemand(pain: PainPoint): string {
   const mentions = Math.max(1, pain.mentions || 1);
   if (mentions >= 100) return `${mentions} thread signals`;
   return `${mentions} verified mentions`;
-}
-
-function deriveDemandNumeric(pain: PainPoint): string {
-  const mentions = Math.max(1, pain.mentions || 1);
-  return `${mentions} Citations`;
 }
 
 function derivePricing(pain: PainPoint): string {
@@ -353,13 +390,15 @@ export default function ReportDetailPage() {
   const [reportData, setReportData] = useState<ReportData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [isRerunning, setIsRerunning] = useState(false);
+  const [isExportingNotion, setIsExportingNotion] = useState(false);
+  const [notionNotice, setNotionNotice] = useState<
+    { type: "success"; url: string } | { type: "error"; message: string } | null
+  >(null);
   const [selectedCategory, setSelectedCategory] = useState("Uncategorized");
   const [selectedPainIndex, setSelectedPainIndex] = useState(0);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const [agentPromptCopied, setAgentPromptCopied] = useState(false);
   const [agentModalOpen, setAgentModalOpen] = useState(false);
-  const [shareModalOpen, setShareModalOpen] = useState(false);
 
   const [subredditMetadata, setSubredditMetadata] = useState<
     Record<string, number>
@@ -383,6 +422,11 @@ export default function ReportDetailPage() {
         setReportData(data);
         setSelectedCategory(data.category || "Uncategorized");
         setSelectedPainIndex(0);
+        trackFunnelEvent("report_opened", {
+          reportId: String(data.reportId ?? id),
+          isDemo: Boolean(data.isDemo),
+          painPoints: data.topPainPoints?.length ?? 0,
+        });
       } catch (error) {
         console.error("Error fetching report details:", error);
       } finally {
@@ -457,24 +501,28 @@ export default function ReportDetailPage() {
   // Keyboard navigation
   const handleNextIdea = useCallback(() => {
     if (currentPainIndex < filteredPainPoints.length - 1) {
-      setSelectedPainIndex((prev) => prev + 1);
+      setSelectedPainIndex(currentPainIndex + 1);
       setIsDescriptionExpanded(false);
     }
   }, [currentPainIndex, filteredPainPoints.length]);
 
   const handlePrevIdea = useCallback(() => {
     if (currentPainIndex > 0) {
-      setSelectedPainIndex((prev) => prev - 1);
+      setSelectedPainIndex(currentPainIndex - 1);
       setIsDescriptionExpanded(false);
     }
   }, [currentPainIndex]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (planDialogOpen || agentModalOpen) return;
       if (
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLSelectElement
+        e.target instanceof HTMLSelectElement ||
+        (e.target instanceof HTMLElement &&
+          (e.target.isContentEditable ||
+            e.target.closest("button, a, [role='dialog']") !== null))
       ) {
         return;
       }
@@ -486,7 +534,18 @@ export default function ReportDetailPage() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleNextIdea, handlePrevIdea]);
+  }, [handleNextIdea, handlePrevIdea, planDialogOpen, agentModalOpen]);
+
+  const activeIdeaRef = useRef<HTMLButtonElement | null>(null);
+  const ideaListRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const list = ideaListRef.current;
+    const el = activeIdeaRef.current;
+    if (!list || !el) return;
+    const target = el.offsetLeft - (list.clientWidth - el.clientWidth) / 2;
+    list.scrollTo({ left: Math.max(0, target), behavior: "smooth" });
+  }, [currentPainIndex, filteredPainPoints.length]);
 
   async function handleSaveToggle(
     nextSaved: boolean,
@@ -535,46 +594,143 @@ export default function ReportDetailPage() {
     }
   }
 
+  const getAgentPromptInput = () => {
+    if (!currentPain || !reportData) return null;
+    return {
+      reportId: reportData.reportId,
+      reportTitle: reportData.title,
+      reportCategory: reportData.category,
+      reportDate: reportData.date,
+      miningDepth: reportData.miningDepth,
+      timeWindowLabel: reportData.timeWindowLabel,
+      ideaTitle: deriveIdeaTitle(currentPain),
+      customer: deriveCustomer(currentPain),
+      market: deriveMarket(currentPain, selectedCategory),
+      pricing: derivePricing(currentPain),
+      competitor: deriveCompetition(currentPain),
+      difficultyLabel: deriveDifficultyLabel(currentPain.difficulty),
+      year1ARR: deriveYear1ARR(currentPain),
+      revenueCeiling: deriveRevenueCeiling(currentPain),
+      validationScore: deriveScore(currentPain),
+      whyNow: deriveWhyNowSection(currentPain),
+      pain: currentPain,
+    };
+  };
+
   const generateAgentPrompt = () => {
-    if (!currentPain || !reportData) return "";
-    const title = deriveIdeaTitle(currentPain, reportData.title);
-    const customer = deriveCustomer(currentPain);
-    const pricingVal = derivePricing(currentPain);
-    const competitor = deriveCompetition(currentPain);
-    const quotes = currentPain.communityVoices
-      .slice(0, 3)
-      .map((q) => `"${q}"`)
-      .join("\n");
-
-    return `You are a Senior Full-Stack Architect and SaaS Builder.
-
-Build an MVP web application for the validated IdeaBrowser idea:
-
-# PRODUCT OVERVIEW
-- **Idea Title:** ${title}
-- **Target Customer (ICP):** ${customer}
-- **Core Friction:** ${currentPain.title}
-- **Pricing:** ${pricingVal} (Self-serve subscription)
-- **Primary Incumbent/Alternative:** ${competitor}
-
-# VERBATIM REDDIT SIGNALS:
-${quotes}
-
-# SYSTEM SPECIFICATION:
-1. Modern Next.js App Router + Tailwind CSS frontend
-2. Automated workflow engine handling customer intake
-3. Stripe billing with 14-day free trial
-4. Webhook and notification dispatcher
-
-Please generate the schema, API routes, and main dashboard screen.`;
+    const input = getAgentPromptInput();
+    return input ? buildAgentPrompt(input) : "";
   };
 
   const handleCopyAgentPrompt = () => {
     const prompt = generateAgentPrompt();
+    if (!prompt) return;
     navigator.clipboard.writeText(prompt);
     setAgentPromptCopied(true);
     toast.success("Agent Prompt copied to clipboard!");
+    trackFunnelEvent("spec_copied", {
+      reportId: reportData?.reportId ?? id,
+      idea: currentPain ? deriveIdeaTitle(currentPain) : "unknown",
+    });
     setTimeout(() => setAgentPromptCopied(false), 2000);
+  };
+
+  const handleDownloadAgentPrompt = () => {
+    const prompt = generateAgentPrompt();
+    if (!prompt || !currentPain) return;
+    const slug =
+      deriveIdeaTitle(currentPain)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 48) || "idea";
+    trackFunnelEvent("spec_downloaded", {
+      reportId: reportData?.reportId ?? id,
+      idea: deriveIdeaTitle(currentPain),
+    });
+    const blob = new Blob([prompt], {
+      type: "text/markdown;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${slug}-build-spec.md`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success("Build spec downloaded.");
+  };
+
+  const handleExportReport = (format: "csv" | "json") => {
+    if (!reportData) return;
+    const payload = {
+      reportId: reportData.reportId,
+      title: reportData.title,
+      date: reportData.date,
+      category: reportData.category,
+      miningDepth: reportData.miningDepth ?? null,
+      timeWindowLabel: reportData.timeWindowLabel ?? null,
+      painPoints: reportData.topPainPoints,
+    };
+    const content =
+      format === "csv" ? buildReportCsv(payload) : buildReportJson(payload);
+    const blob = new Blob([content], {
+      type:
+        format === "csv"
+          ? "text/csv;charset=utf-8"
+          : "application/json;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = buildReportExportFilename(payload, format);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success(`Report exported as ${format.toUpperCase()}.`);
+  };
+
+  const handleExportToNotion = async () => {
+    if (!reportData || isExportingNotion) return;
+    setIsExportingNotion(true);
+    setNotionNotice(null);
+    try {
+      const response = await fetch("/api/export/notion", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reportId: reportData.reportId }),
+      });
+      let payload: { url?: string; message?: string; error?: string } | null =
+        null;
+      try {
+        payload = (await response.json()) as {
+          url?: string;
+          message?: string;
+          error?: string;
+        };
+      } catch {
+        payload = null;
+      }
+      if (!response.ok) {
+        throw new Error(
+          payload?.message || payload?.error || "Unable to export to Notion.",
+        );
+      }
+      if (!payload?.url) {
+        throw new Error("Notion did not return a page link.");
+      }
+      setNotionNotice({ type: "success", url: payload.url });
+      toast.success("Report exported to Notion.");
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Unable to export to Notion.";
+      setNotionNotice({ type: "error", message });
+      toast.error(message);
+    } finally {
+      setIsExportingNotion(false);
+    }
   };
 
   if (isLoading) {
@@ -583,7 +739,7 @@ Please generate the schema, API routes, and main dashboard screen.`;
 
   if (!reportData) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-8">
+      <div className="w-full px-4 py-10 sm:px-10">
         <EmptyState
           title="Idea Report Not Found"
           description="The requested idea archive could not be retrieved or has been removed."
@@ -598,16 +754,27 @@ Please generate the schema, API routes, and main dashboard screen.`;
     );
   }
 
+  const reportIsEmpty = (reportData.topPainPoints?.length ?? 0) === 0;
+  const hasActiveFilters =
+    intensityFilterApplied !== "all" || sentimentFilterApplied !== "all";
+  const scanDiagnostics: ScanDiagnostics = reportData.scanDiagnostics ?? {
+    keyword: reportData.title,
+    subreddits: [],
+    status: "completed",
+    postsFetched: 0,
+    postsMatched: 0,
+    postsSkipped: 0,
+    commentsFetched: 0,
+    creditRefunded: false,
+  };
+
   // Derived values for active idea
-  const ideaTitle = currentPain
-    ? deriveIdeaTitle(currentPain, reportData.title)
-    : "";
+  const ideaTitle = currentPain ? deriveIdeaTitle(currentPain) : "";
   const customer = currentPain ? deriveCustomer(currentPain) : "";
   const market = currentPain ? deriveMarket(currentPain, selectedCategory) : "";
   const revenueCeiling = currentPain ? deriveRevenueCeiling(currentPain) : "";
   const competition = currentPain ? deriveCompetition(currentPain) : "";
   const demand = currentPain ? deriveDemand(currentPain) : "";
-  const demandNumeric = currentPain ? deriveDemandNumeric(currentPain) : "";
   const pricing = currentPain ? derivePricing(currentPain) : "";
   const year1ARR = currentPain ? deriveYear1ARR(currentPain) : "";
   const difficultyLabel = currentPain
@@ -620,25 +787,60 @@ Please generate the schema, API routes, and main dashboard screen.`;
     ? formatNarrativeIdea(currentPain)
     : [];
 
-  const scoreFormatted = currentPain?.validationScore
-    ? (currentPain.validationScore / 10).toFixed(1)
-    : currentPain
-      ? (
-          currentPain.intensity * 0.7 +
-          (currentPain.monetization || 5) * 0.3
-        ).toFixed(1)
-      : "7.3";
+  const scoreFormatted = currentPain ? deriveScore(currentPain) : "7.3";
+
+  const uniqueSubreddits = currentPain
+    ? Array.from(
+        new Set(
+          currentPain.subreddits.map((sub) => sub.trim().replace(/^r\//i, "")),
+        ),
+      ).filter(Boolean)
+    : [];
+
+  const blueprintSteps = currentPain
+    ? [
+        `Single-purpose dashboard tailored for ${customer}`,
+        `Automated workflow resolving "${currentPain.title}"`,
+        `Direct displacement alternative to ${competition} at ${pricing}`,
+      ]
+    : [];
+
+  const displayedParagraphs = isDescriptionExpanded
+    ? narrativeParagraphs
+    : narrativeParagraphs.slice(0, 2);
+  const subredditSummary = uniqueSubreddits
+    .map((sub) => {
+      const count = subredditMetadata[sub.toLowerCase()];
+      return count ? `r/${sub} (${formatCompactCount(count)})` : `r/${sub}`;
+    })
+    .join(" · ");
+
+  const mentionCount = currentPain ? Math.max(1, currentPain.mentions || 1) : 1;
+  const demandUnit =
+    mentionCount >= 100 ? "thread signals" : "verified mentions";
+
+  const agentPromptInput = agentModalOpen ? getAgentPromptInput() : null;
+  const agentPromptDetails = agentPromptInput
+    ? buildAgentPromptDetails(agentPromptInput)
+    : null;
+  const agentPromptText = agentPromptDetails?.prompt ?? "";
+  const agentBlueprintLabel = agentPromptDetails?.blueprint.label ?? "";
+  const agentPromptWordCount = agentPromptText
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+  const agentPromptTokenEstimate = Math.ceil(agentPromptText.length / 4);
 
   return (
-    <div className="min-h-screen bg-white font-sans text-[#1a1a1a] antialiased selection:bg-blue-100">
+    <div className="w-full bg-white font-sans text-neutral-900 antialiased selection:bg-orange-500/10 selection:text-[#c2410c]">
       {/* Plan Dialog */}
       <Dialog open={planDialogOpen} onOpenChange={setPlanDialogOpen}>
-        <DialogContent className="max-w-md border border-zinc-200 bg-white text-zinc-950">
+        <DialogContent className="max-w-md border border-neutral-200 bg-white text-neutral-900">
           <DialogHeader>
-            <DialogTitle className="text-lg font-bold">
+            <DialogTitle className="font-display text-lg font-medium tracking-tight">
               Plan Upgrade Required
             </DialogTitle>
-            <DialogDescription className="text-xs text-zinc-500">
+            <DialogDescription className="text-sm text-neutral-500">
               {planDialogMessage}
             </DialogDescription>
           </DialogHeader>
@@ -646,13 +848,18 @@ Please generate the schema, API routes, and main dashboard screen.`;
             <button
               type="button"
               onClick={() => setPlanDialogOpen(false)}
-              className="cursor-pointer rounded-full border border-zinc-200 bg-white px-4 py-1.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-50"
+              className={cn(secondaryBtn, "px-3.5 py-1.5 text-xs")}
             >
               Cancel
             </button>
             <Link
               href="/dashboard/billing"
-              className="rounded-full bg-[#2563eb] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#1d4ed8]"
+              onClick={() =>
+                trackFunnelEvent("upgrade_clicked", {
+                  location: "report_plan_dialog",
+                })
+              }
+              className={cn(primaryBtn, "px-3.5 py-1.5 text-xs")}
             >
               Upgrade Plan
             </Link>
@@ -662,45 +869,92 @@ Please generate the schema, API routes, and main dashboard screen.`;
 
       {/* Build with Agent Modal */}
       <Dialog open={agentModalOpen} onOpenChange={setAgentModalOpen}>
-        <DialogContent className="max-w-2xl border border-zinc-200 bg-white text-zinc-950">
+        <DialogContent className="border border-neutral-200 bg-white text-neutral-900 sm:max-w-3xl">
           <DialogHeader>
-            <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-[#2563eb]">
-                <Zap className="h-4 w-4 fill-current" />
-              </div>
-              <DialogTitle className="font-serif text-lg font-bold">
+            <div className="flex items-center gap-3">
+              <span
+                className={cn(
+                  iconTile,
+                  "size-8 rounded-lg bg-orange-400 text-neutral-900",
+                )}
+              >
+                <Zap className="size-4" strokeWidth={2.5} />
+              </span>
+              <DialogTitle className="font-display text-lg font-medium tracking-tight">
                 Build &quot;{ideaTitle}&quot; with AI Agent
               </DialogTitle>
             </div>
-            <DialogDescription className="text-xs text-zinc-500">
-              Paste this blueprint into Cursor, Claude, ChatGPT, or your AI
-              coding assistant.
+            <DialogDescription className="pt-1 text-sm text-neutral-500">
+              Paste this build specification into Cursor, Claude, ChatGPT, or
+              any AI coding assistant. It is tailored to this idea with its own
+              core object, workflow, features, templates, routes, schema,
+              prompts, tests, and acceptance criteria.
             </DialogDescription>
           </DialogHeader>
-          <div className="relative mt-2">
-            <pre className="max-h-[320px] overflow-y-auto rounded-xl border border-zinc-200 bg-zinc-950 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-zinc-200">
-              {generateAgentPrompt()}
-            </pre>
-            <button
-              onClick={handleCopyAgentPrompt}
-              className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-[#2563eb] px-3 py-1 font-mono text-[10px] font-bold text-white uppercase shadow-sm transition-all hover:bg-[#1d4ed8]"
+
+          <div className="mt-2 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                  Build spec
+                </span>
+                <span className="text-neutral-300">·</span>
+                <span className="font-mono text-[11px] text-neutral-500">
+                  {agentPromptWordCount.toLocaleString("en-US")} words · ~
+                  {agentPromptTokenEstimate.toLocaleString("en-US")} tokens
+                </span>
+                {agentBlueprintLabel ? (
+                  <>
+                    <span className="text-neutral-300">·</span>
+                    <span className="rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 font-mono text-[10px] font-medium tracking-[0.08em] text-neutral-600 uppercase">
+                      {agentBlueprintLabel}
+                    </span>
+                  </>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadAgentPrompt}
+                  className={cn(secondaryBtn, "px-3 py-1.5 text-xs")}
+                >
+                  <Download className="size-3.5" />
+                  <span>Download .md</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyAgentPrompt}
+                  className={cn(primaryBtn, "px-3 py-1.5 text-xs")}
+                >
+                  {agentPromptCopied ? (
+                    <>
+                      <Check className="size-3.5" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="size-3.5" />
+                      <span>Copy Prompt</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <pre
+              tabIndex={0}
+              aria-label="Agent build specification"
+              className="max-h-[52vh] min-h-[240px] overflow-y-auto rounded-xl border border-neutral-800 bg-neutral-900 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-neutral-200 selection:bg-orange-500/30 focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:outline-none"
             >
-              {agentPromptCopied ? (
-                <>
-                  <Check className="h-3 w-3" /> Copied
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3 w-3" /> Copy Prompt
-                </>
-              )}
-            </button>
+              {agentPromptText}
+            </pre>
           </div>
+
           <DialogFooter className="gap-2 sm:gap-2">
             <button
               type="button"
               onClick={() => setAgentModalOpen(false)}
-              className="rounded-full border border-zinc-200 bg-zinc-100 px-4 py-1.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-200"
+              className={cn(secondaryBtn, "px-3.5 py-1.5 text-xs")}
             >
               Close
             </button>
@@ -708,733 +962,910 @@ Please generate the schema, API routes, and main dashboard screen.`;
         </DialogContent>
       </Dialog>
 
-      {/* Share & Embed Badge Modal */}
-      <ReportShareModal
-        open={shareModalOpen}
-        onOpenChange={setShareModalOpen}
-        reportTitle={reportData.title}
-        ideaTitle={ideaTitle}
-        validationScore={scoreFormatted}
-        reportId={id}
-      />
+      {/* Page Header */}
+      <header className="relative overflow-hidden">
+        <div
+          aria-hidden
+          className="dub-hero-grid pointer-events-none absolute inset-x-0 top-0 h-[460px]"
+        />
 
-      <div className="mx-auto w-full max-w-[1340px] space-y-6 px-4 py-4 sm:px-6 lg:px-8">
-        {/* Top Breadcrumb & Actions Bar (IdeaBrowser Exact Top Bar) */}
-        <div className="border-zinc-150 flex flex-col gap-3 border-b pb-3 text-xs sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2 font-normal text-zinc-500">
-            <Link
-              href="/dashboard"
-              className="flex items-center gap-1.5 transition-colors hover:text-zinc-900"
-            >
-              <span className="text-zinc-400">Browse Ideas</span>
-            </Link>
-            <ChevronRight className="h-3 w-3 text-zinc-300" />
-            <span className="max-w-[280px] truncate font-medium text-zinc-900 sm:max-w-md">
-              {ideaTitle || reportData.title}
-            </span>
-          </div>
+        <div className="relative px-4 pt-5 pb-10 sm:px-10 sm:pt-8 sm:pb-14">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <nav className="flex items-center gap-1.5 text-xs text-neutral-500">
+              <Link
+                href="/dashboard/reports"
+                className="inline-flex items-center gap-1 font-medium transition-colors hover:text-[#c2410c]"
+              >
+                <ChevronLeft className="size-3.5" />
+                Research Dossiers
+              </Link>
+            </nav>
 
-          <div className="flex items-center gap-2 self-end sm:self-auto">
-            <div className="flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs text-zinc-500">
-              <span className="h-1.5 w-1.5 rounded-full bg-blue-600"></span>
-              <span className="text-[11px] font-medium text-zinc-600">
-                Idea Miner AI Suite
-              </span>
-            </div>
-            <button
-              onClick={() => setShareModalOpen(true)}
-              className="flex cursor-pointer items-center gap-1 rounded-full border border-zinc-200 px-3 py-1 text-xs font-medium text-zinc-700 shadow-2xs transition-colors hover:bg-zinc-50"
-            >
-              <Share2 className="h-3.5 w-3.5 text-zinc-500" />
-              <span>Share</span>
-            </button>
-            <button
-              onClick={() => handleSaveToggle(!reportData.saved)}
-              disabled={isSaving}
-              className="flex cursor-pointer items-center gap-1 rounded-full border border-zinc-200 px-3 py-1 text-xs font-medium text-zinc-700 shadow-2xs transition-colors hover:bg-zinc-50"
-            >
-              <Bookmark className="h-3.5 w-3.5" />
-              <span>{reportData.saved ? "Saved" : "Bookmark"}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Pagination Switcher Pill Bar (1 Idea Per Page Switcher) */}
-        <div className="flex items-center justify-between rounded-xl border border-zinc-200/80 bg-zinc-50/80 px-4 py-2 text-xs">
-          <div className="scrollbar-none flex items-center gap-2 overflow-x-auto py-0.5">
-            <span className="mr-1 shrink-0 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
-              Ideas ({filteredPainPoints.length}):
-            </span>
-            {filteredPainPoints.map((p, idx) => {
-              const active = idx === currentPainIndex;
-              const pScore = p.validationScore
-                ? (p.validationScore / 10).toFixed(1)
-                : (p.intensity * 0.7 + (p.monetization || 5) * 0.3).toFixed(1);
-
-              return (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => handleExportReport("csv")}
+                className={cn(secondaryBtn, "px-3 py-1.5 text-xs")}
+              >
+                <Download className="size-3.5" />
+                <span>Export CSV</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExportReport("json")}
+                className={cn(secondaryBtn, "px-3 py-1.5 text-xs")}
+              >
+                <Download className="size-3.5" />
+                <span>Export JSON</span>
+              </button>
+              {!reportData.isDemo && (
                 <button
-                  key={p.id}
-                  onClick={() => {
-                    setSelectedPainIndex(idx);
-                    setIsDescriptionExpanded(false);
-                  }}
+                  type="button"
+                  onClick={handleExportToNotion}
+                  disabled={isExportingNotion}
                   className={cn(
-                    "flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 font-sans text-xs font-medium transition-all",
-                    active
-                      ? "bg-[#2563eb] font-semibold text-white shadow-xs"
-                      : "text-zinc-650 border border-zinc-200 bg-white hover:bg-zinc-100 hover:text-zinc-900",
+                    secondaryBtn,
+                    "px-3 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-50",
                   )}
                 >
-                  <span>#{idx + 1}</span>
-                  <span className="max-w-[140px] truncate">
-                    {deriveIdeaTitle(p, reportData.title)}
-                  </span>
-                  <span
-                    className={cn(
-                      "rounded px-1 text-[10px]",
-                      active
-                        ? "bg-white/20 text-white"
-                        : "font-mono text-zinc-500",
-                    )}
-                  >
-                    ★ {pScore}
+                  <ExternalLink className="size-3.5" />
+                  <span>
+                    {isExportingNotion ? "Exporting..." : "Export to Notion"}
                   </span>
                 </button>
-              );
-            })}
+              )}
+              <button
+                type="button"
+                onClick={() => handleSaveToggle(!reportData.saved)}
+                disabled={isSaving}
+                className={cn(
+                  secondaryBtn,
+                  "px-3.5 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-50",
+                )}
+              >
+                <Bookmark
+                  className={cn("size-3.5", reportData.saved && "fill-current")}
+                />
+                <span>{reportData.saved ? "Saved" : "Bookmark"}</span>
+              </button>
+              {notionNotice && (
+                <div className="flex w-full flex-wrap items-center justify-end gap-2 text-xs">
+                  {notionNotice.type === "success" ? (
+                    <a
+                      href={notionNotice.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-medium text-[#c2410c] underline decoration-orange-300 underline-offset-4 transition-colors hover:text-[#9a3412]"
+                    >
+                      Open Notion page
+                      <ExternalLink className="size-3.5" />
+                    </a>
+                  ) : (
+                    <p role="alert" className="text-rose-700">
+                      {notionNotice.message}{" "}
+                      <Link
+                        href="/dashboard/settings#settings-integrations"
+                        className="font-medium underline underline-offset-2"
+                      >
+                        Open Settings
+                      </Link>
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1 pl-2">
-            <button
-              onClick={handlePrevIdea}
-              disabled={currentPainIndex === 0}
-              className="cursor-pointer rounded-md border border-zinc-200 bg-white p-1 text-zinc-600 transition-colors hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30"
-              title="Previous idea (Left Arrow)"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="px-1 font-mono text-[11px] text-zinc-500">
-              {currentPainIndex + 1}/{filteredPainPoints.length}
-            </span>
-            <button
-              onClick={handleNextIdea}
-              disabled={currentPainIndex >= filteredPainPoints.length - 1}
-              className="cursor-pointer rounded-md border border-zinc-200 bg-white p-1 text-zinc-600 transition-colors hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30"
-              title="Next idea (Right Arrow)"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
+          <div className="mt-8 max-w-3xl sm:mt-10">
+            <div className="flex items-center gap-2">
+              <span className={cn(iconTile, "bg-orange-400 text-neutral-900")}>
+                <Radar className="size-2.5" strokeWidth={2.5} />
+              </span>
+              <span className="text-xs font-medium text-neutral-600">
+                {reportData.category}
+              </span>
+            </div>
+
+            <h1 className="font-display mt-3 text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl md:text-5xl">
+              {reportData.title}
+            </h1>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2.5 text-sm text-neutral-500">
+              <span>{reportData.date}</span>
+              {reportData.miningDepth ? (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 font-mono text-xs font-medium text-neutral-600">
+                  <span className="size-1.5 rounded-full bg-[#c2410c]" />
+                  {reportData.miningDepth} scan
+                </span>
+              ) : null}
+              {reportData.timeWindowLabel ? (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 font-mono text-xs font-medium text-neutral-600">
+                  <Clock className="size-3.5 text-neutral-500" />
+                  {reportData.timeWindowLabel}
+                </span>
+              ) : null}
+            </div>
           </div>
         </div>
+      </header>
 
-        {/* MAIN IDEA HERO SECTION */}
-        {currentPain && (
-          <div className="space-y-10 pt-2">
-            {/* 1. Header: Title + Score Badge */}
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <h1 className="max-w-4xl font-serif text-3xl leading-[1.18] font-normal tracking-tight text-[#1a1a1a] sm:text-4xl lg:text-[42px]">
-                {ideaTitle}
-              </h1>
+      {/* Idea switcher strip */}
+      {!reportIsEmpty && (
+        <section className="border-y border-[#e5e5e5] bg-neutral-50">
+          <div className="px-4 py-4 sm:px-10 sm:py-5">
+            <div className="flex items-center gap-3">
+              <span className="hidden shrink-0 font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase sm:block">
+                Ideas
+              </span>
 
-              {/* Exact IdeaBrowser Score Pill ⭐ 7.3/10 */}
-              <div className="flex shrink-0 items-center">
-                <MetricTooltip metric="validationScore">
-                  <div className="inline-flex cursor-help items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 shadow-2xs">
-                    <div className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-50 text-xs font-bold text-amber-500">
-                      ★
-                    </div>
-                    <span className="font-sans text-base font-bold tracking-tight text-zinc-900">
-                      {scoreFormatted}
-                    </span>
-                    <span className="text-xs font-medium text-zinc-400">
-                      /10
-                    </span>
-                  </div>
-                </MetricTooltip>
+              <div
+                ref={ideaListRef}
+                role="tablist"
+                aria-label="Report ideas"
+                className="scrollbar-none relative flex min-w-0 flex-1 items-center gap-2 overflow-x-auto"
+              >
+                {filteredPainPoints.map((p, idx) => {
+                  const active = idx === currentPainIndex;
+                  const pScore = deriveScore(p);
+
+                  return (
+                    <button
+                      key={p.id}
+                      ref={active ? activeIdeaRef : undefined}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => {
+                        setSelectedPainIndex(idx);
+                        setIsDescriptionExpanded(false);
+                      }}
+                      className={cn(
+                        "group flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-2 text-sm leading-none font-medium whitespace-nowrap transition-colors duration-150",
+                        active
+                          ? "border-neutral-200 bg-white text-neutral-800 drop-shadow-xs"
+                          : "border-transparent bg-neutral-100 text-neutral-600 hover:text-neutral-800",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "flex size-4 items-center justify-center rounded-sm border border-black/5 text-[9px] font-bold drop-shadow-sm transition-transform group-hover:scale-110",
+                          active
+                            ? "bg-orange-400 text-neutral-900"
+                            : "bg-neutral-200 text-neutral-700",
+                        )}
+                      >
+                        {idx + 1}
+                      </span>
+                      <span className="max-w-[140px] truncate">
+                        {deriveIdeaTitle(p)}
+                      </span>
+                      <span className="font-mono text-[11px] font-medium text-neutral-500">
+                        ★ {pScore}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1 border-l border-neutral-200 pl-3">
+                <button
+                  type="button"
+                  onClick={handlePrevIdea}
+                  disabled={currentPainIndex === 0}
+                  className="cursor-pointer rounded-lg border border-neutral-200 bg-white p-1.5 text-neutral-600 shadow-xs transition-colors hover:border-neutral-400 disabled:cursor-not-allowed disabled:opacity-30"
+                  title="Previous idea (Left Arrow)"
+                  aria-label="Previous idea"
+                >
+                  <ChevronLeft className="size-3.5" />
+                </button>
+                <span className="px-1 font-mono text-xs font-medium text-neutral-500 tabular-nums">
+                  {filteredPainPoints.length > 0
+                    ? `${currentPainIndex + 1}/${filteredPainPoints.length}`
+                    : "0/0"}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleNextIdea}
+                  disabled={currentPainIndex >= filteredPainPoints.length - 1}
+                  className="cursor-pointer rounded-lg border border-neutral-200 bg-white p-1.5 text-neutral-600 shadow-xs transition-colors hover:border-neutral-400 disabled:cursor-not-allowed disabled:opacity-30"
+                  title="Next idea (Right Arrow)"
+                  aria-label="Next idea"
+                >
+                  <ChevronRight className="size-3.5" />
+                </button>
               </div>
             </div>
 
-            {/* 2. Top Two-Column Grid: Left Column (Idea + Meta + CTA) & Right Column (Mockup + 2x2 Grid) */}
-            <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12">
-              {/* LEFT COLUMN (Wide ~60%) */}
-              <div className="space-y-7 lg:col-span-7">
-                {/* THE IDEA Section */}
-                <div className="space-y-3">
-                  <p className="font-sans text-[11px] font-bold tracking-[0.16em] text-zinc-400 uppercase">
-                    THE IDEA
-                  </p>
-
-                  <div className="space-y-3.5 font-serif text-[16px] leading-[1.68] text-[#2c2c2c] sm:text-[17px]">
-                    {(() => {
-                      const displayed = isDescriptionExpanded
-                        ? narrativeParagraphs
-                        : narrativeParagraphs.slice(0, 2);
-
-                      return (
-                        <>
-                          {displayed.map((p, idx) => (
-                            <p key={idx}>{p}</p>
-                          ))}
-                          {narrativeParagraphs.length > 2 &&
-                            !isDescriptionExpanded && (
-                              <button
-                                type="button"
-                                onClick={() => setIsDescriptionExpanded(true)}
-                                className="inline-flex cursor-pointer items-center gap-1 pt-1 font-sans text-xs font-semibold text-zinc-700 transition-colors hover:text-blue-600"
-                              >
-                                Keep reading →
-                              </button>
-                            )}
-                          {isDescriptionExpanded &&
-                            narrativeParagraphs.length > 2 && (
-                              <button
-                                type="button"
-                                onClick={() => setIsDescriptionExpanded(false)}
-                                className="inline-flex cursor-pointer items-center gap-1 pt-1 font-sans text-xs font-semibold text-zinc-400 transition-colors hover:text-zinc-600"
-                              >
-                                Show less ↑
-                              </button>
-                            )}
-                        </>
-                      );
-                    })()}
-                  </div>
-                </div>
-
-                {/* 4-Field Metadata Grid in IdeaBrowser Style */}
-                <div className="border-zinc-150 grid grid-cols-2 gap-x-8 gap-y-5 border-t pt-6">
-                  <div>
-                    <p className="font-sans text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
-                      THE CUSTOMER
-                    </p>
-                    <p className="mt-1 text-[13px] leading-snug font-bold text-zinc-900 sm:text-sm">
-                      {customer}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="font-sans text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
-                      MARKET
-                    </p>
-                    <p className="mt-1 text-[13px] leading-snug font-bold text-zinc-900 sm:text-sm">
-                      {market}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="font-sans text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
-                      REVENUE CEILING
-                    </p>
-                    <p className="mt-1 font-mono text-[13px] leading-snug font-bold text-zinc-900 sm:text-sm">
-                      {revenueCeiling}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="font-sans text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
-                      COMPETITION
-                    </p>
-                    <p className="mt-1 text-[13px] leading-snug font-bold text-zinc-900 sm:text-sm">
-                      {competition}
-                    </p>
-                  </div>
-                </div>
-
-                {/* IdeaBrowser Style Blue Gradient Button */}
-                <div className="flex flex-wrap items-center gap-3 pt-2">
+            <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-neutral-200 pt-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="mr-1 font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                  Intensity
+                </span>
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "high", label: "High 8+" },
+                    { id: "medium", label: "Medium 5+" },
+                  ] as const
+                ).map((opt) => (
                   <button
+                    key={opt.id}
                     type="button"
-                    onClick={() => setAgentModalOpen(true)}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#2563eb] px-6 py-3 font-sans text-xs font-bold tracking-wide text-white shadow-xs transition-all hover:bg-[#1d4ed8] active:scale-98"
-                  >
-                    <div className="flex items-center -space-x-1">
-                      <div className="h-2 w-2 rounded-full bg-white"></div>
-                      <div className="h-2 w-2 rounded-full bg-blue-200"></div>
-                    </div>
-                    <span>Build this with your agent →</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleCopyAgentPrompt}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-4 py-3 font-sans text-xs font-semibold text-zinc-700 shadow-2xs transition-colors hover:bg-zinc-50"
-                  >
-                    {agentPromptCopied ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-600" />
-                        <span className="text-emerald-600">Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5 text-zinc-400" />
-                        <span>Copy Spec</span>
-                      </>
+                    aria-pressed={intensityFilterApplied === opt.id}
+                    onClick={() => {
+                      setIntensityFilterApplied(opt.id);
+                      setSelectedPainIndex(0);
+                      setIsDescriptionExpanded(false);
+                    }}
+                    className={cn(
+                      "flex cursor-pointer items-center rounded-lg border px-2.5 py-1.5 text-xs leading-none font-medium whitespace-nowrap transition-colors duration-150",
+                      intensityFilterApplied === opt.id
+                        ? "border-neutral-200 bg-white text-neutral-800 drop-shadow-xs"
+                        : "border-transparent bg-neutral-100 text-neutral-600 hover:text-neutral-800",
                     )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setShareModalOpen(true)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-4 py-3 font-sans text-xs font-semibold text-zinc-700 shadow-2xs transition-colors hover:bg-zinc-50"
                   >
-                    <Share2 className="h-3.5 w-3.5 text-zinc-400" />
-                    <span>Share Opportunity</span>
+                    {opt.label}
                   </button>
-                </div>
+                ))}
               </div>
 
-              {/* RIGHT COLUMN (~40%): Mockup Card + 2x2 Metric Cards */}
-              <div className="space-y-5 lg:col-span-5">
-                {/* Concept Mockup Card */}
-                <div className="space-y-4 rounded-2xl border border-zinc-200/90 bg-[#f8f9fa] p-4.5 shadow-2xs">
-                  {/* Dynamic Concept Mockup UI */}
-                  <div className="grid grid-cols-2 gap-3">
-                    {/* Phone 1: Detection / Resolver App Screen */}
-                    <div className="space-y-2.5 rounded-xl border border-zinc-300/80 bg-[#0f172a] p-3 text-white shadow-sm">
-                      <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <div className="h-2 w-2 shrink-0 rounded-full bg-emerald-400"></div>
-                          <span className="truncate font-mono text-[9px] font-bold tracking-wider text-zinc-200 uppercase">
-                            {ideaTitle.split(" ")[0]} Flow
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="mr-1 font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                  Sentiment
+                </span>
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "frustrated", label: "Frustrated" },
+                    { id: "neutral", label: "Neutral" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={sentimentFilterApplied === opt.id}
+                    onClick={() => {
+                      setSentimentFilterApplied(opt.id);
+                      setSelectedPainIndex(0);
+                      setIsDescriptionExpanded(false);
+                    }}
+                    className={cn(
+                      "flex cursor-pointer items-center rounded-lg border px-2.5 py-1.5 text-xs leading-none font-medium whitespace-nowrap transition-colors duration-150",
+                      sentimentFilterApplied === opt.id
+                        ? "border-neutral-200 bg-white text-neutral-800 drop-shadow-xs"
+                        : "border-transparent bg-neutral-100 text-neutral-600 hover:text-neutral-800",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <div className="px-4 py-10 sm:px-10 sm:py-14">
+        {reportIsEmpty ? (
+          <EmptyScanReport
+            reportId={reportData.reportId}
+            diagnostics={scanDiagnostics}
+            evidence={reportData.communityEvidence ?? []}
+            timeWindowLabel={reportData.timeWindowLabel}
+          />
+        ) : (
+          <>
+            {/* Empty filter state */}
+            {filteredPainPoints.length === 0 ? (
+              <div className="flex flex-col items-center rounded-xl border border-neutral-200 bg-white px-6 py-16 text-center shadow-xs">
+                <span
+                  className={cn(
+                    iconTile,
+                    "size-6 rounded-md bg-orange-400 text-neutral-900",
+                  )}
+                >
+                  <Filter className="size-3.5" strokeWidth={2.5} />
+                </span>
+                <h2 className="font-display mt-4 text-2xl leading-[1.2] font-medium text-neutral-900">
+                  No ideas match these filters
+                </h2>
+                <p className="mt-2 max-w-sm text-sm leading-relaxed text-neutral-500">
+                  Try a wider intensity or sentiment range to see more ideas
+                  from this report.
+                </p>
+                {hasActiveFilters ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIntensityFilterApplied("all");
+                      setSentimentFilterApplied("all");
+                      setSelectedPainIndex(0);
+                      setIsDescriptionExpanded(false);
+                    }}
+                    className={cn(secondaryBtn, "mt-6")}
+                  >
+                    <RotateCcw className="size-4" />
+                    <span>Clear filters</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* Main dossier */}
+            {currentPain && (
+              <div className="grid grid-cols-1 items-start gap-10 xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-12">
+                {/* Main column */}
+                <div className="min-w-0">
+                  {/* Idea hero */}
+                  <section>
+                    <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={cn(
+                              iconTile,
+                              "bg-orange-400 text-neutral-900",
+                            )}
+                          >
+                            <Sparkles className="size-2.5" strokeWidth={2.5} />
+                          </span>
+                          <span className="text-xs font-medium text-neutral-600">
+                            Idea {currentPainIndex + 1} of{" "}
+                            {filteredPainPoints.length}
                           </span>
                         </div>
-                        <span className="py-0.2 shrink-0 rounded bg-white/10 px-1.5 font-mono text-[8px] text-zinc-300">
-                          {currentPain.subreddits[0]
-                            ? `r/${currentPain.subreddits[0].replace(/^r\//i, "")}`
-                            : "Active"}
-                        </span>
-                      </div>
 
-                      <div className="space-y-1.5">
-                        <div className="space-y-1 rounded-lg border border-white/5 bg-white/5 p-2">
-                          <p className="font-mono text-[8px] text-zinc-400">
-                            Problem Detected
-                          </p>
-                          <p className="line-clamp-2 text-[10px] leading-tight font-bold text-white">
-                            {currentPain.title}
-                          </p>
-                          <p className="text-[9px] font-semibold text-emerald-400">
-                            {pricing} • {difficultyLabel}
-                          </p>
-                        </div>
-                        <div className="flex gap-1">
-                          <span className="flex-1 truncate rounded bg-white/10 px-1 py-1 text-center font-mono text-[8px] text-zinc-300">
-                            {currentPain.sentiment || "Frustrated"}
-                          </span>
-                          <span className="flex-1 truncate rounded bg-blue-500/20 px-1 py-1 text-center font-mono text-[8px] text-blue-300">
-                            Urgency {currentPain.urgency || 7}/10
-                          </span>
-                        </div>
-                      </div>
-                    </div>
+                        <h2 className="font-display mt-3 max-w-2xl text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl">
+                          {ideaTitle}
+                        </h2>
 
-                    {/* Phone 2: Resolution & Value Metrics Screen */}
-                    <div className="space-y-2.5 rounded-xl border border-zinc-300/80 bg-white p-3 text-zinc-900 shadow-sm">
-                      <div className="flex items-center justify-between border-b border-zinc-100 pb-1.5">
-                        <span className="font-mono text-[9px] font-bold text-zinc-800 uppercase">
-                          Resolver Hub
-                        </span>
-                        <span className="py-0.2 rounded bg-emerald-50 px-1.5 text-[8px] font-bold text-emerald-600">
-                          Validated
-                        </span>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="space-y-1 rounded-lg border border-zinc-100 bg-zinc-50 p-2">
-                          <div className="flex justify-between text-[8px] text-zinc-500">
-                            <span>Validation Score</span>
-                            <span className="font-bold text-zinc-800">
-                              {scoreFormatted}/10
+                        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-neutral-500">
+                          {currentPain.sentiment ? (
+                            <span className="inline-flex items-center gap-1.5 text-neutral-600">
+                              <span className="size-1.5 rounded-full bg-[#c2410c]" />
+                              <span className="capitalize">
+                                {currentPain.sentiment}
+                              </span>
                             </span>
-                          </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200">
-                            <div
-                              className="h-full rounded-full bg-[#2563eb]"
-                              style={{
-                                width: `${Math.min(100, Math.max(25, currentPain.validationScore || 70))}%`,
-                              }}
-                            ></div>
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-1 text-center font-mono text-[8px]">
-                          <div className="truncate rounded border border-zinc-100 bg-zinc-50 p-1">
-                            <span className="text-zinc-400">Target:</span>{" "}
-                            <b className="text-zinc-700">
-                              {customer.split(" ")[0]}
-                            </b>
-                          </div>
-                          <div className="truncate rounded border border-zinc-100 bg-zinc-50 p-1">
-                            <span className="text-zinc-400">Vs:</span>{" "}
-                            <b className="text-zinc-700">
-                              {competition.split(" ")[0]}
-                            </b>
-                          </div>
+                          ) : null}
+                          <MetricTooltip metric="urgency">
+                            <span className="inline-flex items-center gap-1.5">
+                              Urgency {currentPain.urgency || 7}/10
+                            </span>
+                          </MetricTooltip>
+                          {subredditSummary ? (
+                            <span className="min-w-0">{subredditSummary}</span>
+                          ) : null}
                         </div>
                       </div>
-                    </div>
-                  </div>
 
-                  {/* Mockup Card Bottom Bar */}
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="font-sans text-[10px] font-bold tracking-[0.15em] text-zinc-400 uppercase">
-                      CONCEPT MOCKUP
-                    </span>
-                    <button
-                      onClick={() => setAgentModalOpen(true)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#2563eb] px-3.5 py-1.5 font-sans text-[11px] font-bold tracking-wide text-white shadow-xs transition-all hover:bg-[#1d4ed8]"
-                    >
-                      <div className="flex items-center -space-x-1">
-                        <div className="h-1.5 w-1.5 rounded-full bg-white"></div>
-                        <div className="h-1.5 w-1.5 rounded-full bg-blue-200"></div>
-                      </div>
-                      <span>Build this idea →</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* 2x2 Metric Cards in Exact IdeaBrowser Design */}
-                <div className="grid grid-cols-2 gap-3">
-                  {/* Metric 1: SOLUTION DEMAND */}
-                  <div className="space-y-2 rounded-xl border border-zinc-200/90 bg-white p-3.5 shadow-2xs transition-colors hover:border-zinc-300">
-                    <div className="flex items-center justify-between">
-                      <MetricTooltip
-                        metric="marketMaturity"
-                        title="Solution Demand"
-                        explanation="Calculated demand score based on search velocity, user complaints, and alternative queries."
-                      >
-                        <p className="font-sans text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
-                          SOLUTION DEMAND
-                        </p>
-                      </MetricTooltip>
-                      <span className="text-xs font-light text-zinc-300">
-                        +
-                      </span>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="font-sans text-xl font-bold tracking-tight text-zinc-900">
-                        {demand}
-                      </p>
-                      {/* IdeaBrowser Smooth Purple/Blue Sparkline Curve */}
-                      <div className="pt-1">
-                        <svg
-                          viewBox="0 0 100 24"
-                          className="h-5 w-full fill-none stroke-current text-blue-600"
-                        >
-                          <path
-                            d="M 0 18 Q 25 18, 45 14 T 70 8 T 90 2 L 100 4"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                          />
-                        </svg>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Metric 2: PAIN */}
-                  <div className="space-y-2 rounded-xl border border-zinc-200/90 bg-white p-3.5 shadow-2xs transition-colors hover:border-zinc-300">
-                    <div className="flex items-center justify-between">
-                      <MetricTooltip metric="painIntensity">
-                        <p className="font-sans text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
-                          PAIN
-                        </p>
-                      </MetricTooltip>
-                      <span className="text-xs font-light text-zinc-300">
-                        +
-                      </span>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="font-sans text-xl font-bold tracking-tight text-zinc-900">
-                        {currentPain.intensity}{" "}
-                        <span className="text-xs font-normal text-zinc-500">
-                          /10 severity
+                      <div className="flex shrink-0 flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-5 shadow-xs sm:w-[188px]">
+                        <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                          Validation score
                         </span>
-                      </p>
-                      <p className="pt-1 text-[10px] leading-tight font-normal text-zinc-500">
-                        {currentPain.subreddits[0]
-                          ? `r/${currentPain.subreddits[0]}`
-                          : "Community"}{" "}
-                        and {currentPain.mentions} more feel it
-                      </p>
+                        <MetricTooltip metric="validationScore">
+                          <span className="font-mono text-[40px] leading-none font-medium tracking-[-0.03em] text-[#c2410c]">
+                            {scoreFormatted}
+                            <span className="text-sm font-normal tracking-normal text-neutral-500">
+                              /10
+                            </span>
+                          </span>
+                        </MetricTooltip>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white ring-1 ring-neutral-200 ring-inset">
+                          <div
+                            className="h-full rounded-full bg-[#c2410c]"
+                            style={{
+                              width: `${Math.min(100, Math.max(0, Number(scoreFormatted) * 10))}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Metric 3: TIMING */}
-                  <div className="space-y-2 rounded-xl border border-zinc-200/90 bg-white p-3.5 shadow-2xs transition-colors hover:border-zinc-300">
-                    <div className="flex items-center justify-between">
-                      <MetricTooltip
-                        metric="urgency"
-                        title="Market Timing"
-                        explanation="Why the window is open now: AI turn latencies, API cost drops, and incumbent bloat."
+                    <div className="mt-6 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setAgentModalOpen(true)}
+                        className={cn(primaryBtn, "h-10 px-5 text-sm")}
                       >
-                        <p className="font-sans text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
-                          TIMING
-                        </p>
-                      </MetricTooltip>
-                      <span className="text-xs font-light text-zinc-300">
-                        +
+                        <Sparkles className="size-4" />
+                        <span>Build this with your agent</span>
+                        <ArrowRight className="size-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCopyAgentPrompt}
+                        className={cn(secondaryBtn, "h-10 px-5 text-sm")}
+                      >
+                        {agentPromptCopied ? (
+                          <>
+                            <Check className="size-4 text-[#1c6b30]" />
+                            <span className="text-[#1c6b30]">Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="size-4" />
+                            <span>Copy Spec</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </section>
+
+                  {/* The idea */}
+                  <section className="mt-10 border-t border-neutral-200 pt-8 sm:mt-12 sm:pt-10">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(iconTile, "bg-blue-400 text-blue-900")}
+                      >
+                        <Lightbulb className="size-2.5" strokeWidth={2.5} />
+                      </span>
+                      <span className="text-xs font-medium text-neutral-600">
+                        Opportunity brief
                       </span>
                     </div>
-                    <div className="space-y-1">
-                      <p className="font-sans text-xl font-bold tracking-tight text-zinc-900">
-                        {currentPain.maturity || 8}{" "}
-                        <span className="text-xs font-normal text-zinc-500">
+                    <h3 className="font-display mt-3 text-2xl leading-[1.2] font-medium text-neutral-900 sm:text-3xl">
+                      The idea
+                    </h3>
+                    <div className="mt-4 space-y-4 text-base leading-relaxed text-pretty text-neutral-600 sm:text-lg sm:leading-relaxed">
+                      {displayedParagraphs.map((p, idx) => (
+                        <p key={idx}>{p}</p>
+                      ))}
+                      {narrativeParagraphs.length > 2 &&
+                        !isDescriptionExpanded && (
+                          <button
+                            type="button"
+                            onClick={() => setIsDescriptionExpanded(true)}
+                            className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-neutral-900 transition-colors hover:text-[#c2410c]"
+                          >
+                            Keep reading →
+                          </button>
+                        )}
+                      {isDescriptionExpanded &&
+                        narrativeParagraphs.length > 2 && (
+                          <button
+                            type="button"
+                            onClick={() => setIsDescriptionExpanded(false)}
+                            className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-neutral-500 transition-colors hover:text-neutral-900"
+                          >
+                            Show less ↑
+                          </button>
+                        )}
+                    </div>
+                  </section>
+
+                  {/* Key facts */}
+                  <section
+                    aria-label="Key facts"
+                    className="mt-8 grid grid-cols-2 gap-x-6 gap-y-6 border-y border-neutral-200 py-6 sm:mt-10 sm:grid-cols-4"
+                  >
+                    {[
+                      { label: "Customer", value: customer },
+                      { label: "Market", value: market },
+                      { label: "Revenue ceiling", value: revenueCeiling },
+                      { label: "Competition", value: competition },
+                    ].map((fact) => (
+                      <div key={fact.label}>
+                        <span className="block font-mono text-[11px] leading-none tracking-[0.12em] text-neutral-500 uppercase">
+                          {fact.label}
+                        </span>
+                        <p className="mt-2.5 text-sm leading-snug font-medium text-neutral-900">
+                          {fact.value}
+                        </p>
+                      </div>
+                    ))}
+                  </section>
+
+                  {/* Signal metrics */}
+                  <section
+                    aria-label="Signal metrics"
+                    className="grid grid-cols-1 gap-4 pt-8 sm:grid-cols-2 sm:pt-10"
+                  >
+                    <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+                      <div className="flex items-start justify-between gap-3">
+                        <MetricTooltip
+                          metric="marketMaturity"
+                          title="Solution Demand"
+                          explanation="Calculated demand score based on search velocity, user complaints, and alternative queries."
+                        >
+                          <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                            Solution demand
+                          </span>
+                        </MetricTooltip>
+                        <span
+                          className={cn(
+                            iconTile,
+                            "size-8 rounded-lg bg-blue-400 text-blue-900",
+                          )}
+                        >
+                          <TrendingUp className="size-4" strokeWidth={2.5} />
+                        </span>
+                      </div>
+                      <p className="mt-4 font-mono text-[26px] leading-[1.05] font-medium tracking-[-0.03em] text-[#c2410c]">
+                        {mentionCount}
+                      </p>
+                      <p className="mt-3 text-sm leading-relaxed text-neutral-500">
+                        {demandUnit}
+                        {uniqueSubreddits.length > 0
+                          ? ` across ${uniqueSubreddits.length} ${
+                              uniqueSubreddits.length === 1
+                                ? "community"
+                                : "communities"
+                            }`
+                          : ""}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+                      <div className="flex items-start justify-between gap-3">
+                        <MetricTooltip metric="painIntensity">
+                          <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                            Pain
+                          </span>
+                        </MetricTooltip>
+                        <span
+                          className={cn(
+                            iconTile,
+                            "size-8 rounded-lg bg-orange-400 text-neutral-900",
+                          )}
+                        >
+                          <Activity className="size-4" strokeWidth={2.5} />
+                        </span>
+                      </div>
+                      <p className="mt-4 font-mono text-[26px] leading-[1.05] font-medium tracking-[-0.03em] text-[#c2410c]">
+                        {currentPain.intensity}
+                        <span className="text-sm font-normal tracking-normal text-neutral-500">
                           /10
                         </span>
                       </p>
-                      <p className="pt-1 text-[10px] leading-tight font-medium text-blue-600">
-                        why the window is open
+                      <p className="mt-3 text-sm leading-relaxed text-neutral-500">
+                        r/
+                        {currentPain.subreddits[0]?.replace(/^r\//i, "") ||
+                          "reddit"}{" "}
+                        and {currentPain.mentions} more feel it
                       </p>
                     </div>
-                  </div>
 
-                  {/* Metric 4: YEAR 1, DONE RIGHT */}
-                  <div className="space-y-2 rounded-xl border border-zinc-200/90 bg-white p-3.5 shadow-2xs transition-colors hover:border-zinc-300">
-                    <div className="flex items-center justify-between">
-                      <MetricTooltip
-                        metric="monetization"
-                        title="Year 1 ARR Potential"
-                        explanation="Estimated ARR range reachable in year 1 with focused execution and modern pricing."
-                      >
-                        <p className="font-sans text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
-                          YEAR 1, DONE RIGHT
-                        </p>
-                      </MetricTooltip>
-                      <span className="text-xs font-light text-zinc-300">
-                        +
-                      </span>
+                    <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+                      <div className="flex items-start justify-between gap-3">
+                        <MetricTooltip
+                          metric="urgency"
+                          title="Market Timing"
+                          explanation="Why the window is open now: AI turn latencies, API cost drops, and incumbent bloat."
+                        >
+                          <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                            Timing
+                          </span>
+                        </MetricTooltip>
+                        <span
+                          className={cn(
+                            iconTile,
+                            "size-8 rounded-lg bg-green-400 text-green-900",
+                          )}
+                        >
+                          <Clock className="size-4" strokeWidth={2.5} />
+                        </span>
+                      </div>
+                      <p className="mt-4 font-mono text-[26px] leading-[1.05] font-medium tracking-[-0.03em] text-[#c2410c]">
+                        {currentPain.maturity ?? 8}
+                        <span className="text-sm font-normal tracking-normal text-neutral-500">
+                          /10
+                        </span>
+                      </p>
+                      <p className="mt-3 text-sm leading-relaxed text-neutral-500">
+                        Why the window is open now
+                      </p>
                     </div>
-                    <div className="space-y-1">
-                      <p className="font-sans text-xl font-bold tracking-tight text-zinc-900">
+
+                    <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+                      <div className="flex items-start justify-between gap-3">
+                        <MetricTooltip
+                          metric="monetization"
+                          title="Year 1 ARR Potential"
+                          explanation="Estimated ARR range reachable in year 1 with focused execution and modern pricing."
+                        >
+                          <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                            Year 1, done right
+                          </span>
+                        </MetricTooltip>
+                        <span
+                          className={cn(
+                            iconTile,
+                            "size-8 rounded-lg bg-purple-400 text-purple-900",
+                          )}
+                        >
+                          <CircleDollarSign
+                            className="size-4"
+                            strokeWidth={2.5}
+                          />
+                        </span>
+                      </div>
+                      <p className="mt-4 font-mono text-[26px] leading-[1.05] font-medium tracking-[-0.03em] text-[#c2410c]">
                         {year1ARR}
                       </p>
-                      <p className="pt-1 text-[10px] leading-tight font-normal text-emerald-600">
-                        ceiling {revenueCeiling}
+                      <p className="mt-3 text-sm leading-relaxed text-neutral-500">
+                        Ceiling{" "}
+                        <span className="font-medium text-[#1c6b30]">
+                          {revenueCeiling}
+                        </span>
                       </p>
                     </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+                  </section>
 
-            {/* 3. Lower Section: WHY NOW (Left) & AT A GLANCE (Right Sticky Sidebar) */}
-            <div className="border-zinc-150 grid grid-cols-1 items-start gap-10 border-t pt-10 lg:grid-cols-12">
-              {/* LEFT LOWER COLUMN (Wide ~65%) */}
-              <div className="space-y-10 lg:col-span-8">
-                {/* WHY NOW Section */}
-                <div className="space-y-4">
-                  <p className="font-sans text-[11px] font-bold tracking-[0.16em] text-zinc-400 uppercase">
-                    WHY NOW
-                  </p>
-                  <h2 className="font-serif text-2xl leading-snug font-normal text-[#1a1a1a] sm:text-3xl">
-                    {whyNow.headline}
-                  </h2>
-                  <div className="space-y-3.5 font-serif text-[16px] leading-[1.68] text-[#2c2c2c]">
-                    {whyNow.paragraphs.map((p, idx) => (
-                      <p key={idx}>{p}</p>
-                    ))}
-                  </div>
-                </div>
-
-                {/* COMMUNITY EVIDENCE & VERBATIM QUOTES */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <p className="font-sans text-[11px] font-bold tracking-[0.16em] text-zinc-400 uppercase">
-                      COMMUNITY VOICES & VERBATIM EVIDENCE
-                    </p>
-                    {currentPain.postUrl && (
-                      <a
-                        href={currentPain.postUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline"
+                  {/* Why now */}
+                  <section className="mt-8 border-t border-neutral-200 pt-8 sm:mt-10 sm:pt-10">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          iconTile,
+                          "bg-orange-400 text-neutral-900",
+                        )}
                       >
-                        <span>View Reddit Thread</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )}
-                  </div>
+                        <Flame className="size-2.5" strokeWidth={2.5} />
+                      </span>
+                      <span className="text-xs font-medium text-neutral-600">
+                        Market timing
+                      </span>
+                    </div>
+                    <h3 className="font-display mt-3 text-2xl leading-[1.2] font-medium text-pretty text-neutral-900 sm:text-3xl">
+                      {whyNow.headline}
+                    </h3>
+                    <div className="mt-4 space-y-3 text-base leading-relaxed text-neutral-500">
+                      {whyNow.paragraphs.map((p, idx) => (
+                        <p key={idx}>{p}</p>
+                      ))}
+                    </div>
+                  </section>
 
-                  <div className="space-y-3">
-                    {currentPain.communityVoices.map((voice, idx) => (
-                      <div
-                        key={idx}
-                        className="space-y-2 rounded-xl border border-zinc-200 bg-white p-4.5 shadow-2xs"
+                  {/* Community voices */}
+                  <section className="mt-8 border-t border-neutral-200 pt-8 sm:mt-10 sm:pt-10">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          iconTile,
+                          "bg-purple-400 text-purple-900",
+                        )}
                       >
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-mono font-semibold text-zinc-700">
-                            r/
-                            {currentPain.subreddits[
-                              idx % currentPain.subreddits.length
-                            ] || "reddit"}
+                        <Quote className="size-2.5" strokeWidth={2.5} />
+                      </span>
+                      <span className="text-xs font-medium text-neutral-600">
+                        Verified evidence
+                      </span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                      <h3 className="font-display text-2xl leading-[1.2] font-medium text-neutral-900 sm:text-3xl">
+                        Community voices
+                      </h3>
+                      {currentPain.postUrl ? (
+                        <a
+                          href={currentPain.postUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-sm font-medium text-neutral-900 transition-colors hover:text-[#c2410c]"
+                        >
+                          View Reddit thread
+                          <ExternalLink className="size-3.5" />
+                        </a>
+                      ) : null}
+                    </div>
+
+                    <div className="mt-6 space-y-4">
+                      {currentPain.communityVoices.map((voice, idx) => (
+                        <article
+                          key={idx}
+                          className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs"
+                        >
+                          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3.5">
+                            <div className="flex items-center gap-1.5 text-xs">
+                              <span className="rounded-md border border-neutral-200 bg-white px-1.5 py-0.5 font-mono text-[11px] text-neutral-600">
+                                r/
+                                {currentPain.subreddits.length > 0
+                                  ? currentPain.subreddits[
+                                      idx % currentPain.subreddits.length
+                                    ]?.replace(/^r\//i, "") || "reddit"
+                                  : "reddit"}
+                              </span>
+                              <span className="text-neutral-300">·</span>
+                              <span className="text-neutral-500">
+                                Verified community quote
+                              </span>
+                            </div>
+                          </div>
+                          <p className="text-sm leading-relaxed text-neutral-600 sm:text-[15px]">
+                            &ldquo;{voice}&rdquo;
+                          </p>
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+
+                  {/* Willingness to pay */}
+                  {currentPain.hasWillingnessToPay &&
+                    currentPain.budgetSignals &&
+                    currentPain.budgetSignals.length > 0 && (
+                      <section className="mt-8 border-t border-neutral-200 pt-8 sm:mt-10 sm:pt-10">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={cn(
+                              iconTile,
+                              "bg-green-400 text-green-900",
+                            )}
+                          >
+                            <DollarSign
+                              className="size-2.5"
+                              strokeWidth={2.5}
+                            />
                           </span>
-                          <span className="font-mono text-[10px] text-zinc-400">
-                            Verified Community Quote
+                          <span className="text-xs font-medium text-neutral-600">
+                            Buyer budgets
                           </span>
                         </div>
-                        <p className="font-serif text-[15px] leading-relaxed text-zinc-800 italic">
-                          &quot;{voice}&quot;
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                        <h3 className="font-display mt-3 text-2xl leading-[1.2] font-medium text-neutral-900 sm:text-3xl">
+                          Willingness to pay signals
+                        </h3>
+                        <div className="mt-6 space-y-4">
+                          {currentPain.budgetSignals.map((signal, sIdx) => (
+                            <article
+                              key={sIdx}
+                              className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs"
+                            >
+                              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3.5">
+                                <span className="text-xs font-medium text-neutral-900 capitalize">
+                                  {signal.source} signal
+                                </span>
+                                {signal.annualizedMidpointUsd ? (
+                                  <span className="rounded-md bg-[#e8f5ec] px-2 py-1 font-mono text-[11px] font-medium whitespace-nowrap text-[#1c6e30]">
+                                    $
+                                    {signal.annualizedMidpointUsd.toLocaleString()}{" "}
+                                    annualized value
+                                  </span>
+                                ) : null}
+                              </div>
+                              <p className="text-sm leading-relaxed text-neutral-600 sm:text-[15px]">
+                                &ldquo;{signal.quote}&rdquo;
+                              </p>
+                            </article>
+                          ))}
+                        </div>
+                      </section>
+                    )}
 
-                {/* WILLINGNESS TO PAY (WTP) */}
-                {currentPain.hasWillingnessToPay &&
-                  currentPain.budgetSignals &&
-                  currentPain.budgetSignals.length > 0 && (
-                    <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/20 p-5">
-                      <p className="font-sans text-[11px] font-bold tracking-[0.16em] text-emerald-700 uppercase">
-                        WILLINGNESS TO PAY SIGNALS
+                  {/* Buyer language */}
+                  {currentPain.userLanguage && (
+                    <section className="mt-8 border-t border-neutral-200 pt-8 sm:mt-10 sm:pt-10">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={cn(iconTile, "bg-blue-400 text-blue-900")}
+                        >
+                          <MessageSquare
+                            className="size-2.5"
+                            strokeWidth={2.5}
+                          />
+                        </span>
+                        <span className="text-xs font-medium text-neutral-600">
+                          Messaging
+                        </span>
+                      </div>
+                      <h3 className="font-display mt-3 text-2xl leading-[1.2] font-medium text-neutral-900 sm:text-3xl">
+                        Natural buyer language &amp; copy angles
+                      </h3>
+                      <p className="mt-4 text-base leading-relaxed text-neutral-500">
+                        {currentPain.userLanguage.overview}
                       </p>
-                      <div className="space-y-2">
-                        {currentPain.budgetSignals.map((signal, sIdx) => (
+                      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        {currentPain.userLanguage.sections.map((sec, sIdx) => (
                           <div
                             key={sIdx}
-                            className="space-y-1 rounded-xl border border-emerald-100 bg-white p-3.5 shadow-2xs"
+                            className="rounded-xl border border-neutral-200 bg-neutral-50 p-5"
                           >
-                            <p className="font-serif text-sm text-zinc-800 italic">
-                              &quot;{signal.quote}&quot;
-                            </p>
-                            <p className="font-mono text-[10px] font-semibold text-emerald-600 uppercase">
-                              {signal.source} signal
-                              {signal.annualizedMidpointUsd
-                                ? ` • $${signal.annualizedMidpointUsd.toLocaleString()} annualized value`
-                                : ""}
-                            </p>
+                            <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                              {sec.label}
+                            </span>
+                            <ul className="mt-3 space-y-2">
+                              {sec.examples.map((ex, eIdx) => (
+                                <li
+                                  key={eIdx}
+                                  className="text-sm leading-relaxed text-neutral-600"
+                                >
+                                  &ldquo;{ex}&rdquo;
+                                </li>
+                              ))}
+                            </ul>
                           </div>
                         ))}
                       </div>
-                    </div>
+                    </section>
                   )}
+                </div>
 
-                {/* BUYER LANGUAGE COPY ANGLES */}
-                {currentPain.userLanguage && (
-                  <div className="space-y-4 rounded-2xl border border-zinc-200 bg-zinc-50/60 p-5">
-                    <p className="font-sans text-[11px] font-bold tracking-[0.16em] text-zinc-400 uppercase">
-                      NATURAL BUYER LANGUAGE & COPY ANGLES
-                    </p>
-                    <p className="text-xs leading-relaxed font-medium text-zinc-700">
-                      {currentPain.userLanguage.overview}
-                    </p>
-                    <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
-                      {currentPain.userLanguage.sections.map((sec, sIdx) => (
-                        <div
-                          key={sIdx}
-                          className="space-y-1.5 rounded-xl border border-zinc-200 bg-white p-3.5 shadow-2xs"
+                {/* Sticky rail */}
+                <aside className="space-y-5 xl:sticky xl:top-20">
+                  <section className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+                    <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                      At a glance
+                    </span>
+                    <div className="mt-4 divide-y divide-neutral-200">
+                      <div className="flex items-center justify-between gap-3 py-3 first:pt-0">
+                        <MetricTooltip
+                          metric="marketMaturity"
+                          title="Solution Demand"
+                          explanation="Calculated demand score based on search velocity, user complaints, and alternative queries."
                         >
-                          <p className="font-sans text-[10px] font-bold tracking-wider text-zinc-500 uppercase">
-                            {sec.label}
-                          </p>
-                          <ul className="space-y-1">
-                            {sec.examples.map((ex, eIdx) => (
-                              <li
-                                key={eIdx}
-                                className="font-serif text-xs text-zinc-800 italic"
-                              >
-                                &quot;{ex}&quot;
-                              </li>
-                            ))}
-                          </ul>
+                          <span className="font-mono text-[11px] tracking-[0.08em] text-neutral-500 uppercase">
+                            Solution demand
+                          </span>
+                        </MetricTooltip>
+                        <span className="max-w-[140px] text-right text-sm leading-snug font-medium text-neutral-900">
+                          {demand}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 py-3">
+                        <MetricTooltip metric="willingnessToPay">
+                          <span className="font-mono text-[11px] tracking-[0.08em] text-neutral-500 uppercase">
+                            Pricing
+                          </span>
+                        </MetricTooltip>
+                        <span className="text-right text-sm font-medium text-neutral-900">
+                          {pricing}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 py-3">
+                        <MetricTooltip metric="difficulty">
+                          <span className="font-mono text-[11px] tracking-[0.08em] text-neutral-500 uppercase">
+                            Difficulty
+                          </span>
+                        </MetricTooltip>
+                        <span className="text-right text-sm font-medium text-neutral-900">
+                          {difficultyLabel}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 py-3 last:pb-0">
+                        <MetricTooltip
+                          metric="marketMaturity"
+                          title="Incumbents & Competitors"
+                          explanation="The existing alternatives and legacy solutions currently dominating the workflow."
+                        >
+                          <span className="font-mono text-[11px] tracking-[0.08em] text-neutral-500 uppercase">
+                            Up against
+                          </span>
+                        </MetricTooltip>
+                        <span
+                          className="max-w-[140px] truncate text-right text-sm font-medium text-neutral-900"
+                          title={competition}
+                        >
+                          {competition}
+                        </span>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+                    <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                      MVP blueprint
+                    </span>
+                    <h3 className="font-display mt-2 text-xl leading-snug font-medium text-neutral-900">
+                      What to build
+                    </h3>
+                    <div className="mt-4 border-t border-neutral-200">
+                      {blueprintSteps.map((step, idx) => (
+                        <div
+                          key={idx}
+                          className="flex gap-3 border-b border-neutral-200 py-4 last:border-b-0 last:pb-0"
+                        >
+                          <span className="font-mono text-sm font-medium text-[#c2410c]">
+                            {String(idx + 1).padStart(2, "0")}
+                          </span>
+                          <span className="text-sm leading-relaxed text-neutral-600">
+                            {step}
+                          </span>
                         </div>
                       ))}
                     </div>
-                  </div>
-                )}
+                  </section>
+                </aside>
               </div>
-
-              {/* RIGHT STICKY SIDEBAR ("AT A GLANCE") */}
-              <div className="sticky top-6 space-y-6 lg:col-span-4">
-                {/* AT A GLANCE Summary Card */}
-                <div className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs">
-                  <div className="border-zinc-150 flex items-center justify-between border-b pb-2.5">
-                    <span className="font-sans text-[11px] font-bold tracking-[0.16em] text-zinc-400 uppercase">
-                      AT A GLANCE
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 font-sans text-xs font-bold text-zinc-800">
-                      ★ {scoreFormatted}
-                    </span>
-                  </div>
-
-                  <div className="divide-zinc-150 divide-y font-sans text-xs">
-                    <div className="flex items-center justify-between py-2.5">
-                      <MetricTooltip
-                        metric="marketMaturity"
-                        title="Solution Demand"
-                        explanation="Calculated demand score based on search velocity, user complaints, and alternative queries."
-                      >
-                        <span className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
-                          SOLUTION DEMAND
-                        </span>
-                      </MetricTooltip>
-                      <span className="font-bold text-zinc-900">
-                        {demandNumeric}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between py-2.5">
-                      <MetricTooltip metric="willingnessToPay">
-                        <span className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
-                          PRICING
-                        </span>
-                      </MetricTooltip>
-                      <span className="font-bold text-zinc-900">{pricing}</span>
-                    </div>
-                    <div className="flex items-center justify-between py-2.5">
-                      <MetricTooltip metric="difficulty">
-                        <span className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
-                          DIFFICULTY
-                        </span>
-                      </MetricTooltip>
-                      <span className="font-bold text-zinc-900">
-                        {difficultyLabel}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between py-2.5">
-                      <MetricTooltip
-                        metric="marketMaturity"
-                        title="Incumbents & Competitors"
-                        explanation="The existing alternatives and legacy solutions currently dominating the workflow."
-                      >
-                        <span className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
-                          UP AGAINST
-                        </span>
-                      </MetricTooltip>
-                      <span className="flex items-center gap-1 font-bold text-zinc-900">
-                        <span>{competition}</span>
-                        <ChevronRight className="h-3 w-3 text-zinc-400" />
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* MVP Implementation Blueprint */}
-                <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xs">
-                  <p className="font-sans text-[11px] font-bold tracking-[0.16em] text-zinc-400 uppercase">
-                    WHAT TO BUILD (MVP BLUEPRINT)
-                  </p>
-                  <div className="space-y-2 text-xs text-zinc-700">
-                    <div className="flex items-start gap-2">
-                      <span className="font-bold text-blue-600">•</span>
-                      <span>
-                        Single-purpose dashboard tailored for {customer}
-                      </span>
-                    </div>
-                    <div className="flex items-start gap-2">
-                      <span className="font-bold text-blue-600">•</span>
-                      <span>
-                        Automated workflow resolving &quot;{currentPain.title}
-                        &quot;
-                      </span>
-                    </div>
-                    <div className="flex items-start gap-2">
-                      <span className="font-bold text-blue-600">•</span>
-                      <span>
-                        Direct displacement alternative to {competition} at{" "}
-                        {pricing}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+            )}
+          </>
         )}
       </div>
     </div>

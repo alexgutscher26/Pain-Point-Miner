@@ -7,6 +7,8 @@ import { db } from "@/lib/db";
 import { user, userPreferences } from "@/lib/db/schema";
 import { DEFAULT_WEIGHTS, ScoringWeights } from "@/lib/dashboard-metrics";
 import { reScoreUserOpportunities } from "@/lib/re-score-job";
+import { isByokAllowed } from "@/lib/plan-gating";
+import { resolvePlanContext } from "@/lib/plan-resolver";
 
 const weightSchema = z.object({
   w1: z.number().min(0).max(1),
@@ -126,6 +128,13 @@ export async function GET(req: Request) {
       },
     });
 
+    const planContext = await resolvePlanContext({
+      userId,
+      email: currentUser.email,
+      requestHeaders: req.headers,
+    });
+    const byokAllowed = isByokAllowed(planContext.plan);
+
     return apiJson(
       toSettingsPayload({
         name: currentUser.name,
@@ -133,7 +142,8 @@ export async function GET(req: Request) {
         emailNotifications: preferences?.emailNotifications ?? true,
         dashboardLayout: preferences?.dashboardLayout,
         scoringWeights: preferences?.scoringWeights,
-        customApiKey: preferences?.customApiKey,
+        // Never expose a saved BYOK key to a plan that does not include it.
+        customApiKey: byokAllowed ? preferences?.customApiKey : "",
       }),
       200,
       correlationId,
@@ -155,7 +165,7 @@ export async function PATCH(req: Request) {
   if (!authContext.ok) {
     return authContext.response;
   }
-  const { correlationId, userId } = authContext.context;
+  const { correlationId, userId, userEmail } = authContext.context;
 
   const body = await req.json().catch(() => null);
   const parsedBody = settingsSchema.safeParse(body);
@@ -173,11 +183,29 @@ export async function PATCH(req: Request) {
   const payload = parsedBody.data;
 
   try {
+    const planContext = await resolvePlanContext({
+      userId,
+      email: userEmail,
+      requestHeaders: req.headers,
+    });
+    const byokAllowed = isByokAllowed(planContext.plan);
+    const requestedApiKey = payload.customApiKey?.trim() ?? "";
+
+    if (requestedApiKey && !byokAllowed) {
+      return apiError(
+        403,
+        "PLAN_UPGRADE_REQUIRED",
+        "BYOK is available on paid plans. Upgrade to add your OpenRouter API key.",
+        { plan: planContext.plan, hasByok: false },
+        correlationId,
+      );
+    }
     const existingPreferences = await db.query.userPreferences.findFirst({
       where: eq(userPreferences.userId, userId),
       columns: {
         id: true,
         dashboardLayout: true,
+        customApiKey: true,
       },
     });
     const parsedLayout = parseDashboardLayout(
@@ -212,10 +240,16 @@ export async function PATCH(req: Request) {
         })
         .where(eq(user.id, userId));
 
-      const sanitizedApiKey =
-        payload.customApiKey !== undefined
-          ? payload.customApiKey?.trim() || null
-          : undefined;
+      // Paid plans can set or clear the key. If a downgraded account still has
+      // a dormant key, any settings save clears it.
+      const shouldUpdateApiKey = byokAllowed
+        ? payload.customApiKey !== undefined
+        : Boolean(existingPreferences?.customApiKey);
+      const sanitizedApiKey = shouldUpdateApiKey
+        ? byokAllowed
+          ? requestedApiKey || null
+          : null
+        : undefined;
 
       if (existingPreferences) {
         await tx
@@ -248,7 +282,11 @@ export async function PATCH(req: Request) {
 
     revalidateTag("dashboard", "max");
 
-    return apiJson(payload, 200, correlationId);
+    return apiJson(
+      { ...payload, customApiKey: byokAllowed ? requestedApiKey : "" },
+      200,
+      correlationId,
+    );
   } catch (error) {
     const maybePgError = error as { code?: string };
     if (maybePgError?.code === "23505") {

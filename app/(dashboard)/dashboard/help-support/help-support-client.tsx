@@ -8,11 +8,13 @@ import {
   HelpCircle,
   LifeBuoy,
   MessageSquareWarning,
+  Plus,
   Search,
   Settings,
-  ChevronDown,
   X,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { iconTile } from "@/components/landing/primitives";
 
 interface QuickAction {
   title: string;
@@ -38,6 +40,12 @@ const iconMap = {
   "credit-card": CreditCard,
   settings: Settings,
 };
+
+const ACTION_TINTS = [
+  "bg-orange-400 text-neutral-900",
+  "bg-blue-400 text-blue-900",
+  "bg-green-400 text-green-900",
+];
 
 export function HelpSupportClient({
   quickActions,
@@ -102,263 +110,317 @@ export function HelpSupportClient({
   };
 
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-4 mx-auto w-full max-w-7xl space-y-8 p-4 duration-500 sm:p-6 lg:p-8">
-      {/* Header Banner */}
-      <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-        <div>
-          <div className="mb-3 flex items-center gap-2">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#ff4500] opacity-75"></span>
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#ff4500]"></span>
+    <div className="w-full bg-white font-sans text-neutral-900 antialiased selection:bg-orange-500/10 selection:text-[#c2410c]">
+      {/* Page Header */}
+      <header className="relative overflow-hidden">
+        <div
+          aria-hidden
+          className="dub-hero-grid pointer-events-none absolute inset-x-0 top-0 h-[460px]"
+        />
+
+        <div className="relative px-4 pt-5 pb-10 sm:px-10 sm:pt-8 sm:pb-14">
+          <div className="flex items-center gap-2">
+            <span className={cn(iconTile, "bg-orange-400 text-neutral-900")}>
+              <LifeBuoy className="size-2.5" strokeWidth={2.5} />
             </span>
-            <p className="font-mono text-[11px] font-bold tracking-[0.2em] text-[#ff4500] uppercase">
+            <span className="text-xs font-medium text-neutral-600">
               Help Desk
-            </p>
+            </span>
           </div>
-          <h2 className="text-zinc-955 text-3xl font-extrabold tracking-tight sm:text-4xl">
-            Help & Support
-          </h2>
-          <p className="text-zinc-550 mt-3 max-w-2xl text-[15px] leading-relaxed font-medium">
+
+          <h1 className="font-display mt-3 max-w-3xl text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl md:text-5xl">
+            Help &amp; Support
+          </h1>
+          <p className="mt-3 max-w-xl text-base text-pretty text-neutral-500 sm:text-lg">
             Find quick answers to common questions, view troubleshooting
             checklists, or manage your subscription preferences.
           </p>
         </div>
-      </div>
+      </header>
 
-      {/* Main Grid: Search & Actions + Sidebar */}
-      <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-8">
-          <section className="grid gap-4 sm:grid-cols-3">
-            {quickActions.map(({ title, description, href, iconName, cta }) => {
-              const Icon = iconMap[iconName];
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  className="group glass-card glass-card-hover flex cursor-pointer flex-col justify-between rounded-2xl p-6"
-                >
-                  <div>
-                    <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl border border-[#ff4500]/15 bg-[#ff4500]/5 text-[#ff4500] transition-colors duration-300 group-hover:bg-[#ff4500] group-hover:text-white">
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <h3 className="text-base font-extrabold text-zinc-900 transition-colors group-hover:text-[#ff4500]">
-                      {title}
-                    </h3>
-                    <p className="mt-2 text-xs leading-relaxed text-zinc-500">
-                      {description}
-                    </p>
-                  </div>
-                  <div className="mt-6 flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-widest text-[#ff4500] uppercase">
-                    {cta}
-                    <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
-                  </div>
-                </Link>
-              );
-            })}
-          </section>
-
-          {/* Interactive Search Section */}
-          <section className="glass-card space-y-6 rounded-2xl p-6 sm:p-8">
-            <div className="flex flex-col gap-4">
-              <h3 className="flex items-center gap-2.5 text-lg font-extrabold text-zinc-900">
-                <HelpCircle className="h-5 w-5 text-[#ff4500]" />
-                Browse FAQs
-              </h3>
-
-              {/* Search input with icons */}
-              <div className="relative">
-                <Search className="absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-zinc-400" />
-                <input
-                  type="text"
-                  placeholder="Search questions, settings, plan details..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full rounded-full border border-black/[0.06] bg-white/70 py-3.5 pr-12 pl-12 font-sans text-sm text-zinc-900 transition-all duration-200 outline-none placeholder:text-zinc-400 focus:border-[#ff4500]/30 focus:bg-white focus:ring-4 focus:ring-[#ff4500]/5"
-                />
-                {searchQuery && (
-                  <button
-                    onClick={() => setSearchQuery("")}
-                    className="hover:text-zinc-650 absolute top-1/2 right-4 -translate-y-1/2 rounded-full p-1 text-zinc-400 hover:bg-zinc-100"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-
-              {/* Suggestions */}
-              <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-                <span className="font-medium">Suggestions:</span>
-                {["limit", "scoring weights", "stuck scan"].map((term) => (
-                  <button
-                    key={term}
-                    onClick={() => handleSuggestSearch(term)}
-                    className="cursor-pointer rounded-full border border-black/[0.04] bg-white/40 px-2.5 py-0.5 transition-colors hover:border-[#ff4500]/20 hover:bg-[#ff4500]/5 hover:text-[#ff4500]"
-                  >
-                    {term}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Category tabs */}
-            <div className="border-b border-black/[0.04] pb-2">
-              <div className="flex flex-wrap gap-2">
-                {categories.map(({ id, label }) => {
-                  const count = categoryCounts[id] || 0;
-                  const isActive = activeCategory === id;
+      <div className="px-4 py-10 sm:px-10 sm:py-14">
+        <div className="grid grid-cols-1 items-start gap-10 xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-12">
+          <div className="min-w-0">
+            {/* Quick actions */}
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              {quickActions.map(
+                ({ title, description, href, iconName, cta }, index) => {
+                  const Icon = iconMap[iconName];
                   return (
-                    <button
-                      key={id}
-                      onClick={() => setActiveCategory(id)}
-                      className={`cursor-pointer rounded-full px-4 py-2 font-mono text-[10px] font-bold tracking-wider uppercase transition-all duration-300 ${
-                        isActive
-                          ? "bg-[#ff4500] text-white shadow-xs"
-                          : "text-zinc-550 border border-black/[0.04] bg-white/40 hover:bg-white hover:text-zinc-800"
-                      }`}
+                    <Link
+                      key={href}
+                      href={href}
+                      className="group flex cursor-pointer flex-col justify-between rounded-xl border border-neutral-200 bg-white p-5 shadow-xs transition-colors hover:border-neutral-300"
                     >
-                      {label}{" "}
-                      {count > 0 && (
-                        <span className="ml-1 opacity-70">({count})</span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Accordion FAQ List */}
-            <div className="divide-y divide-black/[0.04]">
-              {filteredFaqs.length > 0 ? (
-                filteredFaqs.map((faq) => {
-                  const isOpen = expandedFaq === faq.question;
-                  return (
-                    <div
-                      key={faq.question}
-                      className="py-4.5 first:pt-0 last:pb-0"
-                    >
-                      <button
-                        onClick={() => handleToggleFaq(faq.question)}
-                        className="group flex w-full cursor-pointer items-start justify-between gap-4 text-left"
-                      >
-                        <span className="text-[14px] font-extrabold text-zinc-900 transition-colors group-hover:text-[#ff4500]">
-                          {faq.question}
+                      <div>
+                        <span
+                          className={cn(
+                            iconTile,
+                            "size-8 rounded-lg",
+                            ACTION_TINTS[index % ACTION_TINTS.length],
+                          )}
+                        >
+                          <Icon className="size-4" strokeWidth={2.5} />
                         </span>
-                        <ChevronDown
-                          className={`mt-0.5 h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-300 ${
-                            isOpen
-                              ? "rotate-180 text-[#ff4500]"
-                              : "group-hover:text-zinc-650"
-                          }`}
-                        />
-                      </button>
-                      <div
-                        className={`grid transition-all duration-300 ease-in-out ${
-                          isOpen
-                            ? "mt-2.5 grid-rows-[1fr] opacity-100"
-                            : "grid-rows-[0fr] opacity-0"
-                        }`}
+                        <h3 className="font-display mt-4 text-lg leading-snug font-medium text-neutral-900">
+                          {title}
+                        </h3>
+                        <p className="mt-2 text-sm leading-relaxed text-neutral-500">
+                          {description}
+                        </p>
+                      </div>
+                      <div className="mt-5 flex items-center gap-1.5 border-t border-neutral-200 pt-3.5 text-sm font-medium text-neutral-900 transition-colors group-hover:text-[#c2410c]">
+                        {cta}
+                        <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                      </div>
+                    </Link>
+                  );
+                },
+              )}
+            </section>
+
+            {/* FAQ section */}
+            <section className="mt-10 border-t border-neutral-200 pt-8 sm:pt-10">
+              <div className="flex items-center gap-2">
+                <span className={cn(iconTile, "bg-purple-400 text-purple-900")}>
+                  <HelpCircle className="size-2.5" strokeWidth={2.5} />
+                </span>
+                <span className="text-xs font-medium text-neutral-600">
+                  Self-serve answers
+                </span>
+              </div>
+              <h2 className="font-display mt-3 text-2xl leading-[1.2] font-medium text-neutral-900 sm:text-3xl">
+                Browse FAQs
+              </h2>
+              <p className="mt-3 max-w-xl text-base leading-relaxed text-neutral-500">
+                Search common questions about scanning, billing, and your
+                account.
+              </p>
+
+              <div className="mt-6 flex flex-col gap-4">
+                {/* Search input with icons */}
+                <div className="relative">
+                  <Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-neutral-500" />
+                  <input
+                    type="text"
+                    placeholder="Search questions, settings, plan details..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full rounded-lg border border-neutral-200 bg-white py-2.5 pr-10 pl-10 text-sm text-neutral-900 shadow-xs transition-colors outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-4 focus:ring-neutral-200"
+                  />
+                  {searchQuery && (
+                    <button
+                      onClick={() => setSearchQuery("")}
+                      className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer rounded-md p-1 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
+                    >
+                      <X className="size-4" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Suggestions */}
+                <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+                  <span className="font-medium">Suggestions:</span>
+                  {["limit", "scoring weights", "stuck scan"].map((term) => (
+                    <button
+                      key={term}
+                      onClick={() => handleSuggestSearch(term)}
+                      className="cursor-pointer rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1 font-medium transition-colors hover:border-neutral-400 hover:text-neutral-900"
+                    >
+                      {term}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Category tabs */}
+                <div className="flex flex-wrap gap-2">
+                  {categories.map(({ id, label }) => {
+                    const count = categoryCounts[id] || 0;
+                    const isActive = activeCategory === id;
+                    return (
+                      <button
+                        key={id}
+                        onClick={() => setActiveCategory(id)}
+                        className={cn(
+                          "flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-2 text-sm leading-none font-medium whitespace-nowrap transition-colors duration-150",
+                          isActive
+                            ? "border-neutral-200 bg-white text-neutral-800 drop-shadow-xs"
+                            : "border-transparent bg-neutral-100 text-neutral-600 hover:text-neutral-800",
+                        )}
                       >
-                        <div className="overflow-hidden">
-                          <p className="text-zinc-550 text-[13px] leading-relaxed font-medium">
-                            {faq.answer}
-                          </p>
+                        {label}
+                        {count > 0 && (
+                          <span className="font-mono text-[11px] text-neutral-500">
+                            {count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Accordion FAQ List */}
+              <div className="mt-6 border-t border-neutral-200">
+                {filteredFaqs.length > 0 ? (
+                  filteredFaqs.map((faq) => {
+                    const isOpen = expandedFaq === faq.question;
+                    return (
+                      <div
+                        key={faq.question}
+                        className="border-b border-neutral-200"
+                      >
+                        <button
+                          onClick={() => handleToggleFaq(faq.question)}
+                          aria-expanded={isOpen}
+                          className="group flex w-full cursor-pointer items-center justify-between gap-4 py-5 text-left text-[15px] font-medium text-neutral-900 transition-colors hover:text-neutral-600 sm:text-base"
+                        >
+                          <span className="leading-snug">{faq.question}</span>
+                          <span
+                            className={cn(
+                              "flex size-6 shrink-0 items-center justify-center rounded-md border transition-all duration-200",
+                              isOpen
+                                ? "rotate-45 border-neutral-900 bg-neutral-900 text-white"
+                                : "border-neutral-200 bg-white text-neutral-600",
+                            )}
+                          >
+                            <Plus className="size-3.5" />
+                          </span>
+                        </button>
+                        <div
+                          className={cn(
+                            "grid transition-all duration-300 ease-in-out",
+                            isOpen
+                              ? "grid-rows-[1fr] pb-5 opacity-100"
+                              : "grid-rows-[0fr] opacity-0",
+                          )}
+                        >
+                          <div className="overflow-hidden">
+                            <p className="max-w-[560px] text-sm leading-relaxed text-neutral-500">
+                              {faq.answer}
+                            </p>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })
-              ) : (
-                <div className="py-12 text-center">
-                  <p className="text-sm font-medium text-zinc-400">
-                    No matching questions found in this category.
-                  </p>
-                  <button
-                    onClick={() => {
-                      setSearchQuery("");
-                      setActiveCategory("all");
-                    }}
-                    className="mt-3 cursor-pointer text-xs font-semibold text-[#ff4500] hover:underline"
-                  >
-                    Reset filters
-                  </button>
+                    );
+                  })
+                ) : (
+                  <div className="py-12 text-center">
+                    <p className="text-sm text-neutral-500">
+                      No matching questions found in this category.
+                    </p>
+                    <button
+                      onClick={() => {
+                        setSearchQuery("");
+                        setActiveCategory("all");
+                      }}
+                      className="mt-3 inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-neutral-900 underline underline-offset-2 transition-colors hover:text-[#c2410c]"
+                    >
+                      Reset filters
+                    </button>
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+
+          {/* Sticky rail */}
+          <aside className="space-y-5 xl:sticky xl:top-20">
+            {/* Support Checklist */}
+            <section className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+              <div className="flex items-center gap-2">
+                <span className={cn(iconTile, "bg-blue-400 text-blue-900")}>
+                  <LifeBuoy className="size-2.5" strokeWidth={2.5} />
+                </span>
+                <span className="text-xs font-medium text-neutral-600">
+                  Before you reach out
+                </span>
+              </div>
+              <h3 className="font-display mt-3 text-xl leading-snug font-medium text-neutral-900">
+                Support Checklist
+              </h3>
+              <div className="mt-4 border-t border-neutral-200">
+                <div className="flex gap-3 border-b border-neutral-200 py-4">
+                  <span className="font-mono text-sm font-medium text-[#c2410c]">
+                    01
+                  </span>
+                  <div>
+                    <h4 className="text-sm font-medium text-neutral-900">
+                      Double Check Scope
+                    </h4>
+                    <p className="mt-1 text-sm leading-relaxed text-neutral-500">
+                      Verify your keyword limits, active filters, and scan depth
+                      parameters.
+                    </p>
+                  </div>
                 </div>
-              )}
-            </div>
-          </section>
+
+                <div className="flex gap-3 border-b border-neutral-200 py-4">
+                  <span className="font-mono text-sm font-medium text-[#c2410c]">
+                    02
+                  </span>
+                  <div>
+                    <h4 className="text-sm font-medium text-neutral-900">
+                      Check Subscription Limits
+                    </h4>
+                    <p className="mt-1 text-sm leading-relaxed text-neutral-500">
+                      Ensure you have enough remaining scan credits on your
+                      monthly quota.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex gap-3 py-4 pb-0">
+                  <span className="font-mono text-sm font-medium text-[#c2410c]">
+                    03
+                  </span>
+                  <div>
+                    <h4 className="text-sm font-medium text-neutral-900">
+                      Review Error Status
+                    </h4>
+                    <p className="mt-1 text-sm leading-relaxed text-neutral-500">
+                      Check status logs in Reports for explicit scraper warning
+                      details.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Need Deeper Troubleshooting? */}
+            <section className="rounded-xl bg-neutral-900 p-5 text-white shadow-xs">
+              <div className="flex items-center gap-2">
+                <span
+                  className={cn(iconTile, "bg-orange-400 text-neutral-900")}
+                >
+                  <MessageSquareWarning
+                    className="size-2.5"
+                    strokeWidth={2.5}
+                  />
+                </span>
+                <span className="font-mono text-[11px] tracking-[0.12em] text-orange-300 uppercase">
+                  Next step
+                </span>
+              </div>
+              <h3 className="font-display mt-3 text-xl leading-snug font-medium text-white">
+                Need Help Mined?
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-neutral-300">
+                Check the detailed execution logs of your runs. Most issues are
+                related to narrow subreddits or generic query scopes.
+              </p>
+              <div className="mt-5">
+                <Link
+                  href="/dashboard/reports"
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-white bg-white px-5 py-2 text-sm font-medium whitespace-nowrap text-neutral-900 shadow-xs transition-colors hover:bg-neutral-100 focus-visible:ring-4 focus-visible:ring-white/30 focus-visible:outline-none"
+                >
+                  Open Reports
+                  <ArrowRight className="size-4" />
+                </Link>
+              </div>
+            </section>
+          </aside>
         </div>
-
-        {/* Sidebar panels */}
-        <aside className="space-y-6">
-          {/* Support Checklist */}
-          <section className="glass-card space-y-6 rounded-2xl p-6">
-            <h3 className="flex items-center gap-2.5 border-b border-black/[0.04] pb-4 text-base font-extrabold text-zinc-900">
-              <LifeBuoy className="h-4.5 w-4.5 text-[#ff4500]" />
-              Support Checklist
-            </h3>
-            <div className="space-y-4">
-              <div className="relative pl-6">
-                <div className="absolute top-1 left-0 flex h-4 w-4 items-center justify-center rounded-full bg-[#ff4500]/10 font-mono text-[9px] font-bold text-[#ff4500]">
-                  1
-                </div>
-                <h4 className="text-xs font-extrabold text-zinc-900">
-                  Double Check Scope
-                </h4>
-                <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
-                  Verify your keyword limits, active filters, and scan depth
-                  parameters.
-                </p>
-              </div>
-
-              <div className="relative pl-6">
-                <div className="absolute top-1 left-0 flex h-4 w-4 items-center justify-center rounded-full bg-[#ff4500]/10 font-mono text-[9px] font-bold text-[#ff4500]">
-                  2
-                </div>
-                <h4 className="text-xs font-extrabold text-zinc-900">
-                  Check Subscription Limits
-                </h4>
-                <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
-                  Ensure you have enough remaining scans on your monthly quota.
-                </p>
-              </div>
-
-              <div className="relative pl-6">
-                <div className="absolute top-1 left-0 flex h-4 w-4 items-center justify-center rounded-full bg-[#ff4500]/10 font-mono text-[9px] font-bold text-[#ff4500]">
-                  3
-                </div>
-                <h4 className="text-xs font-extrabold text-zinc-900">
-                  Review Error Status
-                </h4>
-                <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
-                  Check status logs in Reports for explicit scraper warning
-                  details.
-                </p>
-              </div>
-            </div>
-          </section>
-
-          {/* Need Deeper Troubleshooting? */}
-          <section className="glass-card group relative overflow-hidden rounded-2xl p-6">
-            <div className="pointer-events-none absolute top-0 right-0 h-16 w-16 rounded-full bg-[#ff4500] opacity-[0.02] blur-[24px]"></div>
-
-            <h3 className="flex items-center gap-2.5 text-base font-extrabold text-zinc-900">
-              <MessageSquareWarning className="h-4.5 w-4.5 text-[#ff4500]" />
-              Need Help Mined?
-            </h3>
-            <p className="mt-3 text-xs leading-relaxed text-zinc-500">
-              Check the detailed execution logs of your runs. Most issues are
-              related to narrow subreddits or generic query scopes.
-            </p>
-            <div className="mt-6 flex gap-2">
-              <Link
-                href="/dashboard/reports"
-                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#ff4500] py-2.5 font-mono text-[11px] font-bold tracking-wider text-white uppercase shadow-xs transition-colors hover:bg-[#e03d00]"
-              >
-                Open Reports
-                <ArrowRight className="h-3 w-3" />
-              </Link>
-            </div>
-          </section>
-        </aside>
       </div>
     </div>
   );

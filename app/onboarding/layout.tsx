@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { OnboardingProgressBar } from "@/components/onboarding/progress-bar";
 import { BrandMark } from "@/components/landing/primitives";
+import { buildSignInRedirectPathFromHeaders } from "@/lib/auth-redirect";
 
 export default async function OnboardingLayout({
   children,
@@ -14,11 +15,11 @@ export default async function OnboardingLayout({
   const session = await getServerSession(requestHeaders);
 
   if (!session) {
-    redirect("/sign-in");
+    redirect(buildSignInRedirectPathFromHeaders(requestHeaders));
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-white font-sans text-neutral-900 antialiased selection:bg-orange-500/10 selection:text-[#f54a00]">
+    <div className="flex min-h-screen flex-col bg-white font-sans text-neutral-900 antialiased selection:bg-orange-500/10 selection:text-[#c2410c]">
       {/* Mobile header */}
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-4 border-b border-neutral-200 bg-white/80 px-4 backdrop-blur-lg lg:hidden">
         <BrandMark className="shrink-0 py-2 pr-2" />

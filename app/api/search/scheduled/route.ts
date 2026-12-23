@@ -8,6 +8,9 @@ import { executeMiningRun } from "@/lib/mining-runner";
 import { isScraperDue, parsePositiveIntFromEnv } from "@/lib/scheduler";
 import type { MiningDepth } from "@/lib/mining-presets";
 import { normalizeTimeWindow } from "@/lib/time-window";
+import { calculateMiningCost } from "@/lib/plan-gating";
+import { BILLING_AUDIT_EVENTS, recordBillingAuditEvent } from "@/lib/audit-log";
+import { logger } from "@/lib/logger";
 
 const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).optional(),
@@ -106,6 +109,10 @@ export async function POST(req: Request) {
         customPatterns: scraper.customPatterns,
         miningDepth: scraper.miningDepth,
         timeWindow: scraper.timeWindow,
+        flairFilters: scraper.flairFilters,
+        botAccountFilter: scraper.botAccountFilter,
+        includeSavedReplies: scraper.includeSavedReplies,
+        skipLinkOnlyPosts: scraper.skipLinkOnlyPosts,
         frequency: scraper.frequency,
         lastRunAt: scraper.lastRunAt,
       })
@@ -140,15 +147,34 @@ export async function POST(req: Request) {
       if (subreddits.length === 0) continue;
 
       try {
+        const miningDepth = normalizeMiningDepth(row.miningDepth);
+        await recordBillingAuditEvent({
+          event: BILLING_AUDIT_EVENTS.SCAN_STARTED,
+          userId: row.userId,
+          actorId: row.userId,
+          actorType: "system",
+          workspaceId: row.workspaceId,
+          requestId: correlationId,
+          source: "scheduler",
+          resourceType: "scraper",
+          resourceId: row.id,
+          credits: calculateMiningCost(miningDepth),
+          metadata: { keyword, miningDepth, scheduled: true },
+        });
         const run = await executeMiningRun({
           scraperId: row.id,
           keyword,
           subreddits,
           customPatterns: row.customPatterns ?? [],
-          miningDepth: normalizeMiningDepth(row.miningDepth),
+          miningDepth,
           timeWindow: normalizeTimeWindow(row.timeWindow),
+          flairs: row.flairFilters ?? [],
+          botAccountFilter: row.botAccountFilter ?? true,
+          includeSavedReplies: row.includeSavedReplies ?? true,
+          skipLinkOnlyPosts: row.skipLinkOnlyPosts ?? true,
           userId: row.userId,
           workspaceId: row.workspaceId,
+          requestId: correlationId,
           maxSubreddits,
           maxPostsPerSubreddit,
           processingLimit,
@@ -160,7 +186,15 @@ export async function POST(req: Request) {
         summary.painPointsFound += run.newPainPoints;
       } catch (error) {
         summary.failures += 1;
-        console.error(`Scheduled scraper run failed for ${row.id}`, error);
+        logger.error(
+          {
+            event: "mining.scheduled_run_failed",
+            scraperId: row.id,
+            requestId: correlationId,
+            error: error instanceof Error ? error.message : String(error),
+          },
+          "Scheduled scraper run failed",
+        );
       }
     }
 
@@ -173,7 +207,14 @@ export async function POST(req: Request) {
       correlationId,
     );
   } catch (error) {
-    console.error("Scheduled scan API error:", error);
+    logger.error(
+      {
+        event: "mining.scheduled_api_error",
+        requestId: correlationId,
+        error: error instanceof Error ? error.message : String(error),
+      },
+      "Scheduled scan API error",
+    );
     return apiError(
       500,
       "INTERNAL_SERVER_ERROR",

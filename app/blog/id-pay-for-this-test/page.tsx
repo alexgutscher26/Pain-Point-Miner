@@ -1,7 +1,9 @@
 /* eslint-disable react/no-unescaped-entities */
 import type { Metadata } from "next";
+import { constructMetadata } from "@/lib/seo";
 import { Header } from "@/components/landing/Header";
 import { Footer } from "@/components/landing/Footer";
+import { NewsletterSignup } from "@/components/landing/NewsletterSignup";
 import {
   Search,
   DollarSign,
@@ -14,14 +16,19 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { GridSection, primaryBtn } from "@/components/landing/primitives";
+import { cn } from "@/lib/utils";
+import { getLandingStats } from "@/lib/landing-stats";
 
-export const metadata: Metadata = {
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = constructMetadata({
   title:
-    "The 'I'd Pay For This' Test: Spotting a Real Buying Signal vs. Someone Just Venting | ThreddIQ Blog",
+    "The 'I'd Pay For This' Test: Spotting a Real Buying Signal vs. Someone Just Venting",
   description:
-    "Learn how to distinguish genuine willingness-to-pay signals from casual complaints — the exact skill ThreddIQ automates across 1,400+ subreddits.",
-};
+    "Learn how to distinguish genuine willingness-to-pay signals from casual complaints — the skill ThreddIQ helps you apply to public Reddit threads.",
+  path: "/blog/id-pay-for-this-test",
+});
 
 const ventVsSignal = [
   {
@@ -123,400 +130,414 @@ const traps = [
   },
 ];
 
-export default function BlogPost() {
+export default async function BlogPost() {
+  const stats = await getLandingStats();
+  const hasLiveCounts = stats.painPoints > 0 && stats.subreddits > 0;
+  const statCards = [
+    {
+      label: "Pain points in database",
+      value: hasLiveCounts ? stats.painPoints.toLocaleString("en-US") : "—",
+      sub: "Scored by ThreddIQ",
+    },
+    {
+      label: "Subreddits covered",
+      value: hasLiveCounts ? stats.subreddits.toLocaleString("en-US") : "—",
+      sub: "Public communities in the current index",
+    },
+    {
+      label: "Pre-mined niches",
+      value: stats.niches.toLocaleString("en-US"),
+      sub: "Ready-made niche libraries",
+    },
+    {
+      label: "Build spec sections",
+      value: "16",
+      sub: "Included with every idea",
+    },
+  ];
+
   return (
-    <div className="landing-gradient min-h-screen font-sans text-zinc-800 selection:bg-[#ff4500]/10 selection:text-[#ff4500]">
+    <div className="min-h-screen overflow-x-hidden bg-white font-sans text-neutral-900 selection:bg-orange-500/10 selection:text-[#c2410c]">
       <Header />
 
-      <main className="mx-auto flex w-full max-w-5xl flex-col px-6 pt-32 pb-24">
-        {/* Breadcrumb */}
-        <div className="mb-12 flex items-center gap-3 text-xs font-bold tracking-widest text-zinc-500 uppercase">
-          <Link href="/" className="transition-colors hover:text-zinc-900">
-            Home
-          </Link>
-          <span className="text-zinc-300">/</span>
-          <Link href="/blog" className="transition-colors hover:text-zinc-900">
-            Blog
-          </Link>
-          <span className="text-zinc-300">/</span>
-          <span className="text-zinc-900">Signal Detection</span>
-        </div>
-
-        {/* Hero */}
-        <header className="mb-20">
-          <h1 className="mb-8 text-[40px] leading-tight font-black tracking-tight text-zinc-900 md:text-[72px]">
-            The {"\u201c"}I&apos;d Pay For This{"\u201d"} Test
-          </h1>
-          <em className="mb-6 block text-lg font-medium text-zinc-500 md:text-xl">
-            Spotting a real buying signal vs. someone just venting
-          </em>
-          <p className="max-w-3xl text-xl leading-relaxed font-medium text-zinc-500 md:text-2xl">
-            Every SaaS founder has fallen for it. A Reddit thread with 300
-            upvotes, 80 comments full of people raging about the same problem.
-            You build the fix. Nobody buys. The difference between a genuine
-            buying signal and casual venting is subtle — but once you learn to
-            see it, you never miss it again.
-          </p>
-        </header>
-
-        {/* Stats Grid */}
-        <section className="mb-24 grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-8">
-          {[
-            {
-              label: "Signals Analyzed",
-              value: "24K+",
-              sub: "Across 1,400+ subreddits",
-            },
-            {
-              label: "Venting vs. Buying",
-              value: "4:1",
-              sub: "Average ratio in SaaS threads",
-            },
-            {
-              label: "Budget Mention Rate",
-              value: "12%",
-              sub: "Of all pain point signals",
-            },
-            {
-              label: "Conversion Uplift",
-              value: "3.8x",
-              sub: "Using signal scoring vs. raw volume",
-            },
-          ].map((stat) => (
-            <div
-              key={stat.label}
-              className="group glass-card relative overflow-hidden rounded-[32px] p-8 transition-all"
-            >
-              <div className="absolute top-0 right-0 h-24 w-24 bg-[#ff4500]/5 opacity-0 blur-3xl transition-opacity group-hover:opacity-100" />
-              <div className="relative z-10">
-                <div className="mb-2 text-4xl font-black text-zinc-900">
-                  {stat.value}
-                </div>
-                <div className="mb-1 text-sm font-bold tracking-wide text-zinc-700 uppercase">
-                  {stat.label}
-                </div>
-                <div className="text-[11px] font-medium text-zinc-500">
-                  {stat.sub}
-                </div>
-              </div>
-            </div>
-          ))}
-        </section>
-
-        {/* The Core Problem */}
-        <section className="mb-32">
-          <h2 className="mb-10 text-3xl font-black text-zinc-900 md:text-4xl">
-            Why most founders confuse noise for signal
-          </h2>
-          <div className="grid gap-8 md:grid-cols-2">
-            <div className="glass-card rounded-[32px] p-10">
-              <h3 className="mb-4 text-xl font-black text-zinc-900">
-                The venting trap
-              </h3>
-              <p className="text-lg leading-relaxed font-medium text-zinc-500">
-                When someone vents, they release emotional pressure. They feel
-                better. They move on. Building a product for venters means
-                you're solving a problem they've already emotionally discharged
-                — the urgency is gone. By the time you ship, they've forgotten
-                they were ever frustrated.
-              </p>
-            </div>
-            <div className="glass-card rounded-[32px] p-10">
-              <h3 className="mb-4 text-xl font-black text-zinc-900">
-                The buying signal is different
-              </h3>
-              <p className="text-lg leading-relaxed font-medium text-zinc-500">
-                A user with a genuine buying signal doesn&apos;t just complain —
-                they act. They&apos;ve tried workarounds. They&apos;ve evaluated
-                competitors. They mention budget. They&apos;re stuck in a loop
-                of failed solutions, and they&apos;re actively hunting for the
-                thing that breaks it. That person will pay. That person will
-                churn less. That person is your ICP.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Venting vs Signal Side-by-Side */}
-        <section className="mb-32">
-          <h2 className="mb-12 text-3xl font-black text-zinc-900 md:text-4xl">
-            Venting vs. buying signal: the table test
-          </h2>
-          <div className="space-y-6">
-            {ventVsSignal.map((item, i) => (
-              <div
-                key={i}
-                className={`rounded-[24px] p-8 transition-all ${
-                  item.type === "Buying Signal"
-                    ? "border border-green-500/10 bg-green-500/2"
-                    : "border border-red-500/10 bg-red-500/2"
-                }`}
+      <main className="flex w-full flex-col">
+        <GridSection>
+          <div className="px-4 pt-14 pb-20 sm:px-10 sm:pt-20">
+            {/* Breadcrumb */}
+            <div className="mb-8 flex flex-wrap items-center gap-2 font-mono text-[11px] font-medium tracking-[0.12em] text-neutral-500 uppercase">
+              <Link
+                href="/"
+                className="transition-colors hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-[#c2410c]/40 focus-visible:ring-offset-2 focus-visible:outline-none"
               >
-                <div className="mb-4 flex items-center gap-3">
-                  {item.icon}
-                  <span
-                    className={`text-xs font-black tracking-widest uppercase ${
-                      item.type === "Buying Signal"
-                        ? "text-green-600"
-                        : "text-red-500"
-                    }`}
-                  >
-                    {item.type}
-                  </span>
-                </div>
-                <p className="mb-3 text-lg leading-relaxed font-bold text-zinc-800 italic">
-                  {item.example}
-                </p>
-                <p className="text-[15px] leading-relaxed font-medium text-zinc-500">
-                  <span className="font-bold text-zinc-700">Why:</span>{" "}
-                  {item.whyStrong || item.whyWeak}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* The Six Signal Buckets */}
-        <section className="mb-32">
-          <div className="mb-16 text-center">
-            <h2 className="mb-6 text-3xl font-black text-zinc-900 md:text-5xl">
-              The six buying-signal buckets
-            </h2>
-            <p className="mx-auto max-w-2xl text-lg leading-relaxed font-medium text-zinc-500 md:text-xl">
-              Not all signals are equal. Here&apos;s how we rank them at
-              ThreddIQ — and how you can apply the same framework manually.
-            </p>
-          </div>
-
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {buckets.map((bucket, i) => (
-              <div
-                key={i}
-                className="group glass-card relative overflow-hidden rounded-[24px] p-8 transition-all"
+                Home
+              </Link>
+              <span className="text-neutral-300">/</span>
+              <Link
+                href="/blog"
+                className="transition-colors hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-[#c2410c]/40 focus-visible:ring-offset-2 focus-visible:outline-none"
               >
-                <div className="absolute top-0 right-0 h-24 w-24 bg-[#ff4500]/5 opacity-0 blur-3xl transition-opacity group-hover:opacity-100" />
-                <div className="relative z-10">
-                  <div className="mb-2">
-                    <span
-                      className={`inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-widest uppercase ${
-                        bucket.weight === "Highest Signal"
-                          ? "bg-green-500/10 text-green-700"
-                          : bucket.weight === "Strong Signal"
-                            ? "bg-blue-500/10 text-blue-700"
-                            : bucket.weight === "High Signal"
-                              ? "bg-[#ff4500]/10 text-[#ff4500]"
-                              : bucket.weight === "Signal Multiplier"
-                                ? "bg-purple-500/10 text-purple-700"
-                                : "bg-zinc-500/10 text-zinc-600"
-                      }`}
-                    >
-                      {bucket.weight}
-                    </span>
+                Blog
+              </Link>
+              <span className="text-neutral-300">/</span>
+              <span className="text-neutral-900">Signal Detection</span>
+            </div>
+
+            {/* Hero */}
+            <header className="mb-12">
+              <h1 className="font-display mb-8 text-3xl leading-[1.15] font-medium tracking-tight text-pretty text-neutral-900 sm:text-4xl md:text-5xl">
+                The {"\u201c"}I&apos;d Pay For This{"\u201d"} Test
+              </h1>
+              <em className="mb-5 block text-base font-medium text-neutral-500 sm:text-lg">
+                Spotting a real buying signal vs. someone just venting
+              </em>
+              <p className="max-w-3xl text-base leading-relaxed text-neutral-600">
+                Every SaaS founder has fallen for it. A Reddit thread with 300
+                upvotes, 80 comments full of people raging about the same
+                problem. You build the fix. Nobody buys. The difference between
+                a genuine buying signal and casual venting is subtle — but once
+                you learn to see it, you never miss it again.
+              </p>
+            </header>
+
+            {/* Stats Grid */}
+            <section className="mb-14 grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-8">
+              {statCards.map((stat) => (
+                <div
+                  key={stat.label}
+                  className="group relative overflow-hidden rounded-2xl border border-neutral-200 bg-white p-8 shadow-xs transition-all"
+                >
+                  <div className="absolute top-0 right-0 h-24 w-24 bg-[#c2410c]/5 opacity-0 blur-3xl transition-opacity group-hover:opacity-100" />
+                  <div className="relative z-10">
+                    <div className="mb-2 text-4xl font-medium text-neutral-900">
+                      {stat.value}
+                    </div>
+                    <div className="mb-1 font-mono text-[11px] font-medium tracking-[0.12em] text-neutral-500 uppercase">
+                      {stat.label}
+                    </div>
+                    <div className="text-[11px] font-medium text-neutral-500">
+                      {stat.sub}
+                    </div>
                   </div>
-                  <h3 className="mt-3 mb-3 text-lg font-black text-zinc-900">
-                    {bucket.title}
+                </div>
+              ))}
+            </section>
+
+            {/* The Core Problem */}
+            <section className="mb-16">
+              <h2 className="font-display mb-10 text-2xl leading-[1.15] font-medium tracking-tight text-pretty text-neutral-900 sm:text-3xl md:text-4xl">
+                Why most founders confuse noise for signal
+              </h2>
+              <div className="grid gap-8 md:grid-cols-2">
+                <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-xs sm:p-8">
+                  <h3 className="font-display mb-4 text-lg leading-snug font-medium text-pretty text-neutral-900 sm:text-xl">
+                    The venting trap
                   </h3>
-                  <p className="text-[15px] leading-relaxed font-medium text-zinc-500">
-                    {bucket.desc}
+                  <p className="text-base leading-relaxed text-neutral-600">
+                    When someone vents, they release emotional pressure. They
+                    feel better. They move on. Building a product for venters
+                    means you're solving a problem they've already emotionally
+                    discharged — the urgency is gone. By the time you ship,
+                    they've forgotten they were ever frustrated.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-xs sm:p-8">
+                  <h3 className="font-display mb-4 text-lg leading-snug font-medium text-pretty text-neutral-900 sm:text-xl">
+                    The buying signal is different
+                  </h3>
+                  <p className="text-base leading-relaxed text-neutral-600">
+                    A user with a genuine buying signal doesn&apos;t just
+                    complain — they act. They&apos;ve tried workarounds.
+                    They&apos;ve evaluated competitors. They mention budget.
+                    They&apos;re stuck in a loop of failed solutions, and
+                    they&apos;re actively hunting for the thing that breaks it.
+                    That person will pay. That person will churn less. That
+                    person is your ICP.
                   </p>
                 </div>
               </div>
-            ))}
-          </div>
-        </section>
+            </section>
 
-        {/* Common Traps */}
-        <section className="mb-32">
-          <h2 className="mb-10 text-3xl font-black text-zinc-900 md:text-4xl">
-            Four traps that trick even experienced founders
-          </h2>
-          <div className="grid gap-6 md:grid-cols-2">
-            {traps.map((trap, i) => (
-              <div key={i} className="glass-card rounded-[24px] p-8">
-                <div className="mb-3 flex items-center gap-3">
-                  <AlertTriangle className="h-5 w-5 text-amber-500" />
-                  <h3 className="text-lg font-black text-zinc-900">
-                    {trap.title}
-                  </h3>
-                </div>
-                <p className="text-[15px] leading-relaxed font-medium text-zinc-500">
-                  {trap.desc}
+            {/* Venting vs Signal Side-by-Side */}
+            <section className="mb-16">
+              <h2 className="font-display mb-12 text-2xl leading-[1.15] font-medium tracking-tight text-pretty text-neutral-900 sm:text-3xl md:text-4xl">
+                Venting vs. buying signal: the table test
+              </h2>
+              <div className="space-y-6">
+                {ventVsSignal.map((item, i) => (
+                  <div
+                    key={i}
+                    className={`rounded-xl p-8 transition-all ${
+                      item.type === "Buying Signal"
+                        ? "border border-green-500/10 bg-green-500/2"
+                        : "border border-red-500/10 bg-red-500/2"
+                    }`}
+                  >
+                    <div className="mb-4 flex items-center gap-3">
+                      {item.icon}
+                      <span
+                        className={`text-xs font-semibold tracking-[0.12em] uppercase ${item.type === "Buying Signal" ? "text-green-600" : "text-red-500"}`}
+                      >
+                        {item.type}
+                      </span>
+                    </div>
+                    <p className="mb-3 text-lg leading-relaxed text-neutral-800 italic">
+                      {item.example}
+                    </p>
+                    <p className="text-sm leading-relaxed text-neutral-600">
+                      <span className="font-medium text-neutral-700">Why:</span>{" "}
+                      {item.whyStrong || item.whyWeak}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* The Six Signal Buckets */}
+            <section className="mb-16">
+              <div className="mb-16 text-center">
+                <h2 className="font-display mb-6 text-2xl leading-[1.15] font-medium tracking-tight text-pretty text-neutral-900 sm:text-3xl md:text-4xl">
+                  The six buying-signal buckets
+                </h2>
+                <p className="mx-auto max-w-2xl text-base leading-relaxed text-neutral-600 sm:text-lg">
+                  Not all signals are equal. Here&apos;s how we rank them at
+                  ThreddIQ — and how you can apply the same framework manually.
                 </p>
               </div>
-            ))}
-          </div>
-        </section>
 
-        {/* The Manual Method */}
-        <section className="glass-card mb-32 rounded-[48px] p-12 md:p-20">
-          <h2 className="mb-8 text-3xl font-black text-zinc-900 md:text-4xl">
-            How to apply the &ldquo;I&apos;d Pay For This&rdquo; test manually
-          </h2>
-          <p className="mb-10 text-lg leading-relaxed font-medium text-zinc-500 md:text-xl">
-            Before automated tools existed, the best founders used a simple
-            mental framework. Here&apos;s the three-question filter:
-          </p>
-          <div className="mb-10 grid gap-6 md:grid-cols-3">
-            <div className="rounded-[24px] border border-black/10 p-8 text-center">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[#ff4500]/10">
-                <DollarSign className="h-6 w-6 text-[#ff4500]" />
+              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {buckets.map((bucket, i) => (
+                  <div
+                    key={i}
+                    className="group relative overflow-hidden rounded-2xl border border-neutral-200 bg-white p-8 shadow-xs transition-all"
+                  >
+                    <div className="absolute top-0 right-0 h-24 w-24 bg-[#c2410c]/5 opacity-0 blur-3xl transition-opacity group-hover:opacity-100" />
+                    <div className="relative z-10">
+                      <div className="mb-2">
+                        <span
+                          className={`inline-block rounded-full px-3 py-1 font-mono text-[10px] font-medium tracking-[0.08em] uppercase ${
+                            bucket.weight === "Highest Signal"
+                              ? "bg-green-500/10 text-green-700"
+                              : bucket.weight === "Strong Signal"
+                                ? "bg-blue-500/10 text-blue-700"
+                                : bucket.weight === "High Signal"
+                                  ? "bg-[#c2410c]/10 text-[#c2410c]"
+                                  : bucket.weight === "Signal Multiplier"
+                                    ? "bg-purple-500/10 text-purple-700"
+                                    : "bg-neutral-500/10 text-neutral-600"
+                          }`}
+                        >
+                          {bucket.weight}
+                        </span>
+                      </div>
+                      <h3 className="font-display mt-3 mb-3 text-lg leading-snug font-medium text-pretty text-neutral-900 sm:text-xl">
+                        {bucket.title}
+                      </h3>
+                      <p className="text-sm leading-relaxed text-neutral-600">
+                        {bucket.desc}
+                      </p>
+                    </div>
+                  </div>
+                ))}
               </div>
-              <h3 className="mb-2 text-lg font-black text-zinc-900">
-                1. Did they mention money?
-              </h3>
-              <p className="text-sm leading-relaxed font-medium text-zinc-500">
-                If yes, it&apos;s already in the top 12% of all signals. Budget
-                mentions are the single strongest predictor of purchase intent.
-              </p>
-            </div>
-            <div className="rounded-[24px] border border-black/10 p-8 text-center">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[#ff4500]/10">
-                <Filter className="h-6 w-6 text-[#ff4500]" />
-              </div>
-              <h3 className="mb-2 text-lg font-black text-zinc-900">
-                2. Have they tried alternatives?
-              </h3>
-              <p className="text-sm leading-relaxed font-medium text-zinc-500">
-                Workaround + competitor awareness = qualified lead. They&apos;ve
-                done the research. They know what they don&apos;t want.
-              </p>
-            </div>
-            <div className="rounded-[24px] border border-black/10 p-8 text-center">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[#ff4500]/10">
-                <Target className="h-6 w-6 text-[#ff4500]" />
-              </div>
-              <h3 className="mb-2 text-lg font-black text-zinc-900">
-                3. Is the pain recurring?
-              </h3>
-              <p className="text-sm leading-relaxed font-medium text-zinc-500">
-                A one-time complaint is noise. The same frustration across 5+
-                threads in 3 different subreddits is a market.
-              </p>
-            </div>
-          </div>
-        </section>
+            </section>
 
-        {/* Quote */}
-        <section className="glass-card mb-32 rounded-r-[32px] border-l-4 border-[#ff4500] px-10 py-12">
-          <blockquote className="text-3xl leading-tight font-black text-zinc-900 italic md:text-4xl">
-            &ldquo;The single biggest mistake I see founders make is treating
-            every complaint as a product opportunity. The question isn&apos;t
-            &apos;Is this problem real?&apos; &mdash; it&apos;s &apos;Is this
-            problem worth paying for?&apos; Those are two very different
-            things.&rdquo;
-          </blockquote>
-          <div className="mt-6 text-sm font-bold text-zinc-500">
-            ThreddIQ internal analysis of 24,000+ Reddit signals
-          </div>
-        </section>
+            {/* Common Traps */}
+            <section className="mb-16">
+              <h2 className="font-display mb-10 text-2xl leading-[1.15] font-medium tracking-tight text-pretty text-neutral-900 sm:text-3xl md:text-4xl">
+                Four traps that trick even experienced founders
+              </h2>
+              <div className="grid gap-6 md:grid-cols-2">
+                {traps.map((trap, i) => (
+                  <div
+                    key={i}
+                    className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-xs"
+                  >
+                    <div className="mb-3 flex items-center gap-3">
+                      <AlertTriangle className="h-5 w-5 text-amber-500" />
+                      <h3 className="font-display text-lg leading-snug font-medium text-pretty text-neutral-900 sm:text-xl">
+                        {trap.title}
+                      </h3>
+                    </div>
+                    <p className="text-sm leading-relaxed text-neutral-600">
+                      {trap.desc}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
 
-        {/* What ThreddIQ automates */}
-        <section className="mb-32">
-          <h2 className="mb-10 text-3xl font-black text-zinc-900 md:text-4xl">
-            This is exactly what ThreddIQ automates
-          </h2>
-          <div className="grid gap-8 md:grid-cols-2">
-            <div className="glass-card rounded-[32px] p-10">
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#ff4500]/20 bg-[#ff4500]/5">
-                <Search className="h-6 w-6 text-[#ff4500]" />
-              </div>
-              <h3 className="mb-3 text-xl font-black text-zinc-900">
-                Auto-detect buying signals
-              </h3>
-              <p className="text-lg leading-relaxed font-medium text-zinc-500">
-                Our pipeline scans every post for budget mentions, workaround
-                descriptions, competitor name-drops, and urgency language. What
-                takes you 30 minutes per thread takes us under a second.
+            {/* The Manual Method */}
+            <section className="mb-16 rounded-2xl border border-neutral-200 bg-white p-6 shadow-xs sm:p-10">
+              <h2 className="font-display mb-8 text-2xl leading-[1.15] font-medium tracking-tight text-pretty text-neutral-900 sm:text-3xl md:text-4xl">
+                How to apply the &ldquo;I&apos;d Pay For This&rdquo; test
+                manually
+              </h2>
+              <p className="mb-10 text-base leading-relaxed text-neutral-600 sm:text-lg">
+                Before automated tools existed, the best founders used a simple
+                mental framework. Here&apos;s the three-question filter:
               </p>
-            </div>
-            <div className="glass-card rounded-[32px] p-10">
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#ff4500]/20 bg-[#ff4500]/5">
-                <Filter className="h-6 w-6 text-[#ff4500]" />
+              <div className="mb-10 grid gap-6 md:grid-cols-3">
+                <div className="rounded-xl border border-neutral-200 p-8 text-center">
+                  <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[#c2410c]/10">
+                    <DollarSign className="h-6 w-6 text-[#c2410c]" />
+                  </div>
+                  <h3 className="font-display mb-2 text-lg leading-snug font-medium text-pretty text-neutral-900 sm:text-xl">
+                    1. Did they mention money?
+                  </h3>
+                  <p className="text-sm leading-relaxed text-neutral-600">
+                    If yes, it&apos;s already in the top 12% of all signals.
+                    Budget mentions are the single strongest predictor of
+                    purchase intent.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-neutral-200 p-8 text-center">
+                  <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[#c2410c]/10">
+                    <Filter className="h-6 w-6 text-[#c2410c]" />
+                  </div>
+                  <h3 className="font-display mb-2 text-lg leading-snug font-medium text-pretty text-neutral-900 sm:text-xl">
+                    2. Have they tried alternatives?
+                  </h3>
+                  <p className="text-sm leading-relaxed text-neutral-600">
+                    Workaround + competitor awareness = qualified lead.
+                    They&apos;ve done the research. They know what they
+                    don&apos;t want.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-neutral-200 p-8 text-center">
+                  <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[#c2410c]/10">
+                    <Target className="h-6 w-6 text-[#c2410c]" />
+                  </div>
+                  <h3 className="font-display mb-2 text-lg leading-snug font-medium text-pretty text-neutral-900 sm:text-xl">
+                    3. Is the pain recurring?
+                  </h3>
+                  <p className="text-sm leading-relaxed text-neutral-600">
+                    A one-time complaint is noise. The same frustration across
+                    5+ threads in 3 different subreddits is a market.
+                  </p>
+                </div>
               </div>
-              <h3 className="mb-3 text-xl font-black text-zinc-900">
-                Filter out the noise
-              </h3>
-              <p className="text-lg leading-relaxed font-medium text-zinc-500">
-                We classify every signal across the six buckets above — and
-                separate venting from genuine intent automatically. You see only
-                the threads where people are ready to buy.
-              </p>
-            </div>
-            <div className="glass-card rounded-[32px] p-10">
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#ff4500]/20 bg-[#ff4500]/5">
-                <TrendingUp className="h-6 w-6 text-[#ff4500]" />
-              </div>
-              <h3 className="mb-3 text-xl font-black text-zinc-900">
-                Score and rank opportunities
-              </h3>
-              <p className="text-lg leading-relaxed font-medium text-zinc-500">
-                Every pain point gets a composite score based on signal
-                strength, frequency, recency, and subreddit authority. You
-                don&apos;t guess which idea to pursue — the data tells you.
-              </p>
-            </div>
-            <div className="glass-card rounded-[32px] p-10">
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#ff4500]/20 bg-[#ff4500]/5">
-                <Users className="h-6 w-6 text-[#ff4500]" />
-              </div>
-              <h3 className="mb-3 text-xl font-black text-zinc-900">
-                Surface early adopters
-              </h3>
-              <p className="text-lg leading-relaxed font-medium text-zinc-500">
-                Users who mention budget and alternatives aren&apos;t just
-                signals — they&apos;re your first customers. We surface the
-                posts, the context, and the exact quote so you can engage
-                directly.
-              </p>
-            </div>
-          </div>
-        </section>
+            </section>
 
-        {/* Conclusion */}
-        <section className="mb-32 border-t border-black/10 py-16 text-center">
-          <p className="mx-auto max-w-2xl text-xl leading-relaxed font-medium text-zinc-500 italic md:text-2xl">
-            The difference between a successful SaaS and a ghost town often
-            comes down to one thing: knowing when a complaint is an opportunity
-            and when it&apos;s just noise. The &ldquo;I&apos;d Pay For
-            This&rdquo; test is the filter that separates the two. Learn to
-            apply it, and you&apos;ll stop building for venters and start
-            building for buyers.
-          </p>
-          <div className="mt-12 text-xs font-bold tracking-widest text-zinc-500 uppercase">
-            Data sourced from ThreddIQ's Reddit intelligence engine. 24,000+
-            signals analyzed across 1,400+ subreddits.
-          </div>
-        </section>
+            {/* Quote */}
+            <section className="mb-16 rounded-2xl border border-l-4 border-neutral-200 border-l-[#c2410c] bg-white px-6 py-8 sm:px-10 sm:py-10">
+              <blockquote className="font-display text-lg leading-relaxed font-medium text-neutral-900 sm:text-xl">
+                &ldquo;The single biggest mistake I see founders make is
+                treating every complaint as a product opportunity. The question
+                isn&apos;t &apos;Is this problem real?&apos; &mdash; it&apos;s
+                &apos;Is this problem worth paying for?&apos; Those are two very
+                different things.&rdquo;
+              </blockquote>
+              <div className="mt-6 text-sm font-medium text-neutral-500">
+                Based on ThreddIQ&apos;s buying-signal scoring framework
+              </div>
+            </section>
 
-        {/* CTA */}
-        <div className="glass-card relative mt-24 flex flex-col items-center overflow-hidden rounded-[48px] p-16">
-          <div className="absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-[#ff4500]/50 to-transparent opacity-50" />
-          <div className="mb-10 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#ff4500]/30 bg-[#ff4500]/10">
-            <Search className="h-8 w-8 text-[#ff4500]" />
+            {/* What ThreddIQ automates */}
+            <section className="mb-16">
+              <h2 className="font-display mb-10 text-2xl leading-[1.15] font-medium tracking-tight text-pretty text-neutral-900 sm:text-3xl md:text-4xl">
+                This is exactly what ThreddIQ automates
+              </h2>
+              <div className="grid gap-8 md:grid-cols-2">
+                <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-xs sm:p-8">
+                  <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#c2410c]/20 bg-[#c2410c]/5">
+                    <Search className="h-6 w-6 text-[#c2410c]" />
+                  </div>
+                  <h3 className="font-display mb-3 text-lg leading-snug font-medium text-pretty text-neutral-900 sm:text-xl">
+                    Auto-detect buying signals
+                  </h3>
+                  <p className="text-base leading-relaxed text-neutral-600">
+                    Our pipeline scans every post for budget mentions,
+                    workaround descriptions, competitor name-drops, and urgency
+                    language. What takes you 30 minutes per thread takes us
+                    under a second.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-xs sm:p-8">
+                  <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#c2410c]/20 bg-[#c2410c]/5">
+                    <Filter className="h-6 w-6 text-[#c2410c]" />
+                  </div>
+                  <h3 className="font-display mb-3 text-lg leading-snug font-medium text-pretty text-neutral-900 sm:text-xl">
+                    Filter out the noise
+                  </h3>
+                  <p className="text-base leading-relaxed text-neutral-600">
+                    We classify every signal across the six buckets above — and
+                    separate venting from genuine intent automatically. You see
+                    only the threads where people are ready to buy.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-xs sm:p-8">
+                  <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#c2410c]/20 bg-[#c2410c]/5">
+                    <TrendingUp className="h-6 w-6 text-[#c2410c]" />
+                  </div>
+                  <h3 className="font-display mb-3 text-lg leading-snug font-medium text-pretty text-neutral-900 sm:text-xl">
+                    Score and rank opportunities
+                  </h3>
+                  <p className="text-base leading-relaxed text-neutral-600">
+                    Every pain point gets a composite score based on signal
+                    strength, frequency, recency, and subreddit authority. You
+                    don&apos;t guess which idea to pursue — the data tells you.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-xs sm:p-8">
+                  <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#c2410c]/20 bg-[#c2410c]/5">
+                    <Users className="h-6 w-6 text-[#c2410c]" />
+                  </div>
+                  <h3 className="font-display mb-3 text-lg leading-snug font-medium text-pretty text-neutral-900 sm:text-xl">
+                    Surface early adopters
+                  </h3>
+                  <p className="text-base leading-relaxed text-neutral-600">
+                    Users who mention budget and alternatives aren&apos;t just
+                    signals — they&apos;re your first customers. We surface the
+                    posts, the context, and the exact quote so you can engage
+                    directly.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* Conclusion */}
+            <section className="mb-16 border-t border-neutral-200 py-16 text-center">
+              <p className="mx-auto max-w-2xl text-base leading-relaxed text-neutral-600 italic">
+                The difference between a successful SaaS and a ghost town often
+                comes down to one thing: knowing when a complaint is an
+                opportunity and when it&apos;s just noise. The &ldquo;I&apos;d
+                Pay For This&rdquo; test is the filter that separates the two.
+                Learn to apply it, and you&apos;ll stop building for venters and
+                start building for buyers.
+              </p>
+              <div className="mt-12 text-xs font-medium tracking-[0.12em] text-neutral-500 uppercase">
+                {hasLiveCounts
+                  ? `Data sourced from ThreddIQ's Reddit intelligence engine. Current database: ${stats.painPoints.toLocaleString("en-US")} pain points across ${stats.subreddits.toLocaleString("en-US")} subreddits.`
+                  : "Data sourced from ThreddIQ's Reddit intelligence engine."}
+              </div>
+            </section>
+
+            {/* CTA */}
+            <div className="relative mt-16 flex flex-col items-center overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50 px-6 py-12 text-center sm:px-12 sm:py-16">
+              <div className="absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-[#c2410c]/50 to-transparent opacity-50" />
+              <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl border border-orange-100 bg-orange-50">
+                <Search className="h-5 w-5 text-[#c2410c]" />
+              </div>
+              <h2 className="font-display mb-6 text-center text-2xl leading-[1.15] font-medium tracking-tight text-pretty text-neutral-900 sm:text-3xl md:text-4xl">
+                Stop guessing. Start{" "}
+                <span className="text-[#c2410c]">scoring</span>.
+              </h2>
+              <p className="mb-8 max-w-xl text-center text-base leading-relaxed text-neutral-600">
+                ThreddIQ automatically applies the &ldquo;I&apos;d Pay For
+                This&rdquo; test to every Reddit post in your niche. You get a
+                ranked list of real buying signals — venting filtered out.
+              </p>
+              <div className="flex flex-col gap-4 sm:flex-row">
+                <Link href="/sign-up" className={cn(primaryBtn, "h-10")}>
+                  Get Started Now <ArrowRight className="size-4" />
+                </Link>
+              </div>
+            </div>
           </div>
-          <h2 className="mb-6 text-center text-3xl font-extrabold text-zinc-900 md:text-5xl">
-            Stop guessing. Start <span className="text-[#ff4500]">scoring</span>
-            .
-          </h2>
-          <p className="mb-12 max-w-2xl text-center text-xl leading-relaxed font-medium text-zinc-500">
-            ThreddIQ automatically applies the &ldquo;I&apos;d Pay For
-            This&rdquo; test to every Reddit post in your niche. You get a
-            ranked list of real buying signals — venting filtered out.
-          </p>
-          <div className="flex flex-col gap-4 sm:flex-row">
-            <Button
-              asChild
-              size="lg"
-              className="rounded-2xl bg-linear-to-b from-[#ff5100] to-[#e63e00] px-12 py-7 text-xl font-black text-white shadow-xl shadow-[#ff4500]/20 transition-all hover:from-[#ff621a] hover:to-[#ff4500]"
-            >
-              <Link href="/sign-up">
-                Get Started Now <ArrowRight className="ml-2 h-5 w-5" />
-              </Link>
-            </Button>
-          </div>
-        </div>
+        </GridSection>
       </main>
 
+      <NewsletterSignup source="blog" />
       <Footer />
     </div>
   );

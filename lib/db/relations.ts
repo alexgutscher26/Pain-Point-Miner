@@ -1,6 +1,7 @@
 import { relations } from "drizzle-orm/relations";
 import {
   account,
+  apiKey,
   keywordStat,
   painPoint,
   painPointCluster,
@@ -25,6 +26,7 @@ export const userRelations = relations(user, ({ many }) => ({
   workspaces: many(workspace),
   workspaceMembers: many(workspaceMember),
   userPreferences: many(userPreferences),
+  apiKeys: many(apiKey),
   scrapers: many(scraper),
   keywordStats: many(keywordStat),
   painPoints: many(painPoint),
@@ -36,6 +38,13 @@ export const userRelations = relations(user, ({ many }) => ({
 export const accountRelations = relations(account, ({ one }) => ({
   user: one(user, {
     fields: [account.userId],
+    references: [user.id],
+  }),
+}));
+
+export const apiKeyRelations = relations(apiKey, ({ one }) => ({
+  user: one(user, {
+    fields: [apiKey.userId],
     references: [user.id],
   }),
 }));

@@ -5,6 +5,7 @@ import {
 } from "@/lib/budget-signals";
 import type { MiningDepth } from "@/lib/mining-presets";
 import { str } from "@/lib/env";
+import { logger } from "@/lib/logger";
 
 // ---------------------------------------------------------------------------
 // Model catalogue
@@ -157,7 +158,13 @@ export async function logAiUsage({
       createdAt: new Date(),
     });
   } catch (err) {
-    console.error("[logAiUsage] Failed to record AI usage:", err);
+    logger.error(
+      {
+        event: "ai.usage_log_failed",
+        error: err instanceof Error ? err.message : String(err),
+      },
+      "Failed to record AI usage",
+    );
   }
 }
 
@@ -179,13 +186,15 @@ export interface ExtractionOptions {
   promptVersion?: "v1" | "v2" | string;
   enableAbTest?: boolean;
   stream?: boolean;
+  /**
+   * When true, throw instead of falling back to local heuristics. Used by the
+   * mining pipeline so failed AI calls can be retried and dead-lettered.
+   */
+  throwOnFailure?: boolean;
 }
 
 export type WillingnessToPaySignal =
-  | "free_only"
-  | "paid_signal"
-  | "explicit_budget"
-  | "unknown";
+  "free_only" | "paid_signal" | "explicit_budget" | "unknown";
 
 export interface PainPointData {
   title: string;
@@ -204,10 +213,7 @@ export interface PainPointData {
   triedSolutions: string[];
   sentiment: "frustrated" | "curious" | "desperate" | "neutral" | "angry";
   difficulty:
-    | "weekend_project"
-    | "side_project"
-    | "startup_mvp"
-    | "vc_scale_moat";
+    "weekend_project" | "side_project" | "startup_mvp" | "vc_scale_moat";
   url: string;
   author: string;
   subreddit: string;
@@ -645,8 +651,7 @@ ${customPatternsSection ? `${customPatternsSection}\n\n` : ""}Instructions:
   try {
     let rawContent = "";
     let usageData:
-      | { prompt_tokens?: number; completion_tokens?: number }
-      | undefined;
+      { prompt_tokens?: number; completion_tokens?: number } | undefined;
     let activeModel: string | AiModelId = model;
     const modelChain = getFallbackModelChain(model);
 
@@ -701,14 +706,23 @@ ${customPatternsSection ? `${customPatternsSection}\n\n` : ""}Instructions:
             }
           }
         } else {
-          console.warn(
-            `[AI] Model ${candidateModel} failed with status ${response.status}. Retrying with next in fallback chain...`,
+          logger.warn(
+            {
+              event: "ai.model_failed",
+              model: candidateModel,
+              status: response.status,
+            },
+            "Model failed; trying next fallback",
           );
         }
       } catch (reqErr) {
-        console.warn(
-          `[AI] Model ${candidateModel} request error. Retrying with next in fallback chain...`,
-          reqErr,
+        logger.warn(
+          {
+            event: "ai.model_request_error",
+            model: candidateModel,
+            error: reqErr instanceof Error ? reqErr.message : String(reqErr),
+          },
+          "Model request error; trying next fallback",
         );
       }
     }
@@ -771,10 +785,7 @@ ${customPatternsSection ? `${customPatternsSection}\n\n` : ""}Instructions:
       triedSolutions?: string[];
       sentiment: "frustrated" | "curious" | "desperate" | "neutral" | "angry";
       difficulty:
-        | "weekend_project"
-        | "side_project"
-        | "startup_mvp"
-        | "vc_scale_moat";
+        "weekend_project" | "side_project" | "startup_mvp" | "vc_scale_moat";
     }
 
     const rawPainPoints: RawPainPoint[] = Array.isArray(parsed)
@@ -800,11 +811,11 @@ ${customPatternsSection ? `${customPatternsSection}\n\n` : ""}Instructions:
 
         const competingProducts = Array.isArray(pp.competingProducts)
           ? pp.competingProducts
-            .filter(
-              (p): p is string =>
-                typeof p === "string" && p.trim().length > 0,
-            )
-            .map((p) => p.trim())
+              .filter(
+                (p): p is string =>
+                  typeof p === "string" && p.trim().length > 0,
+              )
+              .map((p) => p.trim())
           : [];
 
         const rawWtp =
@@ -859,13 +870,29 @@ ${customPatternsSection ? `${customPatternsSection}\n\n` : ""}Instructions:
         (pp) => (pp.confidenceScore ?? 0.7) >= MIN_AI_CONFIDENCE_SCORE,
       ) as PainPointData[];
   } catch (error) {
+    if (options?.throwOnFailure) {
+      throw error;
+    }
     if (process.env.NODE_ENV === "test") {
-      console.error("Error in AI extraction:", error);
+      logger.error(
+        {
+          event: "ai.extraction_failed",
+          error:
+            error instanceof Error
+              ? { name: error.name, message: error.message }
+              : { message: String(error) },
+        },
+        "Error in AI extraction",
+      );
       return [];
     }
 
-    console.warn(
-      "[AI] OpenRouter API rate limit or credit ceiling reached. Using local heuristic NLP extraction...",
+    logger.warn(
+      {
+        event: "ai.local_fallback",
+        error: error instanceof Error ? error.message : String(error),
+      },
+      "OpenRouter unavailable; using local heuristic extraction",
     );
     return extractPainPointsLocally(post);
   }
@@ -1010,8 +1037,7 @@ ${topComments || "  (no comments)"}`;
   try {
     let rawContent = "";
     let usageData:
-      | { prompt_tokens?: number; completion_tokens?: number }
-      | undefined;
+      { prompt_tokens?: number; completion_tokens?: number } | undefined;
     let activeModel: string | AiModelId = model;
     const modelChain = getFallbackModelChain(model);
 
@@ -1066,14 +1092,23 @@ ${topComments || "  (no comments)"}`;
             }
           }
         } else {
-          console.warn(
-            `[AI Batch] Model ${candidateModel} failed with status ${response.status}. Retrying with next in fallback chain...`,
+          logger.warn(
+            {
+              event: "ai.batch_model_failed",
+              model: candidateModel,
+              status: response.status,
+            },
+            "Batch model failed; trying next fallback",
           );
         }
       } catch (reqErr) {
-        console.warn(
-          `[AI Batch] Model ${candidateModel} request error. Retrying with next in fallback chain...`,
-          reqErr,
+        logger.warn(
+          {
+            event: "ai.batch_model_request_error",
+            model: candidateModel,
+            error: reqErr instanceof Error ? reqErr.message : String(reqErr),
+          },
+          "Batch model request error; trying next fallback",
         );
       }
     }
@@ -1130,10 +1165,7 @@ ${topComments || "  (no comments)"}`;
       triedSolutions?: string[];
       sentiment?: "frustrated" | "curious" | "desperate" | "neutral" | "angry";
       difficulty?:
-        | "weekend_project"
-        | "side_project"
-        | "startup_mvp"
-        | "vc_scale_moat";
+        "weekend_project" | "side_project" | "startup_mvp" | "vc_scale_moat";
     }
 
     interface RawPainPoint {
@@ -1154,10 +1186,7 @@ ${topComments || "  (no comments)"}`;
       triedSolutions?: string[];
       sentiment?: "frustrated" | "curious" | "desperate" | "neutral" | "angry";
       difficulty?:
-        | "weekend_project"
-        | "side_project"
-        | "startup_mvp"
-        | "vc_scale_moat";
+        "weekend_project" | "side_project" | "startup_mvp" | "vc_scale_moat";
     }
 
     // Parse extractions array or fallback formats
@@ -1204,11 +1233,11 @@ ${topComments || "  (no comments)"}`;
 
         const competingProducts = Array.isArray(pp.competingProducts)
           ? pp.competingProducts
-            .filter(
-              (p: unknown): p is string =>
-                typeof p === "string" && p.trim().length > 0,
-            )
-            .map((p: string) => p.trim())
+              .filter(
+                (p: unknown): p is string =>
+                  typeof p === "string" && p.trim().length > 0,
+              )
+              .map((p: string) => p.trim())
           : [];
 
         const rawWtp =
@@ -1268,8 +1297,17 @@ ${topComments || "  (no comments)"}`;
 
     return allExtracted;
   } catch (err) {
+    if (options?.throwOnFailure) {
+      throw err;
+    }
     if (process.env.NODE_ENV === "test") {
-      console.error("Batch AI extraction fallback triggered:", err);
+      logger.error(
+        {
+          event: "ai.batch_fallback",
+          error: err instanceof Error ? err.message : String(err),
+        },
+        "Batch AI extraction fallback triggered",
+      );
     }
     // Gracefully fallback to individual extractions
     const fallbackResults = await Promise.all(
@@ -1513,7 +1551,14 @@ Return ONLY valid JSON:
       category: parsed.category || null,
     };
   } catch (err) {
-    console.error(`AI metadata resolution failed for ${name}:`, err);
+    logger.error(
+      {
+        event: "ai.metadata_resolution_failed",
+        model: name,
+        error: err instanceof Error ? err.message : String(err),
+      },
+      "AI metadata resolution failed",
+    );
     return { description: null, url: null, category: null };
   }
 }

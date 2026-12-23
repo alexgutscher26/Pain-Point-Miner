@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { db } from "@/lib/db";
 import {
+  savedReply,
   scraper,
   scraperRun,
   workspace,
@@ -27,6 +28,11 @@ import { getTimeWindowLabel, normalizeTimeWindow } from "@/lib/time-window";
 import { getModelForDepth, AI_MODEL_LABELS } from "@/lib/ai";
 import type { MiningDepth } from "@/lib/mining-presets";
 import { isDemoReportId, getDemoReport } from "@/lib/demo-data";
+import { normalizeRunStatus } from "@/lib/run-status";
+import {
+  isScanCreditRefunded,
+  normalizeCommunityEvidence,
+} from "@/lib/empty-scan-recovery";
 
 const reportParamsSchema = z.object({
   id: z.string().trim().min(1, "Invalid report id"),
@@ -185,7 +191,7 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const authContext = await requireApiContext(req);
+  const authContext = await requireApiContext(req, { allowApiKey: true });
   if (!authContext.ok) {
     return authContext.response;
   }
@@ -405,6 +411,41 @@ export async function GET(
 
     const painPoints = currentScraper.painPoints as unknown as DBPainPoint[];
 
+    // Match the stale-run rule used by the status and stream routes so a stuck
+    // scan is not shown as running forever.
+    const STALE_RUN_THRESHOLD_MS = 30 * 60 * 1_000;
+    const rawRunStatus = normalizeRunStatus(latestRun?.status);
+    const isNonTerminalRun =
+      rawRunStatus !== "completed" &&
+      rawRunStatus !== "failed" &&
+      rawRunStatus !== "canceled";
+    const runAgeMs = latestRun?.startedAt
+      ? Date.now() - new Date(latestRun.startedAt).getTime()
+      : 0;
+    const effectiveRunStatus =
+      isNonTerminalRun && runAgeMs > STALE_RUN_THRESHOLD_MS
+        ? "failed"
+        : rawRunStatus;
+
+    const latestRunId = latestRun?.id;
+    const communityEvidence =
+      painPoints.length === 0 && latestRunId
+        ? normalizeCommunityEvidence(
+            await db
+              .select({
+                id: savedReply.id,
+                body: savedReply.body,
+                subreddit: savedReply.subreddit,
+                score: savedReply.score,
+                permalink: savedReply.permalink,
+              })
+              .from(savedReply)
+              .where(eq(savedReply.runId, latestRunId))
+              .orderBy(desc(savedReply.score))
+              .limit(10),
+          )
+        : [];
+
     const trendHistoryRows = await db.query.scraper.findMany({
       where: and(eq(scraper.userId, userId), isNull(scraper.deletedAt)),
       orderBy: [desc(scraper.createdAt)],
@@ -533,6 +574,21 @@ export async function GET(
       timeWindowLabel: getTimeWindowLabel(
         normalizeTimeWindow(currentScraper.timeWindow),
       ),
+      scanDiagnostics: {
+        keyword: currentScraper.keywords?.[0] || "",
+        subreddits: currentScraper.subreddits ?? [],
+        status: effectiveRunStatus,
+        postsFetched: latestRun?.postsFetched ?? 0,
+        postsMatched: latestRun?.postsMatched ?? 0,
+        postsSkipped: latestRun?.postsSkipped ?? 0,
+        commentsFetched: latestRun?.commentsFetched ?? 0,
+        creditRefunded: isScanCreditRefunded({
+          status: effectiveRunStatus,
+          newPainPoints: latestRun?.newPainPoints,
+          cost: latestRun?.cost,
+        }),
+      },
+      communityEvidence,
       trend: trendInsight
         ? entitlements.hasTrendDetection
           ? {
@@ -720,7 +776,7 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const authContext = await requireApiContext(req);
+  const authContext = await requireApiContext(req, { allowApiKey: true });
   if (!authContext.ok) {
     return authContext.response;
   }

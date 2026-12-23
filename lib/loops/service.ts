@@ -1,4 +1,9 @@
+import { logger } from "@/lib/logger";
 import { loops } from "./client";
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 /**
  * Syncs a user to the Loops audience.
@@ -21,10 +26,14 @@ export async function syncUserToLoops(
     });
 
     if (!response.success) {
-      console.error("[Loops] Failed to sync user to Loops:", response);
+      logger.error(
+        { event: "loops.sync_user_failed", email, response },
+        "Failed to sync user to Loops",
+      );
     } else {
-      console.log(
-        `[Loops] Successfully synced user to Loops audience: ${email}`,
+      logger.info(
+        { event: "loops.sync_user_succeeded", email },
+        "Synced user to Loops audience",
       );
     }
   } catch (error: any) {
@@ -32,12 +41,67 @@ export async function syncUserToLoops(
       error?.statusCode === 409 ||
       error?.json?.message?.includes("already in your audience")
     ) {
-      console.log(
-        `[Loops] User ${email} is already in your audience. Sync complete.`,
+      logger.info(
+        { event: "loops.sync_user_exists", email },
+        "User is already in the Loops audience",
       );
       return;
     }
-    console.error("[Loops] Error syncing user to Loops:", error);
+    logger.error(
+      { event: "loops.sync_user_error", email, error: errorMessage(error) },
+      "Error syncing user to Loops",
+    );
+  }
+}
+
+/**
+ * Adds or updates a public newsletter subscriber in the Loops audience.
+ */
+export async function subscribeToLoopsNewsletter(
+  email: string,
+  source: string,
+): Promise<boolean> {
+  if (!process.env.LOOPS_API_KEY) {
+    logger.error(
+      { event: "loops.newsletter_misconfigured", source },
+      "Cannot subscribe newsletter contact: LOOPS_API_KEY is missing",
+    );
+    return false;
+  }
+
+  try {
+    const response = await loops.updateContact({
+      email,
+      properties: {
+        source: `Website newsletter (${source})`,
+        userGroup: "Newsletter",
+        subscribed: true,
+      },
+    });
+
+    if (!response.success) {
+      logger.error(
+        { event: "loops.newsletter_sync_failed", source, response },
+        "Failed to sync newsletter contact",
+      );
+      return false;
+    }
+
+    logger.info(
+      { event: "loops.newsletter_synced", source },
+      "Newsletter contact synced",
+    );
+    return true;
+  } catch (error) {
+    logger.error(
+      {
+        event: "loops.newsletter_sync_error",
+        source,
+        error: errorMessage(error),
+      },
+      "Error syncing newsletter contact",
+    );
+    return false;
   }
 }
 
@@ -49,9 +113,15 @@ export async function sendLoopsEvent(
   eventName: string,
   properties: Record<string, string | number | boolean> = {},
 ) {
-  console.log(`[Loops] Sending event ${eventName} to ${email}...`);
+  logger.info(
+    { event: "loops.event_sending", eventName, email },
+    "Sending Loops event",
+  );
   if (!process.env.LOOPS_API_KEY) {
-    console.warn("[Loops] LOOPS_API_KEY is missing!");
+    logger.warn(
+      { event: "loops.misconfigured", eventName },
+      "LOOPS_API_KEY is missing",
+    );
     return;
   }
 
@@ -63,12 +133,26 @@ export async function sendLoopsEvent(
     });
 
     if (!response.success) {
-      console.error(`[Loops] Failed to send event (${eventName}):`, response);
+      logger.error(
+        { event: "loops.event_failed", eventName, email, response },
+        "Failed to send Loops event",
+      );
     } else {
-      console.log(`[Loops] Successfully sent event (${eventName}) to ${email}`);
+      logger.info(
+        { event: "loops.event_sent", eventName, email },
+        "Sent Loops event",
+      );
     }
   } catch (error) {
-    console.error(`[Loops] Error sending event (${eventName}):`, error);
+    logger.error(
+      {
+        event: "loops.event_error",
+        eventName,
+        email,
+        error: errorMessage(error),
+      },
+      "Error sending Loops event",
+    );
   }
 }
 
@@ -121,19 +205,24 @@ export async function sendWelcomeEmailProgrammatically(
     });
 
     if (!response.success) {
-      console.error(
-        "[Loops] Failed to send welcome email programmatically:",
-        response,
+      logger.error(
+        { event: "loops.welcome_email_failed", email, response },
+        "Failed to send welcome email programmatically",
       );
     } else {
-      console.log(
-        `[Loops] Successfully sent programmatic welcome email to ${email}`,
+      logger.info(
+        { event: "loops.welcome_email_sent", email },
+        "Sent programmatic welcome email",
       );
     }
   } catch (error) {
-    console.error(
-      "[Loops] Error sending welcome email programmatically:",
-      error,
+    logger.error(
+      {
+        event: "loops.welcome_email_error",
+        email,
+        error: errorMessage(error),
+      },
+      "Error sending welcome email programmatically",
     );
   }
 }
@@ -173,12 +262,25 @@ export async function sendReportReadyEmailProgrammatically(
     });
 
     if (!response.success) {
-      console.error("[Loops] Failed to send report ready email:", response);
+      logger.error(
+        { event: "loops.report_ready_email_failed", email, response },
+        "Failed to send report ready email",
+      );
     } else {
-      console.log(`[Loops] Successfully sent report ready email to ${email}`);
+      logger.info(
+        { event: "loops.report_ready_email_sent", email },
+        "Sent report ready email",
+      );
     }
   } catch (error) {
-    console.error("[Loops] Error sending report ready email:", error);
+    logger.error(
+      {
+        event: "loops.report_ready_email_error",
+        email,
+        error: errorMessage(error),
+      },
+      "Error sending report ready email",
+    );
   }
 }
 
@@ -220,12 +322,25 @@ export async function sendWeeklyDigestEmailProgrammatically(
     });
 
     if (!response.success) {
-      console.error("[Loops] Failed to send weekly digest email:", response);
+      logger.error(
+        { event: "loops.weekly_digest_email_failed", email, response },
+        "Failed to send weekly digest email",
+      );
     } else {
-      console.log(`[Loops] Successfully sent weekly digest email to ${email}`);
+      logger.info(
+        { event: "loops.weekly_digest_email_sent", email },
+        "Sent weekly digest email",
+      );
     }
   } catch (error) {
-    console.error("[Loops] Error sending weekly digest email:", error);
+    logger.error(
+      {
+        event: "loops.weekly_digest_email_error",
+        email,
+        error: errorMessage(error),
+      },
+      "Error sending weekly digest email",
+    );
   }
 }
 
@@ -258,11 +373,24 @@ export async function sendResetPasswordEmailProgrammatically(
     });
 
     if (!response.success) {
-      console.error("[Loops] Failed to send reset password email:", response);
+      logger.error(
+        { event: "loops.reset_password_email_failed", email, response },
+        "Failed to send reset password email",
+      );
     } else {
-      console.log(`[Loops] Successfully sent reset password email to ${email}`);
+      logger.info(
+        { event: "loops.reset_password_email_sent", email },
+        "Sent reset password email",
+      );
     }
   } catch (error) {
-    console.error("[Loops] Error sending reset password email:", error);
+    logger.error(
+      {
+        event: "loops.reset_password_email_error",
+        email,
+        error: errorMessage(error),
+      },
+      "Error sending reset password email",
+    );
   }
 }

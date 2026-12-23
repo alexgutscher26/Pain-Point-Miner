@@ -14,16 +14,16 @@ export function AuthInput({
 }: AuthInputProps) {
   return (
     <div suppressHydrationWarning>
-      <div className="mb-1.5 flex justify-between">
+      <div className="mb-1.5 flex items-center justify-between gap-3">
         <label
-          className="mb-1.5 block text-xs font-extrabold tracking-wider text-zinc-700 uppercase"
+          className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase"
           htmlFor={id}
         >
           {label}
         </label>
         {forgotPassword && (
           <Link
-            className="text-xs font-semibold text-[#ff4500] hover:underline"
+            className="text-xs font-medium text-neutral-900 transition-colors hover:text-[#c2410c]"
             href="/forgot-password"
           >
             Forgot password?
@@ -31,7 +31,7 @@ export function AuthInput({
         )}
       </div>
       <input
-        className="w-full rounded-lg border border-zinc-200/60 bg-white/80 px-4 py-2.5 text-sm text-zinc-900 backdrop-blur-sm transition-all outline-none placeholder:text-zinc-400 focus:border-[#ff4500]/50 focus:ring-2 focus:ring-[#ff4500]/20 disabled:cursor-not-allowed disabled:opacity-60"
+        className="h-10 w-full rounded-lg border border-neutral-200 bg-white px-3.5 text-sm text-neutral-900 shadow-xs transition-all outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-4 focus:ring-neutral-200 disabled:cursor-not-allowed disabled:opacity-60"
         id={id}
         {...props}
       />

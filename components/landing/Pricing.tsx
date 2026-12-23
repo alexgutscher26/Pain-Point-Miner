@@ -12,13 +12,28 @@ import {
   Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { trackFunnelEvent } from "@/lib/analytics";
+import {
+  LTD_PRICING,
+  LTD_UPGRADE_USD,
+  getMonthlyScanSummary,
+  getScanCreditCostSummary,
+} from "@/lib/ltd-pricing";
 import { GridSection, iconTile, primaryBtn, secondaryBtn } from "./primitives";
+
+const FOUNDER = LTD_PRICING.founder;
+const PRO = LTD_PRICING.professional;
 
 const COMPARISON_ROWS = [
   {
-    feature: "Monthly renewable scans",
-    founder: "30 scans / month",
-    pro: "100 scans / month",
+    feature: "Monthly scan credits",
+    founder: `${FOUNDER.monthlyCredits} credits / month`,
+    pro: `${PRO.monthlyCredits} credits / month`,
+  },
+  {
+    feature: "Scans covered per month",
+    founder: `Up to ${getMonthlyScanSummary("founder")}`,
+    pro: `Up to ${getMonthlyScanSummary("professional")}`,
   },
   { feature: "Subreddits per scan", founder: "Up to 10", pro: "Unlimited" },
   {
@@ -32,9 +47,29 @@ const COMPARISON_ROWS = [
     pro: "Included",
   },
   {
-    feature: "Export formats",
+    feature: "Data export formats",
     founder: "CSV, JSON, Notion",
-    pro: "CSV, JSON, Notion, Webhooks",
+    pro: "CSV, JSON, Notion",
+  },
+  {
+    feature: "Outbound webhooks on scan completion",
+    founder: "—",
+    pro: "Signed webhooks",
+  },
+  {
+    feature: "Build spec for your AI coding agent",
+    founder: "Included (Copy + .md)",
+    pro: "Included (Copy + .md)",
+  },
+  {
+    feature: "Tailored domain blueprint per idea",
+    founder: "Included",
+    pro: "Included",
+  },
+  {
+    feature: "BYOK — Bring Your Own AI Key (OpenRouter)",
+    founder: "Included",
+    pro: "Included",
   },
   { feature: "Trend velocity engine", founder: "—", pro: "Included" },
   {
@@ -59,29 +94,52 @@ const TRUST = [
   },
   {
     icon: Zap,
-    tint: "bg-orange-400 text-orange-900",
+    tint: "bg-orange-400 text-neutral-900",
     title: "Instant activation",
-    desc: "Lifetime scan credits unlock immediately on signup.",
+    desc: "Lifetime access unlocks after checkout.",
   },
 ];
 
 const FOUNDER_ALLOWANCE = [
-  { label: "30 Reddit scans / month renewed forever", highlight: true },
-  { label: "Credits refresh automatically each month forever" },
+  {
+    label: `${FOUNDER.monthlyCredits} scan credits / month, refreshed monthly for life`,
+    highlight: true,
+  },
+  {
+    label: `Covers up to ${getMonthlyScanSummary("founder")} scans / month`,
+  },
   { label: "20% permanent discount on extra credit top-ups" },
 ];
 
 const FOUNDER_PERKS = [
+  {
+    label:
+      "Tailored 16-section build spec for your AI coding agent (Copy + .md)",
+    highlight: true,
+  },
   { label: "Deep pain-point extraction & clustering" },
+  {
+    label:
+      "Bring your own OpenRouter AI key (waives your monthly scan credit limit)",
+  },
+  { label: "Notion export for every report" },
   { label: "Subreddit activity heatmaps & sentiment" },
   { label: "Early access to upcoming niche scrapers" },
   { label: "Exclusive Founder badge on your account" },
-  { label: "Upgrade to Pro LTD for $150 difference anytime" },
+  {
+    label: `Upgrade to ${PRO.name} for $${LTD_UPGRADE_USD} difference anytime`,
+  },
 ];
 
 const PRO_ALLOWANCE = [
-  { label: "100 Reddit scans / month renewed forever", highlight: true },
-  { label: "Credits refresh automatically each month forever", highlight: true },
+  {
+    label: `${PRO.monthlyCredits} scan credits / month, refreshed monthly for life`,
+    highlight: true,
+  },
+  {
+    label: `Covers up to ${getMonthlyScanSummary("professional")} scans / month`,
+    highlight: true,
+  },
   {
     label: "40% permanent discount on extra credit top-ups",
     highlight: true,
@@ -89,7 +147,7 @@ const PRO_ALLOWANCE = [
 ];
 
 const PRO_ARSENAL = [
-  { label: "Everything in Founder Pass included", highlight: true },
+  { label: `Everything in ${FOUNDER.name} included`, highlight: true },
   { label: "Trend Velocity Scoring Engine", highlight: true },
   {
     label: "Advanced AI mining depth (200+ comments/thread)",
@@ -103,10 +161,15 @@ const PRO_ARSENAL = [
     label: "Pro VIP Founder badge & priority roadmap voting",
     highlight: true,
   },
+  {
+    label: "Signed outbound webhooks on scan completion",
+    highlight: true,
+  },
 ];
 
 export function Pricing({ showHeader = true }: { showHeader?: boolean }) {
   const [showFeatureMatrix, setShowFeatureMatrix] = useState(false);
+  const location = showHeader ? "landing_pricing" : "pricing_page";
 
   return (
     <GridSection
@@ -120,20 +183,19 @@ export function Pricing({ showHeader = true }: { showHeader?: boolean }) {
       {showHeader && (
         <div className="mx-auto flex max-w-xl flex-col items-center text-center">
           <div className="flex items-center gap-2">
-            <span className={cn(iconTile, "bg-orange-400 text-orange-900")}>
+            <span className={cn(iconTile, "bg-orange-400 text-neutral-900")}>
               <Tag className="size-2.5" strokeWidth={2.5} />
             </span>
             <span className="text-xs font-medium text-neutral-600">
-              Pricing · No monthly subscriptions
+              Pricing · One-time payment
             </span>
           </div>
-          <h2 className="mt-3 font-display text-3xl leading-[1.15] font-medium text-balance text-neutral-900 sm:text-4xl md:text-5xl">
+          <h2 className="font-display mt-3 text-3xl leading-[1.15] font-medium text-balance text-neutral-900 sm:text-4xl md:text-5xl">
             Pay once. Mine customer demand forever.
           </h2>
-          <p className="mt-3 text-base text-pretty text-neutral-500 sm:text-lg">
-            Secure early-adopter lifetime access with recurring monthly scan
-            credits that automatically refresh every year. Zero recurring
-            monthly invoices.
+          <p className="mt-3 max-w-lg text-base text-pretty text-neutral-500 sm:text-lg">
+            Pay once for lifetime access. Your monthly scan credits refresh
+            automatically every month, for life. Zero recurring invoices.
           </p>
         </div>
       )}
@@ -146,23 +208,71 @@ export function Pricing({ showHeader = true }: { showHeader?: boolean }) {
         )}
       >
         <div className="flex items-center gap-3.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-white text-[#f54a00]">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-white text-[#c2410c]">
             <Zap className="size-4" />
           </span>
           <div>
             <h3 className="text-[15px] font-medium text-neutral-900">
-              Early-founder lifetime allocation
+              Lifetime scan allocation
             </h3>
             <p className="text-sm text-neutral-500">
-              Pay once, unlock monthly recurring scan credits that automatically
-              renew every year for life.
+              Pay once, unlock monthly scan credits that refresh every month for
+              life.
             </p>
           </div>
         </div>
         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 font-mono text-xs font-medium text-neutral-600">
           <Lock className="size-3.5 text-neutral-500" />
-          Limited early-bird cohort
+          One-time lifetime purchase
         </span>
+      </div>
+
+      {/* Price math */}
+      <div className="mx-auto mt-6 max-w-[920px] rounded-xl border border-neutral-200 bg-white px-5 py-4">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+          <h3 className="text-[15px] font-medium text-neutral-900">The math</h3>
+          <p className="font-mono text-[11px] tracking-[0.08em] text-neutral-500 uppercase">
+            No monthly plan
+          </p>
+        </div>
+        <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-3 text-sm text-neutral-600 sm:grid-cols-3">
+          <div>
+            <dt className="font-medium text-neutral-900">{FOUNDER.name}</dt>
+            <dd className="mt-0.5">
+              {`$${FOUNDER.priceUsd} once · ${FOUNDER.monthlyCredits} scan credits/month for life`}
+            </dd>
+            <dd className="mt-0.5 text-xs text-neutral-500">
+              {`Up to ${getMonthlyScanSummary("founder")} scans/month`}
+            </dd>
+          </div>
+          <div>
+            <dt className="font-medium text-neutral-900">{PRO.name}</dt>
+            <dd className="mt-0.5">
+              {`$${PRO.priceUsd} once · ${PRO.monthlyCredits} scan credits/month for life`}
+            </dd>
+            <dd className="mt-0.5 text-xs text-neutral-500">
+              {`Up to ${getMonthlyScanSummary("professional")} scans/month`}
+            </dd>
+          </div>
+          <div>
+            <dt className="font-medium text-neutral-900">
+              Upgrade to {PRO.name}
+            </dt>
+            <dd className="mt-0.5">
+              {`$${FOUNDER.priceUsd} + $${LTD_UPGRADE_USD} = $${PRO.priceUsd} total`}
+            </dd>
+            <dd className="mt-0.5 text-xs text-neutral-500">
+              One-time difference
+            </dd>
+          </div>
+        </dl>
+        <p className="mt-3 text-xs leading-relaxed text-neutral-500">
+          Scan credit costs: {getScanCreditCostSummary()} per scan. Founder Pass
+          covers Basic and Deep scans. Studio Master covers all four depths.
+          Unused monthly credits do not roll over. There is no separate monthly
+          plan, so there is no monthly price to compare against. These are the
+          full one-time prices.
+        </p>
       </div>
 
       {/* Plans */}
@@ -177,8 +287,8 @@ export function Pricing({ showHeader = true }: { showHeader?: boolean }) {
               Pay once
             </span>
           </div>
-          <h3 className="mt-3 font-display text-2xl leading-tight font-medium text-neutral-900">
-            Founder Pass
+          <h3 className="font-display mt-3 text-2xl leading-tight font-medium text-neutral-900">
+            {FOUNDER.name}
           </h3>
           <p className="mt-2 text-sm leading-relaxed text-neutral-500">
             Ideal for solo founders and builders who want continuous market
@@ -187,14 +297,13 @@ export function Pricing({ showHeader = true }: { showHeader?: boolean }) {
 
           <div className="mt-6 flex items-baseline gap-2">
             <span className="font-mono text-[44px] leading-none font-medium tracking-[-0.03em] text-neutral-900">
-              $149
+              {`$${FOUNDER.priceUsd}`}
             </span>
-            <span className="text-sm text-neutral-500">
-              one-time payment
-            </span>
+            <span className="text-sm text-neutral-500">one-time payment</span>
           </div>
-          <p className="mt-2 text-sm font-medium text-[#22863a]">
-            Saves $199+ in your first year alone
+          <p className="mt-2 text-sm font-medium text-[#1c6b30]">
+            {FOUNDER.monthlyCredits} scan credits every month for life · No
+            renewal fees
           </p>
 
           <div className="mt-6 flex-1 space-y-6 border-t border-neutral-200 pt-6">
@@ -221,8 +330,17 @@ export function Pricing({ showHeader = true }: { showHeader?: boolean }) {
           </div>
 
           <div className="mt-7 border-t border-neutral-200 pt-5">
-            <Link href="/sign-up?plan=founder-ltd" className={cn(secondaryBtn, "w-full")}>
-              Claim Founder Access ($149)
+            <Link
+              href="/sign-up?plan=founder-ltd"
+              onClick={() =>
+                trackFunnelEvent("upgrade_clicked", {
+                  plan: "founder",
+                  location,
+                })
+              }
+              className={cn(secondaryBtn, "w-full")}
+            >
+              {`Claim ${FOUNDER.name} ($${FOUNDER.priceUsd})`}
             </Link>
             <p className="mt-3 text-center text-xs text-neutral-500">
               Lifetime entitlement · Instant activation · No renewal fees
@@ -240,8 +358,8 @@ export function Pricing({ showHeader = true }: { showHeader?: boolean }) {
               Best lifetime value
             </span>
           </div>
-          <h3 className="mt-3 font-display text-2xl leading-tight font-medium text-neutral-900">
-            Studio Master
+          <h3 className="font-display mt-3 text-2xl leading-tight font-medium text-neutral-900">
+            {PRO.name}
           </h3>
           <p className="mt-2 text-sm leading-relaxed text-neutral-500">
             For active market researchers, growth agencies, and studios running
@@ -250,14 +368,13 @@ export function Pricing({ showHeader = true }: { showHeader?: boolean }) {
 
           <div className="mt-6 flex items-baseline gap-2">
             <span className="font-mono text-[44px] leading-none font-medium tracking-[-0.03em] text-neutral-900">
-              $299
+              {`$${PRO.priceUsd}`}
             </span>
-            <span className="text-sm text-neutral-500">
-              one-time payment
-            </span>
+            <span className="text-sm text-neutral-500">one-time payment</span>
           </div>
-          <p className="mt-2 text-sm font-medium text-[#22863a]">
-            Saves $529+ annually vs monthly Pro plan
+          <p className="mt-2 text-sm font-medium text-[#1c6b30]">
+            {PRO.monthlyCredits} scan credits every month for life · No renewal
+            fees
           </p>
 
           <div className="mt-6 flex-1 space-y-6 border-t border-neutral-200 pt-6">
@@ -286,9 +403,15 @@ export function Pricing({ showHeader = true }: { showHeader?: boolean }) {
           <div className="mt-7 border-t border-neutral-200 pt-5">
             <Link
               href="/sign-up?plan=professional-ltd"
+              onClick={() =>
+                trackFunnelEvent("upgrade_clicked", {
+                  plan: "professional",
+                  location,
+                })
+              }
               className={cn(primaryBtn, "h-10 w-full")}
             >
-              <span>Claim Professional LTD ($299)</span>
+              <span>{`Claim ${PRO.name} ($${PRO.priceUsd})`}</span>
               <ArrowRight className="size-4" />
             </Link>
             <p className="mt-3 text-center text-xs text-neutral-500">
@@ -304,6 +427,7 @@ export function Pricing({ showHeader = true }: { showHeader?: boolean }) {
           type="button"
           onClick={() => setShowFeatureMatrix(!showFeatureMatrix)}
           aria-expanded={showFeatureMatrix}
+          aria-controls="ltd-comparison"
           className={secondaryBtn}
         >
           <Layers className="size-3.5 text-neutral-500" />
@@ -313,7 +437,10 @@ export function Pricing({ showHeader = true }: { showHeader?: boolean }) {
         </button>
 
         {showFeatureMatrix && (
-          <div className="mt-6 w-full overflow-hidden rounded-xl border border-neutral-200 bg-white">
+          <div
+            id="ltd-comparison"
+            className="mt-6 w-full overflow-hidden rounded-xl border border-neutral-200 bg-white"
+          >
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
@@ -322,10 +449,10 @@ export function Pricing({ showHeader = true }: { showHeader?: boolean }) {
                       Feature / capability
                     </th>
                     <th className="px-5 py-3.5 text-center font-mono text-[11px] font-medium tracking-[0.12em] text-neutral-500 uppercase">
-                      Founder LTD ($149)
+                      {`${FOUNDER.name} LTD ($${FOUNDER.priceUsd})`}
                     </th>
                     <th className="px-5 py-3.5 text-center font-mono text-[11px] font-medium tracking-[0.12em] text-neutral-900 uppercase">
-                      Professional LTD ($299)
+                      {`${PRO.name} LTD ($${PRO.priceUsd})`}
                     </th>
                   </tr>
                 </thead>
@@ -389,7 +516,7 @@ function FeatureItem({
       <Check
         className={cn(
           "mt-0.5 size-4 shrink-0",
-          highlight ? "text-[#f54a00]" : "text-neutral-400",
+          highlight ? "text-[#c2410c]" : "text-neutral-400",
         )}
         strokeWidth={2.5}
       />

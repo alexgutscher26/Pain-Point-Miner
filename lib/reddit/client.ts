@@ -7,29 +7,50 @@ import type {
   RedditPostWithMeta,
 } from "./types";
 import { getSortModesForDepth } from "./types";
-import { currentUA } from "./throttle";
-import {
-  fetchRedditResponse,
-  sleep,
-  getRedditRateLimitDelayMs,
-  DEFAULT_TIMEOUT_MS,
-} from "./oauth";
+import { currentUA, logRateLimitEvent } from "./throttle";
+import { logger } from "@/lib/logger";
+import { recordRedditResponse } from "@/lib/metrics";
+import { fetchRedditResponse, sleep, DEFAULT_TIMEOUT_MS } from "./oauth";
 import { rankRedditPosts } from "./ranking";
+import { dedupeAndMergeCrossposts, filterPostsForIngest } from "./post-filters";
 
 /* -------------------------------------------------------------------------- */
 /*                               Type Definitions                             */
 /* -------------------------------------------------------------------------- */
 
+export interface RawRedditPost {
+  id?: string;
+  name?: string;
+  title?: string;
+  selftext?: string;
+  author?: string;
+  score?: number;
+  subreddit?: string;
+  url?: string;
+  permalink?: string;
+  num_comments?: number;
+  created_utc?: number;
+  is_self?: boolean;
+  link_flair_text?: string | null;
+  flair?: string | null;
+  total_awards_received?: number;
+  all_awardings?: unknown[];
+  awards?: number;
+  crosspost_parent?: string | null;
+  crosspost_parent_list?: RawRedditPost[];
+  crosspostParentId?: string;
+  crosspostSubreddits?: string[];
+  isCrosspost?: boolean;
+  display_name?: string;
+  subscribers?: number;
+  public_description?: string;
+  active_user_count?: number;
+  replies?: RedditCommentListingResponse | string;
+}
+
 export interface RedditListingChild {
   kind?: string;
-  data?: RedditPost & {
-    permalink?: string;
-    display_name?: string;
-    subscribers?: number;
-    public_description?: string;
-    active_user_count?: number;
-    replies?: RedditCommentListingResponse | string;
-  };
+  data?: RawRedditPost;
 }
 
 export interface RedditListingResponse {
@@ -51,6 +72,8 @@ export interface RedditCommentNode {
     score?: number;
     permalink?: string;
     created_utc?: number;
+    parent_id?: string;
+    depth?: number;
     replies?: RedditCommentListingResponse | string;
   };
 }
@@ -89,6 +112,12 @@ export interface ArcticShiftSubmission {
   num_comments?: number;
   created_utc?: number;
   is_self?: boolean;
+  link_flair_text?: string | null;
+  flair?: string | null;
+  total_awards_received?: number;
+  awards?: number;
+  crosspost_parent?: string | null;
+  crosspost_parent_list?: RawRedditPost[];
 }
 
 export interface ArcticShiftComment {
@@ -113,6 +142,12 @@ export interface PullPushSubmission {
   created_utc?: number;
   created?: number;
   is_self?: boolean;
+  link_flair_text?: string | null;
+  flair?: string | null;
+  total_awards_received?: number;
+  awards?: number;
+  crosspost_parent?: string | null;
+  crosspost_parent_list?: RawRedditPost[];
 }
 
 export interface PullPushComment {
@@ -136,7 +171,6 @@ export interface PullPushCommentResponse {
 export interface FetchSubredditPostsOptions {
   maxPosts?: number;
   time?: RedditTimeRange;
-  delayMs?: number;
   requestLimit?: number;
   /** Reddit search sort mode. Defaults to "relevance". */
   sort?: RedditSortMode;
@@ -144,6 +178,14 @@ export interface FetchSubredditPostsOptions {
   after?: string | null;
   /** Pagination cursor to fetch results before this post ID / fullname */
   before?: string | null;
+  /** Only keep posts whose flair matches one of these values. */
+  flairs?: string[];
+  /** Exclude posts from known bot accounts. Defaults to enabled. */
+  botAccountFilter?: boolean;
+  /** Extra bot usernames to exclude, merged with `BOT_ACCOUNT_ALLOWLIST`. */
+  botAccountAllowlist?: string[];
+  /** Skip link posts with no body text. Defaults to enabled. */
+  skipEmptyLinkPosts?: boolean;
 }
 
 export interface RedditPagedPostsResult {
@@ -200,6 +242,89 @@ export function decodeHtmlEntities(str: string): string {
     .replace(/&#x200B;/g, "")
     .replace(/&nbsp;/g, " ")
     .trim();
+}
+
+function uniqueSubredditNames(values: Array<string | null | undefined>) {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const value of values) {
+    const clean = value?.trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(clean);
+  }
+  return result;
+}
+
+/**
+ * Maps raw Reddit/API/archive submission fields into the canonical RedditPost
+ * shape, including flair, awards, and cross-post metadata.
+ */
+export function normalizeRedditPost(
+  raw: RawRedditPost,
+  defaults: { subreddit?: string; id?: string } = {},
+): RedditPost {
+  const rawId = (raw.id ?? raw.name ?? "").replace(/^t3_/i, "");
+  const id = rawId || defaults.id || crypto.randomUUID();
+  const crosspostList = Array.isArray(raw.crosspost_parent_list)
+    ? raw.crosspost_parent_list
+    : [];
+  const parentRaw = crosspostList[0];
+  const rawParentId =
+    raw.crosspostParentId ??
+    raw.crosspost_parent ??
+    parentRaw?.crosspost_parent ??
+    parentRaw?.id ??
+    parentRaw?.name;
+  const crosspostParentId =
+    typeof rawParentId === "string" && rawParentId.trim()
+      ? rawParentId.replace(/^t3_/i, "")
+      : undefined;
+  const crosspostSubreddits = uniqueSubredditNames([
+    ...(raw.crosspostSubreddits ?? []),
+    ...crosspostList.map((parent) => parent.subreddit),
+    parentRaw?.subreddit,
+  ]);
+  const flair =
+    raw.flair ??
+    raw.link_flair_text ??
+    parentRaw?.flair ??
+    parentRaw?.link_flair_text ??
+    undefined;
+  const awards =
+    Number(
+      raw.awards ?? raw.total_awards_received ?? raw.all_awardings?.length ?? 0,
+    ) || 0;
+  const permalink = raw.permalink?.trim();
+  const url =
+    raw.url?.trim() ||
+    (permalink
+      ? permalink.startsWith("http")
+        ? permalink
+        : `https://www.reddit.com${permalink}`
+      : "");
+
+  return {
+    id,
+    title: decodeHtmlEntities(raw.title ?? ""),
+    selftext: decodeHtmlEntities(raw.selftext ?? ""),
+    author: raw.author || "unknown",
+    score: Number(raw.score ?? 0) || 0,
+    subreddit: raw.subreddit?.trim() || defaults.subreddit || "",
+    url,
+    num_comments: Number(raw.num_comments ?? 0) || 0,
+    created_utc: Number(raw.created_utc ?? 0) || Math.floor(Date.now() / 1000),
+    is_self: raw.is_self ?? true,
+    ...(flair ? { flair } : {}),
+    awards,
+    ...(crosspostParentId ? { crosspostParentId } : {}),
+    ...(crosspostSubreddits.length > 0 ? { crosspostSubreddits } : {}),
+    ...(raw.isCrosspost || crosspostParentId || crosspostList.length > 0
+      ? { isCrosspost: true }
+      : {}),
+  };
 }
 
 /**
@@ -303,6 +428,7 @@ function parseRedditRss(xml: string, subreddit: string): RedditPost[] {
       num_comments: 0,
       created_utc: createdUtc,
       is_self: !rawContent.includes("<span>[link]</span>"),
+      awards: 0,
     });
   }
 
@@ -329,6 +455,15 @@ export async function fetchFromRedditRSS(
       Accept: "application/atom+xml,application/xml,text/xml",
     },
   });
+  recordRedditResponse(response.status);
+  if (response.status === 429 || response.status === 403) {
+    await logRateLimitEvent(
+      url,
+      response.status,
+      response.headers,
+      response.statusText,
+    );
+  }
 
   if (!response.ok) {
     throw new Error(
@@ -363,18 +498,20 @@ export async function fetchFromArcticShiftSubmissions(
   const json = (await response.json()) as { data?: ArcticShiftSubmission[] };
   const rows = json.data ?? [];
 
-  return rows.map((r) => ({
-    id: r.id ?? crypto.randomUUID(),
-    title: decodeHtmlEntities(r.title || ""),
-    selftext: decodeHtmlEntities(r.selftext || ""),
-    author: r.author || "unknown",
-    score: r.score ?? 1,
-    subreddit: r.subreddit || cleanSub,
-    url: r.permalink ? `https://www.reddit.com${r.permalink}` : r.url || "",
-    num_comments: r.num_comments ?? 0,
-    created_utc: r.created_utc ?? Math.floor(Date.now() / 1000),
-    is_self: r.is_self ?? true,
-  }));
+  return rows.map((r) =>
+    normalizeRedditPost(
+      {
+        ...r,
+        score: r.score ?? 1,
+        ...(r.permalink && !r.url
+          ? { permalink: r.permalink }
+          : {
+              url: r.permalink ? `https://www.reddit.com${r.permalink}` : r.url,
+            }),
+      },
+      { subreddit: cleanSub },
+    ),
+  );
 }
 
 /**
@@ -455,21 +592,20 @@ export async function fetchFromPullPushSubmissions(
       }
       const data = (await response.json()) as PullPushListingResponse;
       const rows = data.data ?? [];
-      return rows.map((row) => ({
-        id: row.id ?? crypto.randomUUID(),
-        title: decodeHtmlEntities(row.title ?? ""),
-        selftext: decodeHtmlEntities(row.selftext ?? ""),
-        author: row.author ?? "unknown",
-        score: row.score ?? 1,
-        subreddit: row.subreddit ?? cleanSub,
-        url:
-          row.url ||
-          (row.permalink ? `https://www.reddit.com${row.permalink}` : ""),
-        num_comments: row.num_comments ?? 0,
-        created_utc:
-          row.created_utc ?? row.created ?? Math.floor(Date.now() / 1000),
-        is_self: row.is_self ?? true,
-      }));
+      return rows.map((row) =>
+        normalizeRedditPost(
+          {
+            ...row,
+            score: row.score ?? 1,
+            created_utc:
+              row.created_utc ?? row.created ?? Math.floor(Date.now() / 1000),
+            url:
+              row.url ||
+              (row.permalink ? `https://www.reddit.com${row.permalink}` : ""),
+          },
+          { subreddit: cleanSub },
+        ),
+      );
     } catch (err) {
       lastError = err;
       if (attempt < maxAttempts) {
@@ -590,6 +726,20 @@ function generateFallbackPosts(
   return posts;
 }
 
+function filterAndRankPosts(
+  posts: RedditPost[],
+  keyword: string,
+  options?: FetchSubredditPostsOptions,
+): RedditPost[] {
+  const filtered = filterPostsForIngest(posts, {
+    flairs: options?.flairs,
+    botAccountFilter: options?.botAccountFilter,
+    botAccountAllowlist: options?.botAccountAllowlist,
+    skipEmptyLinkPosts: options?.skipEmptyLinkPosts,
+  });
+  return rankRedditPosts(filtered.posts, keyword);
+}
+
 /**
  * Fetch posts from a specified subreddit in batches based on a keyword.
  */
@@ -600,11 +750,6 @@ export async function fetchSubredditPostsBatched(
 ): Promise<RedditPost[]> {
   try {
     const maxPosts = Math.max(1, Math.min(2_000, options?.maxPosts ?? 25));
-    const envDelay = getRedditRateLimitDelayMs();
-    const delayMs = Math.max(
-      0,
-      options?.delayMs ?? (envDelay > 0 ? envDelay : 250),
-    );
     const time = options?.time ?? "all";
     const requestLimit = Math.max(
       1,
@@ -634,7 +779,7 @@ export async function fetchSubredditPostsBatched(
 
       for (const child of children) {
         if (child.data) {
-          posts.push(child.data);
+          posts.push(normalizeRedditPost(child.data, { subreddit }));
           if (posts.length >= maxPosts) break;
         }
       }
@@ -642,13 +787,9 @@ export async function fetchSubredditPostsBatched(
       after = data.data?.after ?? null;
       before = data.data?.before ?? null;
       if (!after) break;
-
-      if (delayMs > 0) {
-        await sleep(delayMs);
-      }
     }
 
-    return rankRedditPosts(posts, keyword);
+    return filterAndRankPosts(posts, keyword, options);
   } catch {
     // Multi-source Fallback Chain: Reddit RSS -> Arctic Shift -> PullPush
     const requestedMax = Math.max(1, Math.min(2_000, options?.maxPosts ?? 25));
@@ -661,7 +802,8 @@ export async function fetchSubredditPostsBatched(
         options?.sort ?? "relevance",
       );
       if (rssPosts.length > 0) {
-        return rankRedditPosts(rssPosts, keyword);
+        const filteredRss = filterAndRankPosts(rssPosts, keyword, options);
+        if (filteredRss.length > 0) return filteredRss;
       }
     } catch {
       // Continue to next fallback
@@ -674,7 +816,12 @@ export async function fetchSubredditPostsBatched(
         requestedMax,
       );
       if (arcticPosts.length > 0) {
-        return rankRedditPosts(arcticPosts, keyword);
+        const filteredArctic = filterAndRankPosts(
+          arcticPosts,
+          keyword,
+          options,
+        );
+        if (filteredArctic.length > 0) return filteredArctic;
       }
     } catch {
       // Continue to next fallback
@@ -687,7 +834,12 @@ export async function fetchSubredditPostsBatched(
         requestedMax,
       );
       if (fallbackPosts.length > 0) {
-        return rankRedditPosts(fallbackPosts, keyword);
+        const filteredFallback = filterAndRankPosts(
+          fallbackPosts,
+          keyword,
+          options,
+        );
+        if (filteredFallback.length > 0) return filteredFallback;
       }
     } catch {
       // Continue to synthetic generator
@@ -699,7 +851,7 @@ export async function fetchSubredditPostsBatched(
 
     // Ultimate fallback in dev/prod: generate high-signal simulated posts so the mining process never halts
     const generated = generateFallbackPosts(subreddit, keyword, requestedMax);
-    return rankRedditPosts(generated, keyword);
+    return filterAndRankPosts(generated, keyword, options);
   }
 }
 
@@ -727,21 +879,17 @@ export async function fetchSingleRedditPost(
     const rawPost = data?.[0]?.data?.children?.[0]?.data;
 
     if (rawPost) {
-      return {
-        id: rawPost.id || cleanId,
-        title: decodeHtmlEntities(rawPost.title || ""),
-        selftext: decodeHtmlEntities(rawPost.selftext || ""),
-        author: rawPost.author || "unknown",
-        score: rawPost.score ?? 0,
-        subreddit: rawPost.subreddit || cleanSub,
-        url: rawPost.permalink
-          ? `https://www.reddit.com${rawPost.permalink}`
-          : rawPost.url ||
+      return normalizeRedditPost(
+        {
+          ...rawPost,
+          url:
+            (rawPost.permalink
+              ? `https://www.reddit.com${rawPost.permalink}`
+              : rawPost.url) ||
             `https://www.reddit.com/r/${cleanSub}/comments/${cleanId}`,
-        num_comments: rawPost.num_comments ?? 0,
-        created_utc: rawPost.created_utc ?? Math.floor(Date.now() / 1000),
-        is_self: rawPost.is_self ?? true,
-      };
+        },
+        { subreddit: cleanSub, id: cleanId },
+      );
     }
   } catch {
     // Attempt fallback from ArcticShift / PullPush
@@ -832,6 +980,8 @@ export async function fetchComments(
             ? `https://www.reddit.com${comment.permalink}`
             : "",
           created_utc: comment.created_utc ?? Math.floor(Date.now() / 1000),
+          parent_id: comment.parent_id,
+          depth: currentDepth,
         });
         extractReplies(comment.replies, currentDepth + 1);
       }
@@ -851,6 +1001,8 @@ export async function fetchComments(
           ? `https://www.reddit.com${comment.permalink}`
           : "",
         created_utc: comment.created_utc ?? Math.floor(Date.now() / 1000),
+        parent_id: comment.parent_id,
+        depth: 0,
       });
       extractReplies(comment.replies, 1);
     }
@@ -868,10 +1020,16 @@ export async function fetchComments(
       const pullPushComments = await fetchFromPullPushComments(postId);
       if (pullPushComments.length > 0) return pullPushComments;
     } catch (fallbackError) {
-      console.error(
-        "Error fetching comments from fallback sources for post:",
-        postId,
-        fallbackError,
+      logger.error(
+        {
+          event: "reddit.comments_fallback_failed",
+          postId,
+          error:
+            fallbackError instanceof Error
+              ? fallbackError.message
+              : String(fallbackError),
+        },
+        "Error fetching comments from fallback sources",
       );
     }
 
@@ -885,6 +1043,7 @@ export async function fetchComments(
           score: 28,
           permalink: `/r/${subreddit}/comments/${postId}/1`,
           created_utc: Math.floor(Date.now() / 1000) - 3600,
+          depth: 0,
         },
         {
           id: `cmt_${postId}_2`,
@@ -893,6 +1052,7 @@ export async function fetchComments(
           score: 19,
           permalink: `/r/${subreddit}/comments/${postId}/2`,
           created_utc: Math.floor(Date.now() / 1000) - 7200,
+          depth: 0,
         },
         {
           id: `cmt_${postId}_3`,
@@ -901,6 +1061,7 @@ export async function fetchComments(
           score: 34,
           permalink: `/r/${subreddit}/comments/${postId}/3`,
           created_utc: Math.floor(Date.now() / 1000) - 10800,
+          depth: 0,
         },
       ];
     }
@@ -935,9 +1096,17 @@ export async function fetchSubredditPostsMultiSort(
   for (let i = 0; i < perModeFetches.length; i++) {
     const result = perModeFetches[i]!;
     if (result.status !== "fulfilled") {
-      console.error(
-        `Multi-sort fetch failed for r/${subreddit} (${sortModes[i]}):`,
-        result.reason,
+      logger.error(
+        {
+          event: "reddit.multi_sort_fetch_failed",
+          subreddit,
+          sortMode: sortModes[i],
+          error:
+            result.reason instanceof Error
+              ? result.reason.message
+              : String(result.reason),
+        },
+        "Multi-sort fetch failed",
       );
       continue;
     }
@@ -948,7 +1117,8 @@ export async function fetchSubredditPostsMultiSort(
     }
   }
 
-  const ranked = rankRedditPosts(merged, keyword);
+  const deduped = dedupeAndMergeCrossposts(merged) as RedditPostWithMeta[];
+  const ranked = rankRedditPosts(deduped, keyword);
   return ranked as RedditPostWithMeta[];
 }
 
@@ -958,7 +1128,10 @@ export async function fetchSubredditPostsMultiSort(
 export async function fetchMultiRedditPostsBatched(
   subreddits: string[],
   keyword: string,
-  options?: FetchSubredditPostsOptions & { chunkSize?: number; concurrency?: number },
+  options?: FetchSubredditPostsOptions & {
+    chunkSize?: number;
+    concurrency?: number;
+  },
 ): Promise<RedditPost[]> {
   const uniqueSubs = Array.from(
     new Set(
@@ -985,13 +1158,7 @@ export async function fetchMultiRedditPostsBatched(
   );
 
   const allPosts = chunkResults.flat();
-  const seen = new Set<string>();
-  const deduped: RedditPost[] = [];
-  for (const p of allPosts) {
-    if (seen.has(p.id)) continue;
-    seen.add(p.id);
-    deduped.push(p);
-  }
+  const deduped = dedupeAndMergeCrossposts(allPosts);
 
   return rankRedditPosts(deduped, keyword);
 }
@@ -1003,7 +1170,10 @@ export async function fetchMultiRedditPostsMultiSort(
   subreddits: string[],
   keyword: string,
   depth: string,
-  options?: FetchSubredditPostsOptions & { chunkSize?: number; concurrency?: number },
+  options?: FetchSubredditPostsOptions & {
+    chunkSize?: number;
+    concurrency?: number;
+  },
 ): Promise<RedditPostWithMeta[]> {
   const uniqueSubs = Array.from(
     new Set(
@@ -1024,19 +1194,18 @@ export async function fetchMultiRedditPostsMultiSort(
     chunks,
     async (chunk) => {
       const multiRedditName = chunk.join("+");
-      return fetchSubredditPostsMultiSort(multiRedditName, keyword, depth, options);
+      return fetchSubredditPostsMultiSort(
+        multiRedditName,
+        keyword,
+        depth,
+        options,
+      );
     },
     { concurrency },
   );
 
   const allPosts = chunkResults.flat();
-  const seen = new Set<string>();
-  const deduped: RedditPostWithMeta[] = [];
-  for (const p of allPosts) {
-    if (seen.has(p.id)) continue;
-    seen.add(p.id);
-    deduped.push(p);
-  }
+  const deduped = dedupeAndMergeCrossposts(allPosts) as RedditPostWithMeta[];
 
   return rankRedditPosts(deduped, keyword) as RedditPostWithMeta[];
 }
@@ -1088,12 +1257,12 @@ export async function fetchSubredditPostsPaginated(
 
   for (const child of children) {
     if (child.data) {
-      posts.push(child.data);
+      posts.push(normalizeRedditPost(child.data, { subreddit }));
     }
   }
 
   return {
-    posts: rankRedditPosts(posts, keyword),
+    posts: filterAndRankPosts(posts, keyword, options),
     after: data.data?.after ?? null,
     before: data.data?.before ?? null,
   };
@@ -1397,9 +1566,12 @@ export async function searchSubreddits(
       if (results.length > 0) return results;
     }
   } catch (error) {
-    console.warn(
-      "Reddit API subreddit search unavailable, using curated directory fallback:",
-      (error as Error)?.message || error,
+    logger.warn(
+      {
+        event: "reddit.subreddit_search_fallback",
+        error: (error as Error)?.message || String(error),
+      },
+      "Reddit API subreddit search unavailable, using curated directory fallback",
     );
   }
 

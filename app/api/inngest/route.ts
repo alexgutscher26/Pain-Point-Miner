@@ -4,6 +4,7 @@ import { cleanupDeadData } from "@/lib/inngest/functions/cleanup-dead-data";
 import { weeklyPgVectorReindex } from "@/lib/inngest/functions/db-maintenance";
 import { monthlyLogTruncation } from "@/lib/inngest/functions/log-truncation";
 import { clusterMergeJob } from "@/lib/inngest/functions/cluster-maintenance";
+import { errorRateAlertMonitor } from "@/lib/inngest/functions/error-rate-alert";
 
 // Create an API that serves inngest background jobs
 export const { GET, POST, PUT } = serve({
@@ -13,5 +14,6 @@ export const { GET, POST, PUT } = serve({
     weeklyPgVectorReindex,
     monthlyLogTruncation,
     clusterMergeJob,
+    errorRateAlertMonitor,
   ],
 });

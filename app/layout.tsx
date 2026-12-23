@@ -1,6 +1,5 @@
-/* eslint-disable @next/next/no-page-custom-font */
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Inter } from "next/font/google";
+import { Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { defaultMetadata } from "@/lib/seo";
@@ -8,13 +7,10 @@ import { defaultMetadata } from "@/lib/seo";
 import { Toaster } from "@/components/ui/sonner";
 import { Analytics } from "@vercel/analytics/next";
 import { CookieConsentBanner } from "@/components/ui/cookie-consent-banner";
+import { GlobalErrorReporter } from "@/components/observability/GlobalErrorReporter";
+import { AttributionCapture } from "@/components/observability/AttributionCapture";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -22,6 +18,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = defaultMetadata;
+
+// Vercel Web Analytics script is served only on Vercel. Local production
+// servers skip it to avoid a 404 console error during Lighthouse runs.
+const shouldLoadVercelAnalytics = Boolean(
+  process.env.VERCEL || process.env.NEXT_PUBLIC_VERCEL_ENV,
+);
 
 export default function RootLayout({
   children,
@@ -31,9 +33,13 @@ export default function RootLayout({
   return (
     <html lang="en" className={cn("font-sans", inter.variable)}>
       <head>
+        {/* Preload the display font used by hero headings to improve LCP. */}
         <link
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-          rel="stylesheet"
+          rel="preload"
+          href="/fonts/satoshi-500.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
         />
         {/* Automatically clean up any stale development service workers */}
         <script
@@ -55,11 +61,11 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
+      <body className={`${geistMono.variable} antialiased`}>
+        <GlobalErrorReporter />
+        <AttributionCapture />
         <Toaster />
-        <Analytics />
+        {shouldLoadVercelAnalytics ? <Analytics /> : null}
         <CookieConsentBanner />
         {children}
       </body>

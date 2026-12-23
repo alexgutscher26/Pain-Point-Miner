@@ -12,6 +12,7 @@ import {
   Check,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getSafeNextPath, withNextParam } from "@/lib/auth-redirect";
 import { iconTile, primaryBtn } from "@/components/landing/primitives";
 
 export const ONBOARDING_NICHES = [
@@ -21,7 +22,7 @@ export const ONBOARDING_NICHES = [
     icon: Briefcase,
     description:
       "Software as a service, enterprise tools, and business solutions.",
-    tint: "bg-orange-400 text-orange-900",
+    tint: "bg-orange-400 text-neutral-900",
     subreddits: ["saas", "entrepreneur", "startups", "smallbusiness", "sales"],
   },
   {
@@ -89,30 +90,34 @@ export default function OnboardingStep1() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const selectedNicheId = searchParams.get("niche");
+  const rawNext = searchParams.get("next");
+  const nextPath = getSafeNextPath(rawNext, "/dashboard");
 
   const handleNext = () => {
     if (selectedNicheId) {
-      router.push(`/onboarding/step-2?niche=${selectedNicheId}`);
+      router.push(
+        withNextParam(`/onboarding/step-2?niche=${selectedNicheId}`, rawNext),
+      );
     }
   };
 
   const handleSkip = async () => {
     const { completeOnboardingAction } = await import("../actions");
     await completeOnboardingAction();
-    router.push("/dashboard");
+    router.push(nextPath);
   };
 
   return (
     <div>
       <div className="flex items-center gap-2">
-        <span className={cn(iconTile, "bg-orange-400 text-orange-900")}>
+        <span className={cn(iconTile, "bg-orange-400 text-neutral-900")}>
           <Briefcase className="size-2.5" strokeWidth={2.5} />
         </span>
         <span className="text-xs font-medium text-neutral-600">
           Step 1 of 3 · Targeting
         </span>
       </div>
-      <h1 className="mt-3 font-display text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl">
+      <h1 className="font-display mt-3 text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl">
         What niche are you targeting?
       </h1>
       <p className="mt-3 text-base text-pretty text-neutral-500 sm:text-lg">
@@ -131,7 +136,12 @@ export default function OnboardingStep1() {
               type="button"
               aria-pressed={isSelected}
               onClick={() =>
-                router.push(`/onboarding/step-1?niche=${niche.id}`)
+                router.push(
+                  withNextParam(
+                    `/onboarding/step-1?niche=${niche.id}`,
+                    rawNext,
+                  ),
+                )
               }
               className={cn(
                 "group relative flex cursor-pointer flex-col items-start gap-3 rounded-xl border bg-white p-5 text-left transition-colors",

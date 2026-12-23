@@ -1,5 +1,16 @@
 import React from "react";
 import { TrendingUp } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { iconTile } from "@/components/landing/primitives";
+
+const TILE_TINTS: Record<string, string> = {
+  orange: "bg-orange-400 text-neutral-900",
+  blue: "bg-blue-400 text-blue-900",
+  green: "bg-green-400 text-green-900",
+  purple: "bg-purple-400 text-purple-900",
+  teal: "bg-blue-400 text-blue-900",
+  neutral: "bg-neutral-200 text-neutral-700",
+};
 
 export function MetricCard({
   title,
@@ -11,6 +22,7 @@ export function MetricCard({
   trendSub,
   badge,
   isHighlight,
+  tint,
 }: {
   title: string;
   value: string;
@@ -21,78 +33,64 @@ export function MetricCard({
   trendSub?: string;
   badge?: string;
   isHighlight?: boolean;
+  tint?: "orange" | "blue" | "green" | "purple" | "teal" | "neutral";
 }) {
+  const tintKey = tint ?? (isHighlight ? "orange" : "neutral");
   return (
-    <div
-      className={`group relative overflow-hidden rounded-2xl border p-5 transition-all duration-200 ${
-        isHighlight
-          ? "border-[#ff4500]/40 bg-white shadow-sm ring-1 ring-[#ff4500]/10 dark:border-[#ff4500]/40 dark:bg-zinc-900"
-          : "border-zinc-200/90 bg-white shadow-2xs hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
-      }`}
-    >
-      {isHighlight && (
-        <div className="pointer-events-none absolute top-0 right-0 h-24 w-24 rounded-full bg-[#ff4500]/5 blur-2xl" />
-      )}
-      <div className="mb-3 flex items-center justify-between">
-        <div
-          className={`flex h-8 w-8 items-center justify-center rounded-xl transition-all ${
-            isHighlight
-              ? "bg-[#ff4500]/10 text-[#ff4500] dark:bg-orange-950/40 dark:text-orange-400"
-              : "border border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-          }`}
+    <div className="flex h-full flex-col rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+      <div className="flex items-start justify-between gap-3">
+        <p className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+          {title}
+        </p>
+        <span
+          className={cn(iconTile, "size-8 rounded-lg", TILE_TINTS[tintKey])}
         >
           {icon}
-        </div>
+        </span>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-baseline gap-2">
+        <p className="font-mono text-[28px] leading-none font-medium tracking-[-0.03em] break-words text-[#c2410c]">
+          {value}
+        </p>
+        {trend && (
+          <span className="flex items-center gap-0.5 font-mono text-[11px] font-medium text-[#1c6b30]">
+            <TrendingUp className="size-3" strokeWidth={2.5} /> {trend}
+          </span>
+        )}
         {badge && (
-          <span className="rounded-md bg-[#ff4500]/10 px-2 py-0.5 font-mono text-[9px] font-bold text-[#ff4500] uppercase dark:bg-orange-950/50 dark:text-orange-300">
+          <span className="inline-flex items-center rounded-md bg-[#e8f5ec] px-2 py-1 font-mono text-[11px] font-medium text-[#1c6e30]">
             {badge}
           </span>
         )}
       </div>
 
-      <div>
-        <p className="font-mono text-[10px] font-bold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
-          {title}
-        </p>
-        <div className="mt-1 flex items-baseline gap-2">
-          <p
-            className={`font-mono text-2xl font-extrabold tracking-tight ${
-              isHighlight
-                ? "text-[#ff4500] dark:text-orange-400"
-                : "text-zinc-950 dark:text-white"
-            }`}
-          >
-            {value}
-          </p>
-          {trend && (
-            <span className="flex items-center gap-0.5 font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
-              <TrendingUp className="h-3 w-3" /> {trend}
-            </span>
+      {progress !== undefined && (
+        <div className="mt-4">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white ring-1 ring-neutral-200 ring-inset">
+            <div
+              className="h-full rounded-full bg-[#c2410c]"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          {subtext && (
+            <p className="mt-2 text-xs leading-relaxed text-neutral-500">
+              {subtext}
+            </p>
           )}
         </div>
+      )}
 
-        {progress !== undefined && (
-          <div className="mt-3">
-            <div className="h-1 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-              <div
-                className="h-full rounded-full bg-[#ff4500]"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-            {subtext && (
-              <p className="mt-1.5 font-mono text-[9px] font-medium text-zinc-400 dark:text-zinc-500">
-                {subtext}
-              </p>
-            )}
-          </div>
-        )}
-
-        {trendSub && (
-          <p className="mt-1 font-mono text-[10px] text-zinc-400 dark:text-zinc-500">
-            {trendSub}
-          </p>
-        )}
-      </div>
+      {trendSub && (
+        <p className="mt-2 text-xs leading-relaxed text-neutral-500">
+          {trendSub}
+        </p>
+      )}
+      {!trendSub && progress === undefined && subtext && (
+        <p className="mt-2 text-xs leading-relaxed text-neutral-500">
+          {subtext}
+        </p>
+      )}
     </div>
   );
 }

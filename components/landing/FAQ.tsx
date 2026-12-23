@@ -3,12 +3,17 @@
 import { useState } from "react";
 import { HelpCircle, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  LTD_PRICING,
+  getMonthlyScanSummary,
+  getScanCreditCostSummary,
+} from "@/lib/ltd-pricing";
 import { GridSection, iconTile } from "./primitives";
 
 const FAQS = [
   {
     q: "How does the Lifetime Deal (LTD) work?",
-    a: "You pay once and receive recurring monthly scan credits that automatically refresh every month forever with zero recurring subscription fees. You also receive lifetime access to platform updates and a 14-day 100% money-back guarantee.",
+    a: `You pay once and receive recurring monthly scan credits that automatically refresh every month forever with zero recurring subscription fees. No separate monthly plan is offered. ${LTD_PRICING.founder.name} includes ${LTD_PRICING.founder.monthlyCredits} scan credits per month (up to ${getMonthlyScanSummary("founder")} scans). ${LTD_PRICING.professional.name} includes ${LTD_PRICING.professional.monthlyCredits} credits per month (up to ${getMonthlyScanSummary("professional")} scans). Scan credit costs: ${getScanCreditCostSummary()} per scan. You also receive lifetime access to platform updates and a 14-day 100% money-back guarantee.`,
   },
   {
     q: "Can I test the platform before purchasing an LTD?",
@@ -23,8 +28,16 @@ const FAQS = [
     a: "Our classification pipeline filters out self-promotion, memes, and automated bot discussions, scoring only repeated workflow friction, workarounds, and explicit user struggles.",
   },
   {
-    q: "Can I export my extracted research data to CSV, JSON, or Notion?",
-    a: "Yes. You can export structured pain points, willingness to pay markers, competitor mentions, and direct thread permalinks to CSV, JSON, or Notion with one click.",
+    q: "What is the 'Build this with your agent' build spec in ThreddIQ 2.0?",
+    a: "Every idea includes a tailored 16-section build spec with its own core object, workflow, feature set, data model, routes, templates, AI prompts, tests, and acceptance criteria. Copy it into Cursor, Claude, ChatGPT, Codex, or Gemini, or download it as a Markdown file. It is included on the free starter scan and both Lifetime Deals.",
+  },
+  {
+    q: "Can I export my extracted research data?",
+    a: "Yes. CSV and JSON export are included on every plan. Founder Pass and Studio Master also export reports to a structured Notion page, and Studio Master adds signed outbound webhooks on scan completion.",
+  },
+  {
+    q: "Can I use my own OpenRouter API key (BYOK)?",
+    a: "Yes. BYOK is included with Founder Pass and Studio Master. Add your OpenRouter API key in Settings > BYOK. AI usage is billed to your OpenRouter account, and your monthly scan credit limit is waived while a key is saved.",
   },
   {
     q: "How fresh is the Reddit discussion data?",
@@ -50,14 +63,14 @@ export function FAQ() {
         {/* Left */}
         <div className="lg:sticky lg:top-24 lg:col-span-5">
           <div className="flex items-center gap-2">
-            <span className={cn(iconTile, "bg-orange-400 text-orange-900")}>
+            <span className={cn(iconTile, "bg-orange-400 text-neutral-900")}>
               <HelpCircle className="size-2.5" strokeWidth={2.5} />
             </span>
             <span className="text-xs font-medium text-neutral-600">
               Frequently asked questions
             </span>
           </div>
-          <h2 className="mt-3 font-display text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl">
+          <h2 className="font-display mt-3 text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl">
             Everything you need to know about ThreddIQ
           </h2>
           <p className="mt-3 text-base text-pretty text-neutral-500 sm:text-lg">
@@ -93,12 +106,19 @@ function FAQItem({
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const slug = question
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
 
   return (
     <div className="border-b border-neutral-200">
       <button
         type="button"
+        id={`faq-button-${slug}`}
         aria-expanded={open}
+        aria-controls={`faq-panel-${slug}`}
         onClick={() => setOpen(!open)}
         className="flex w-full cursor-pointer items-center justify-between gap-4 py-5 text-left text-[15px] font-medium text-neutral-900 transition-colors hover:text-neutral-600 sm:text-base"
       >
@@ -115,9 +135,15 @@ function FAQItem({
         </span>
       </button>
       <div
+        id={`faq-panel-${slug}`}
+        role="region"
+        aria-labelledby={`faq-button-${slug}`}
+        aria-hidden={!open}
         className={cn(
           "grid transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]",
-          open ? "grid-rows-[1fr] pb-5 opacity-100" : "grid-rows-[0fr] opacity-0",
+          open
+            ? "grid-rows-[1fr] pb-5 opacity-100"
+            : "grid-rows-[0fr] opacity-0",
         )}
       >
         <div className="overflow-hidden">

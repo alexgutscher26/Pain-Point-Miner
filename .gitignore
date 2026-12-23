@@ -40,6 +40,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# pre-launch database snapshots (never commit)
+/backups/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

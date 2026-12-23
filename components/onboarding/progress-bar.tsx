@@ -40,7 +40,7 @@ export function OnboardingProgressBar({
                 className={cn(
                   "relative z-10 flex size-6 shrink-0 items-center justify-center rounded-md border font-mono text-[11px] font-medium transition-colors",
                   isCompleted
-                    ? "border-black/5 bg-orange-400 text-orange-900"
+                    ? "border-black/5 bg-orange-400 text-neutral-900"
                     : isActive
                       ? "border-neutral-900 bg-neutral-900 text-white"
                       : "border-neutral-200 bg-white text-neutral-400",
@@ -97,7 +97,7 @@ export function OnboardingProgressBar({
               className={cn(
                 "flex size-6 shrink-0 items-center justify-center rounded-md border font-mono text-[11px] font-medium transition-colors",
                 isCompleted
-                  ? "border-black/5 bg-orange-400 text-orange-900"
+                  ? "border-black/5 bg-orange-400 text-neutral-900"
                   : isActive
                     ? "border-neutral-900 bg-neutral-900 text-white"
                     : "border-neutral-200 bg-white text-neutral-400",

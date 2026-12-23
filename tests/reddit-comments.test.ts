@@ -1,6 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+
+vi.mock("@/lib/logger", () => ({
+  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
 import { fetchComments, fetchSingleRedditPost } from "@/lib/reddit";
+import { logger } from "@/lib/logger";
 
 const mockCommentData = [
   {}, // First element is usually post data, we ignore it based on current logic
@@ -124,15 +130,18 @@ describe("fetchComments", () => {
   });
 
   it("handles fetch errors gracefully", async () => {
-    // Mock the specific fallback function and error logging behavior
-    vi.spyOn(console, "error").mockImplementation(() => {});
-
     // Make fetch throw a generic error to test the default error handling route
     global.fetch = vi.fn().mockRejectedValue(new Error("Network error"));
 
     const comments = await fetchComments("testsub", "testpost");
     expect(comments).toEqual([]);
-    expect(console.error).toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "reddit.comments_fallback_failed",
+        postId: "testsub",
+      }),
+      "Error fetching comments from fallback sources",
+    );
   });
 
   it("handles fallback to PullPush on reddit block", async () => {

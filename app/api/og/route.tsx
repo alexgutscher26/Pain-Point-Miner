@@ -8,10 +8,11 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
 
     const title =
-      searchParams.get("title") || "ThreddIQ — Reddit SaaS Pain Point Miner";
+      searchParams.get("title") ||
+      "ThreddIQ 2.0 — Reddit Pain Points to Build Spec";
     const description =
       searchParams.get("description") ||
-      "Discover validated SaaS opportunities by mining real customer frustrations from Reddit.";
+      "Mine real customer frustrations from Reddit, then hand your AI coding agent a tailored build spec.";
     const badge = searchParams.get("badge") || "AI Intelligence";
     const category = searchParams.get("category") || "ThreddIQ";
 
@@ -180,7 +181,7 @@ export async function GET(req: NextRequest) {
               fontWeight: "600",
             }}
           >
-            <span>🔥 100k+ Subreddits Analyzed</span>
+            <span>🔥 Reddit Pain Points → AI Build Specs</span>
             <span>•</span>
             <span>⚡ AI Opportunity Scoring</span>
             <span>•</span>

@@ -12,7 +12,7 @@ const searchStatusQuerySchema = z.object({
 });
 
 export async function GET(req: Request) {
-  const authContext = await requireApiContext(req);
+  const authContext = await requireApiContext(req, { allowApiKey: true });
   if (!authContext.ok) {
     return authContext.response;
   }

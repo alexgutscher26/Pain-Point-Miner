@@ -1,5 +1,10 @@
 import type { RedditPost } from "@/lib/reddit";
 import { getTimeWindowAgeSeconds, type TimeWindow } from "@/lib/time-window";
+import {
+  dedupeAndMergeCrossposts,
+  filterPostsForIngest,
+  type PostIngestFilterOptions,
+} from "@/lib/reddit/post-filters";
 
 export function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -8,14 +13,7 @@ export function getErrorMessage(error: unknown): string {
 }
 
 export function dedupePosts(posts: RedditPost[]): RedditPost[] {
-  const seen = new Set<string>();
-  const deduped: RedditPost[] = [];
-  for (const post of posts) {
-    if (seen.has(post.id)) continue;
-    seen.add(post.id);
-    deduped.push(post);
-  }
-  return deduped;
+  return dedupeAndMergeCrossposts(posts);
 }
 
 export function cleanCommentBody(text: string): string {
@@ -26,7 +24,7 @@ export function cleanCommentBody(text: string): string {
 }
 
 export function calculatePostQualityScore(post: RedditPost): number {
-  let score = 1.0;
+  let score = 0.7;
   const body = (post.selftext || "").toLowerCase();
 
   // Low engagement penalty
@@ -35,15 +33,26 @@ export function calculatePostQualityScore(post: RedditPost): number {
   // High engagement boost
   if (post.score > 100 || post.num_comments > 50) score += 0.2;
 
+  // Awards indicate strong community validation.
+  const awards = post.awards ?? 0;
+  if (awards >= 5) score += 0.15;
+  else if (awards > 0) score += 0.08;
+
   // Link post penalty if the body is very sparse
   if (post.is_self === false && body.length < 50) score -= 0.3;
 
   return Math.max(0, Math.min(1.0, Number(score.toFixed(2))));
 }
 
+export type TimeQualityFilterOptions = PostIngestFilterOptions & {
+  /** Skip link posts that have no body text. Defaults to true. */
+  skipLinkOnlyPosts?: boolean;
+};
+
 export function filterPostsByTimeAndQuality(
   posts: RedditPost[],
   timeWindow: TimeWindow,
+  options: TimeQualityFilterOptions = {},
 ): { filteredPosts: RedditPost[]; postsSkipped: number } {
   const nowSeconds = Math.floor(Date.now() / 1_000);
   const oldestAllowedUtc = nowSeconds - getTimeWindowAgeSeconds(timeWindow);
@@ -51,17 +60,17 @@ export function filterPostsByTimeAndQuality(
     (post) => post.created_utc >= oldestAllowedUtc,
   );
 
-  const hasSelfPosts = timeFiltered.some((p) => p.is_self !== false);
-  const preFiltered = timeFiltered.filter((post) => {
-    // 1. Skip removed/deleted content
+  const ingestFiltered = filterPostsForIngest(timeFiltered, {
+    flairs: options.flairs,
+    botAccountFilter: options.botAccountFilter,
+    botAccountAllowlist: options.botAccountAllowlist,
+    skipEmptyLinkPosts: options.skipLinkOnlyPosts !== false,
+  });
+
+  const preFiltered = ingestFiltered.posts.filter((post) => {
+    // Skip removed/deleted content
     const body = (post.selftext || "").toLowerCase();
     if (body === "[removed]" || body === "[deleted]") return false;
-
-    // 2. Skip link posts unless no self-posts exist
-    if (post.is_self === false && hasSelfPosts) {
-      return false;
-    }
-
     return true;
   });
 

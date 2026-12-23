@@ -108,11 +108,11 @@ export function CookieConsentBanner() {
               <div className="space-y-0.5 pr-2">
                 <div className="flex items-center gap-1.5 font-mono font-bold text-white">
                   <Lock className="h-3 w-3 text-emerald-400" />
-                  <span>Essential & Security</span>
+                  <span>Essential, Security & Attribution</span>
                 </div>
                 <p className="text-[11px] text-zinc-400">
-                  Required for authentication, session verification, and CSRF
-                  protection.
+                  Required for authentication, session verification, CSRF
+                  protection, and first-party signup attribution.
                 </p>
               </div>
               <span className="rounded bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-400">
@@ -190,7 +190,7 @@ export function CookieConsentBanner() {
               <button
                 type="button"
                 onClick={handleSavePreferences}
-                className="flex cursor-pointer items-center gap-1 rounded-xl bg-[#ff4500] px-3.5 py-1.5 font-mono text-xs font-black text-white uppercase shadow-xs transition-all hover:bg-[#ff571a] active:scale-95"
+                className="flex cursor-pointer items-center gap-1 rounded-xl bg-[#c2410c] px-3.5 py-1.5 font-mono text-xs font-black text-white uppercase shadow-xs transition-all hover:bg-[#9a3412] active:scale-95"
               >
                 <Check className="h-3.5 w-3.5" />
                 <span>Save Choices</span>
@@ -207,7 +207,7 @@ export function CookieConsentBanner() {
                 <button
                   type="button"
                   onClick={handleAcceptAll}
-                  className="cursor-pointer rounded-xl bg-[#ff4500] px-3.5 py-1.5 font-mono text-xs font-black text-white uppercase shadow-xs transition-all hover:bg-[#ff571a] active:scale-95"
+                  className="cursor-pointer rounded-xl bg-[#c2410c] px-3.5 py-1.5 font-mono text-xs font-black text-white uppercase shadow-xs transition-all hover:bg-[#9a3412] active:scale-95"
                 >
                   Accept All
                 </button>

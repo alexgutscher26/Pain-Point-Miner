@@ -44,7 +44,7 @@ export function Stats({ stats }: { stats: LandingStats }) {
         <div className="mx-auto mt-14 grid max-w-[900px] grid-cols-1 gap-10 text-center sm:grid-cols-3 sm:gap-6">
           {items.map((item) => (
             <div key={item.label}>
-              <div className="font-mono text-[44px] leading-none font-medium tracking-[-0.03em] text-[#f54a00] sm:text-5xl">
+              <div className="font-mono text-[44px] leading-none font-medium tracking-[-0.03em] text-[#c2410c] sm:text-5xl">
                 {item.value}
               </div>
               <div className="mt-4 text-base font-medium text-neutral-900">

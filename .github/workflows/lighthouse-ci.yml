@@ -14,6 +14,14 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      # Dummy values: the audit only covers public pages that degrade gracefully
+      # when the database and third-party keys are not reachable.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      BETTER_AUTH_SECRET: better_auth_super_secret_long_string_123!
+      BETTER_AUTH_URL: http://localhost:3000
+      STRIPE_SECRET_KEY: test
+      LOOPS_API_KEY: test
     steps:
       - uses: actions/checkout@v4
 
@@ -27,49 +35,10 @@ jobs:
 
       - name: Build Application
         run: bun run build
-        env:
-          NEXT_PUBLIC_APP_URL: http://localhost:3000
-          # We don't need real DB for Lighthouse build, but Next.js might check vars
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-          BETTER_AUTH_SECRET: better_auth_super_secret_long_string_123!
-          BETTER_AUTH_URL: http://localhost:3000
-          STRIPE_SECRET_KEY: test
-          LOOPS_API_KEY: test
-
-      - name: Start Application Server
-        run: |
-          bun run start &
-          sleep 5
-        env:
-          NEXT_PUBLIC_APP_URL: http://localhost:3000
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-          BETTER_AUTH_SECRET: secret
-          BETTER_AUTH_URL: http://localhost:3000
-          STRIPE_SECRET_KEY: fake_secret_key
-          LOOPS_API_KEY: fake_loops_key
-
-      - name: Start Application Server
-        run: bun run start &
-        env:
-          NEXT_PUBLIC_APP_URL: http://localhost:3000
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-          BETTER_AUTH_SECRET: secret
-          BETTER_AUTH_URL: http://localhost:3000
-          STRIPE_SECRET_KEY: fake_secret_key
-          LOOPS_API_KEY: fake_loops_key
 
       - name: Lighthouse Check
         uses: treosh/lighthouse-ci-action@v12
-        env:
-          NEXT_PUBLIC_APP_URL: http://localhost:3000
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-          BETTER_AUTH_SECRET: secret
-          BETTER_AUTH_URL: http://localhost:3000
-          STRIPE_SECRET_KEY: test
-          LOOPS_API_KEY: test
         with:
-          urls: |
-            http://localhost:3000/dashboard
           configPath: .lighthouserc.json
           uploadArtifacts: true
           temporaryPublicStorage: true

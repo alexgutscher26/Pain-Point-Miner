@@ -2,6 +2,8 @@ export type TimeWindow = "24h" | "7d" | "30d" | "90d";
 
 export type RedditSearchTimeRange = "day" | "week" | "month" | "year";
 
+export const TIME_WINDOWS = ["24h", "7d", "30d", "90d"] as const;
+
 export const DEFAULT_TIME_WINDOW: TimeWindow = "90d";
 
 export function normalizeTimeWindow(

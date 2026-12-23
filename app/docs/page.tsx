@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Header } from "@/components/landing/Header";
 import { Footer } from "@/components/landing/Footer";
 import { constructMetadata, siteConfig, siteUrl } from "@/lib/seo";
@@ -6,28 +7,39 @@ import { BreadcrumbJsonLd } from "@/components/seo/json-ld";
 import {
   Search,
   Zap,
+  Bot,
   Code,
   Key,
   LayoutDashboard,
   Database,
   Terminal,
+  ArrowRight,
+  BookOpen,
 } from "lucide-react";
-import Link from "next/link";
+import {
+  GridSection,
+  PageHero,
+  iconTile,
+  primaryBtn,
+  secondaryBtn,
+} from "@/components/landing/primitives";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = constructMetadata({
-  title: `Documentation - ${siteConfig.name}`,
+  title: "Documentation",
   description:
-    "Explore developer documentation, API references, scoring algorithms, and guides for ThreddIQ Reddit intelligence.",
+    "Explore documentation, scoring methods, exports, and guides for ThreddIQ Reddit intelligence.",
   path: "/docs",
-  ogImage: `${siteUrl}/api/og?title=Documentation&description=API+References%2C+Mining+Engine+Specs%2C+and+Guides&badge=Docs&category=Developer+Center`,
+  ogImage: `${siteUrl}/api/og?title=Documentation&description=Guides%2C+Mining+Engine+Specs%2C+and+Exports&badge=Docs&category=Developer+Center`,
 });
 
 const docSections = [
   {
     title: "Getting Started",
-    icon: <Zap className="h-6 w-6 text-yellow-500" />,
+    icon: <Zap className="h-4 w-4 text-orange-800" />,
+    tint: "bg-orange-100 text-orange-800",
     items: [
-      "Quickstart Guide",
+      "Quickstart guide",
       "Setting up your first scan",
       "Interpreting mining reports",
       "Validating pain points",
@@ -35,51 +47,78 @@ const docSections = [
   },
   {
     title: "Mining Engine",
-    icon: <Database className="h-6 w-6 text-emerald-500" />,
+    icon: <Database className="h-4 w-4 text-emerald-700" />,
+    tint: "bg-green-100 text-green-800",
     items: [
       "How semantic clustering works",
       "Custom problem patterns",
       "Subreddit filtering rules",
-      "Depth vs Speed",
+      "Depth vs speed",
     ],
   },
   {
     title: "Intelligence & Scoring",
-    icon: <Search className="h-6 w-6 text-[#ff4500]" />,
+    icon: <Search className="h-4 w-4 text-orange-800" />,
+    tint: "bg-orange-100 text-orange-800",
     items: [
       "Opportunity scoring explained",
       "Validation signals deep dive",
       "Desperation index tracking",
-      "Willingness to pay analysis",
+      "Willingness-to-pay analysis",
     ],
   },
   {
-    title: "Developer Tools",
-    icon: <Terminal className="h-6 w-6 text-indigo-500" />,
+    title: "Outputs & Workflow",
+    icon: <Terminal className="h-4 w-4 text-indigo-700" />,
+    tint: "bg-indigo-100 text-indigo-800",
     items: [
-      "API Documentation",
-      "Integrations overview",
-      "Custom webhooks",
-      "Exporting raw JSON",
+      "Tailored build spec for coding agents",
+      "Download build spec as Markdown (.md)",
+      "CSV and JSON exports (every plan), Notion on paid plans",
+      "Copy and share reports",
+    ],
+  },
+  {
+    title: "Integrations & Webhooks",
+    icon: <Code className="h-4 w-4 text-emerald-700" />,
+    tint: "bg-emerald-100 text-emerald-800",
+    items: [
+      "Notion export setup (Founder Pass & Studio Master)",
+      "Add token and parent page in Settings > Integrations",
+      "Signed scan.completed webhooks (Studio Master)",
+      "Verify X-PainPointMiner-Signature with HMAC-SHA256",
+    ],
+  },
+  {
+    title: "AI Agents & MCP",
+    icon: <Bot className="h-4 w-4 text-sky-700" />,
+    tint: "bg-sky-100 text-sky-800",
+    items: [
+      "Create named API keys in Settings > AI Agents",
+      "MCP endpoint: POST /api/mcp (Streamable HTTP JSON-RPC)",
+      "Tools: reports, build specs, scans, account credits",
+      "REST API under /api/v1 with Bearer API-key auth",
     ],
   },
   {
     title: "Account & Billing",
-    icon: <Key className="h-6 w-6 text-amber-500" />,
+    icon: <Key className="h-4 w-4 text-amber-700" />,
+    tint: "bg-amber-100 text-amber-800",
     items: [
-      "Subscription plans",
-      "Usage limits per month",
-      "Managing team workspaces",
-      "Trial entitlements",
+      "Lifetime Deal plans (Founder & Studio)",
+      "Monthly scan allowances",
+      "Account settings",
+      "14-day money-back guarantee",
     ],
   },
   {
     title: "Dashboard Guide",
-    icon: <LayoutDashboard className="h-6 w-6 text-sky-500" />,
+    icon: <LayoutDashboard className="h-4 w-4 text-sky-700" />,
+    tint: "bg-sky-100 text-sky-800",
     items: [
-      "Project organization",
       "Mission control overview",
       "Saving and sharing reports",
+      "Side-by-side comparison",
       "Subreddit heatmap visualization",
     ],
   },
@@ -87,7 +126,7 @@ const docSections = [
 
 export default function DocsPage() {
   return (
-    <div className="landing-gradient min-h-screen overflow-x-hidden font-sans text-zinc-900 selection:bg-[#ff4500]/10 selection:text-[#ff4500]">
+    <div className="min-h-screen overflow-x-hidden bg-white font-sans text-neutral-900 selection:bg-orange-500/10 selection:text-[#c2410c]">
       <BreadcrumbJsonLd
         items={[
           { name: "Home", item: "/" },
@@ -96,80 +135,294 @@ export default function DocsPage() {
       />
       <Header />
 
-      <main className="flex flex-col items-center px-6 pt-32 pb-24">
-        <div className="w-full max-w-6xl">
-          <header className="mb-20 text-center">
-            <h1 className="mb-6 text-[48px] font-extrabold tracking-tight text-zinc-900 md:text-[64px]">
-              ThreddIQ <span className="text-[#ff4500]">Docs</span>
-            </h1>
-            <p className="text-xl font-medium text-zinc-500">
-              Everything you need to master Reddit-driven product discovery.
-            </p>
-            <div className="group relative mx-auto mt-12 max-w-2xl">
-              <div className="absolute inset-0 bg-[#ff4500]/10 opacity-0 blur-[30px] transition-opacity group-hover:opacity-100" />
-              <div className="absolute top-1/2 left-4 -translate-y-1/2">
-                <Search className="h-5 w-5 text-zinc-500" />
-              </div>
-              <input
-                type="text"
-                placeholder="Search documentation..."
-                className="relative z-10 w-full rounded-2xl border border-black/10 bg-white/80 px-12 py-5 text-lg font-bold text-zinc-900 shadow-sm outline-hidden backdrop-blur-sm transition-colors focus:border-[#ff4500]/50"
-              />
-            </div>
-          </header>
+      <main className="flex w-full flex-col">
+        <PageHero
+          badge="Documentation"
+          badgeIcon={<BookOpen className="size-2.5" strokeWidth={2.5} />}
+          title="ThreddIQ docs"
+          description="Everything you need to master Reddit-driven product discovery, read your report, and turn an idea into a build spec."
+          actions={
+            <>
+              <Link href="/sample-report" className={cn(primaryBtn, "h-10")}>
+                See a sample report
+                <ArrowRight className="size-4" />
+              </Link>
+              <Link href="/pricing" className={cn(secondaryBtn, "h-10")}>
+                View pricing
+              </Link>
+            </>
+          }
+        />
 
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-            {docSections.map((section) => (
-              <div
-                key={section.title}
-                className="group glass-card relative flex flex-col items-start overflow-hidden rounded-[32px] p-8 transition-all hover:border-black/10"
-              >
-                <div className="mb-8 flex items-center gap-4">
-                  <div className="rounded-2xl border border-black/10 bg-black/5 p-3 transition-transform duration-500 group-hover:scale-110">
-                    {section.icon}
+        <GridSection>
+          <div className="px-4 py-12 sm:px-10 sm:py-16">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {docSections.map((section) => (
+                <div
+                  key={section.title}
+                  className="flex flex-col rounded-2xl border border-neutral-200 bg-white p-5 shadow-xs"
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={cn(
+                        "flex size-8 shrink-0 items-center justify-center rounded-lg border border-black/5",
+                        section.tint,
+                      )}
+                    >
+                      {section.icon}
+                    </span>
+                    <h2 className="font-display text-lg font-medium text-neutral-900">
+                      {section.title}
+                    </h2>
                   </div>
-                  <h3 className="text-xl font-extrabold tracking-tight text-zinc-900">
-                    {section.title}
+
+                  <ul className="mt-4 flex-1 divide-y divide-neutral-200 border-t border-neutral-200">
+                    {section.items.map((item) => (
+                      <li
+                        key={item}
+                        className="flex items-center justify-between gap-3 py-2.5 text-sm text-neutral-600"
+                      >
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+
+            <div
+              id="ai-agents"
+              className="mt-10 scroll-mt-28 rounded-2xl border border-neutral-200 bg-white p-5 shadow-xs sm:p-6"
+            >
+              <div className="flex items-center gap-3">
+                <span
+                  className={cn(
+                    "flex size-8 shrink-0 items-center justify-center rounded-lg border border-black/5",
+                    "bg-sky-100 text-sky-800",
+                  )}
+                >
+                  <Bot className="h-4 w-4" />
+                </span>
+                <h2 className="font-display text-xl font-medium text-neutral-900">
+                  AI Agents &amp; MCP
+                </h2>
+              </div>
+              <p className="mt-4 max-w-3xl text-sm leading-relaxed text-neutral-600">
+                Connect MCP-compatible AI agents or scripts to ThreddIQ with an
+                API key. Create a named key in{" "}
+                <Link
+                  href="/dashboard/settings"
+                  className="font-medium text-neutral-900 underline decoration-neutral-300 underline-offset-4 hover:text-[#c2410c]"
+                >
+                  Settings &gt; AI Agents
+                </Link>
+                . The full key is shown once; ThreddIQ stores only its SHA-256
+                hash. Revoking a key stops requests from it immediately.
+              </p>
+
+              <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
+                  <h3 className="text-sm font-medium text-neutral-900">
+                    Authentication &amp; limits
                   </h3>
+                  <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-neutral-600">
+                    <li>
+                      Send{" "}
+                      <code className="rounded bg-white px-1 py-0.5 font-mono text-xs">
+                        Authorization: Bearer &lt;api-key&gt;
+                      </code>{" "}
+                      on every agent request.
+                    </li>
+                    <li>
+                      Each key allows 120 requests per minute (in-memory
+                      limiter, enforced per app instance). Accounts can have up
+                      to 10 active keys.
+                    </li>
+                    <li>
+                      Settings shows each key&apos;s prefix, creation date, last
+                      used time, and request count.
+                    </li>
+                    <li>
+                      Keys act as the owning account on agent routes: they can
+                      read reports, save or categorize reports when the plan
+                      allows, and start scans within the account&apos;s plan
+                      allowance, credits, depth limits, subreddit limits, and
+                      custom-pattern rules.
+                    </li>
+                    <li>
+                      API keys cannot access settings, billing, integrations,
+                      API-key management, or admin routes. Those require a
+                      signed-in browser session.
+                    </li>
+                  </ul>
                 </div>
 
-                <ul className="w-full flex-1 space-y-4">
-                  {section.items.map((item) => (
-                    <li key={item} className="group/item">
-                      <Link
-                        href="#"
-                        className="group/link flex items-center justify-between rounded-xl border border-transparent p-3 transition-colors hover:border-black/10 hover:bg-black/5"
-                      >
-                        <span className="text-sm font-bold text-zinc-500 transition-colors group-hover/link:text-zinc-900">
-                          {item}
-                        </span>
-                        <Zap className="h-3.5 w-3.5 -translate-x-2 text-zinc-400 opacity-0 transition-colors duration-300 group-hover/link:translate-x-0 group-hover/link:text-[#ff4500] group-hover/link:opacity-100" />
-                      </Link>
+                <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
+                  <h3 className="text-sm font-medium text-neutral-900">
+                    MCP endpoint &amp; tools
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-neutral-600">
+                    Endpoint:{" "}
+                    <code className="rounded bg-white px-1 py-0.5 font-mono text-xs">
+                      POST /api/mcp
+                    </code>{" "}
+                    (stateless Streamable HTTP JSON-RPC 2.0). Supports{" "}
+                    <code className="font-mono text-xs">initialize</code>,{" "}
+                    <code className="font-mono text-xs">ping</code>,{" "}
+                    <code className="font-mono text-xs">tools/list</code>, and{" "}
+                    <code className="font-mono text-xs">tools/call</code>.
+                  </p>
+                  <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-neutral-600">
+                    <li>
+                      <code className="font-mono text-xs text-neutral-900">
+                        list_reports
+                      </code>{" "}
+                      — list your reports with scores and status.
                     </li>
-                  ))}
-                </ul>
-
-                <button className="mt-8 w-full rounded-xl bg-black/5 py-3 text-xs font-black tracking-widest text-zinc-500 uppercase transition-all hover:bg-black/10 hover:text-zinc-900">
-                  View All
-                </button>
+                    <li>
+                      <code className="font-mono text-xs text-neutral-900">
+                        get_report
+                      </code>{" "}
+                      — read pain points, quotes, budget signals, and source
+                      links.
+                    </li>
+                    <li>
+                      <code className="font-mono text-xs text-neutral-900">
+                        get_build_spec
+                      </code>{" "}
+                      — generate a Markdown build spec for a pain point.
+                    </li>
+                    <li>
+                      <code className="font-mono text-xs text-neutral-900">
+                        start_scan
+                      </code>{" "}
+                      — start a scan (uses plan allowance/credits).
+                    </li>
+                    <li>
+                      <code className="font-mono text-xs text-neutral-900">
+                        get_scan_status
+                      </code>{" "}
+                      — poll a scan until it completes or fails.
+                    </li>
+                    <li>
+                      <code className="font-mono text-xs text-neutral-900">
+                        get_account
+                      </code>{" "}
+                      — check plan, entitlements, and remaining scan credits.
+                    </li>
+                  </ul>
+                </div>
               </div>
-            ))}
-          </div>
 
-          <div className="mt-20 flex flex-col items-center justify-between gap-8 rounded-[32px] border border-[#ff4500]/10 bg-linear-to-r from-[#ff4500]/5 to-[#f59e0b]/5 p-12 shadow-sm sm:flex-row">
-            <div className="flex flex-col items-start gap-2">
-              <h4 className="text-2xl font-black text-zinc-900">
-                Need more help?
-              </h4>
-              <p className="font-medium tracking-tight text-zinc-500">
-                Our support team is ready to help you with any questions.
-              </p>
+              <div className="mt-5">
+                <h3 className="text-sm font-medium text-neutral-900">
+                  REST API
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-neutral-600">
+                  All{" "}
+                  <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-xs">
+                    /api/v1
+                  </code>{" "}
+                  routes require an API key. Successful responses include an{" "}
+                  <code className="font-mono text-xs">X-API-Version: v1</code>{" "}
+                  header.
+                </p>
+                <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-neutral-600">
+                  <li>
+                    <code className="font-mono text-xs text-neutral-900">
+                      GET /api/v1/account
+                    </code>{" "}
+                    — plan, entitlements, and scan credits.
+                  </li>
+                  <li>
+                    <code className="font-mono text-xs text-neutral-900">
+                      GET /api/v1/reports
+                    </code>{" "}
+                    — list reports. Query: limit, savedOnly, category, minScore,
+                    days, status.
+                  </li>
+                  <li>
+                    <code className="font-mono text-xs text-neutral-900">
+                      GET /api/v1/reports/&#123;id&#125;
+                    </code>{" "}
+                    — report detail with pain points.
+                  </li>
+                  <li>
+                    <code className="font-mono text-xs text-neutral-900">
+                      GET /api/v1/reports/&#123;id&#125;/build-spec
+                    </code>{" "}
+                    — Markdown build spec. Query: painPointId or painPointIndex
+                    (default top-ranked).
+                  </li>
+                  <li>
+                    <code className="font-mono text-xs text-neutral-900">
+                      POST /api/v1/scans
+                    </code>{" "}
+                    — start a scan. Body: keyword, subreddits, customPatterns,
+                    miningDepth, timeWindow, idempotencyKey.
+                  </li>
+                  <li>
+                    <code className="font-mono text-xs text-neutral-900">
+                      GET /api/v1/scans/&#123;id&#125;
+                    </code>{" "}
+                    — scan status and pain point count.
+                  </li>
+                </ul>
+                <p className="mt-3 text-sm leading-relaxed text-neutral-600">
+                  Existing dashboard scan and report routes also accept API
+                  keys:{" "}
+                  <code className="font-mono text-xs">POST /api/search</code>,{" "}
+                  <code className="font-mono text-xs">
+                    GET /api/search/status?id=&#123;id&#125;
+                  </code>
+                  , <code className="font-mono text-xs">GET /api/reports</code>,
+                  and{" "}
+                  <code className="font-mono text-xs">
+                    GET/PATCH /api/reports/&#123;id&#125;
+                  </code>
+                  . PATCH can save or categorize a report when the plan allows.
+                </p>
+              </div>
+
+              <div className="mt-5">
+                <h3 className="text-sm font-medium text-neutral-900">
+                  Quick check
+                </h3>
+                <pre className="mt-2 overflow-x-auto rounded-lg border border-neutral-200 bg-neutral-950 p-4 font-mono text-xs leading-relaxed text-neutral-100">
+                  <code>{`curl -X POST "$APP_URL/api/mcp" \\
+  -H "Authorization: Bearer $THREDDIQ_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`}</code>
+                </pre>
+              </div>
             </div>
-            <button className="flex items-center gap-2 rounded-xl border border-black/10 bg-black/5 px-8 py-4 font-bold text-zinc-900 transition-all hover:bg-black/10">
-              Contact Support <Code className="h-4 w-4" />
-            </button>
+
+            <div className="mt-10 flex flex-col items-start justify-between gap-5 rounded-2xl border border-neutral-200 bg-neutral-50 p-6 sm:flex-row sm:items-center">
+              <div className="flex items-start gap-3">
+                <span
+                  className={cn(iconTile, "mt-0.5 bg-blue-400 text-blue-900")}
+                >
+                  <Code className="size-2.5" strokeWidth={2.5} />
+                </span>
+                <div>
+                  <h2 className="font-display text-xl font-medium text-neutral-900">
+                    Need more help?
+                  </h2>
+                  <p className="mt-1 text-sm text-neutral-500">
+                    Send us a note and we will get back to you.
+                  </p>
+                </div>
+              </div>
+              <Link
+                href={`mailto:${siteConfig.supportEmail}`}
+                className={cn(secondaryBtn, "h-9 shrink-0")}
+              >
+                Contact support
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </div>
           </div>
-        </div>
+        </GridSection>
       </main>
 
       <Footer />

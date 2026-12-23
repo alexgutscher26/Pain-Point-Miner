@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getServerSession } from "@/lib/auth";
+import { buildSignInRedirectPathFromHeaders } from "@/lib/auth-redirect";
 import { BillingPageClient } from "@/components/dashboard/billing-page-client";
 import {
   type BillingPlan,
@@ -8,6 +9,9 @@ import {
   getPlanEntitlements,
 } from "@/lib/plan-gating";
 import { resolvePlanContext } from "@/lib/plan-resolver";
+import { db } from "@/lib/db";
+import { userPreferences } from "@/lib/db/schema";
+import { eq } from "drizzle-orm";
 import { Stripe } from "stripe";
 
 type BillingPurchaseOption = {
@@ -37,7 +41,7 @@ export default async function BillingPage({
   const session = await getServerSession(requestHeaders);
 
   if (!session) {
-    redirect("/sign-in");
+    redirect(buildSignInRedirectPathFromHeaders(requestHeaders));
   }
 
   const stripeConfigured = Boolean(
@@ -77,8 +81,7 @@ export default async function BillingPage({
         checkoutSession.metadata?.userId === session.user.id
       ) {
         const tier = checkoutSession.metadata.ltdTier as
-          | "founder"
-          | "professional";
+          "founder" | "professional";
         const amountPaid = parseFloat(
           checkoutSession.metadata.amountPaid || "0",
         );
@@ -176,6 +179,14 @@ export default async function BillingPage({
   const currentPlan = planContext.plan;
   const entitlements = getPlanEntitlements(currentPlan);
   const creditSummary = await getCreditSummary(session.user.id, currentPlan);
+  let byokActive = false;
+  if (entitlements.hasByok) {
+    const preferences = await db.query.userPreferences.findFirst({
+      where: eq(userPreferences.userId, session.user.id),
+      columns: { customApiKey: true },
+    });
+    byokActive = Boolean(preferences?.customApiKey?.trim());
+  }
 
   return (
     <BillingPageClient
@@ -186,6 +197,7 @@ export default async function BillingPage({
       planPurchaseRequired={planContext.planPurchaseRequired}
       entitlements={entitlements}
       usage={creditSummary}
+      byokActive={byokActive}
     />
   );
 }

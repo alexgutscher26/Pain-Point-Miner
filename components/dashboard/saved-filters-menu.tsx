@@ -19,7 +19,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { SavedFilterPreset, DEFAULT_FILTER_PRESETS } from "@/lib/saved-filters";
+import {
+  iconTile,
+  primaryBtn,
+  secondaryBtn,
+} from "@/components/landing/primitives";
 
 interface SavedFiltersMenuProps {
   currentFilters: {
@@ -139,35 +145,40 @@ export function SavedFiltersMenu({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button className="group flex cursor-pointer items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50/80 px-3.5 py-2 font-mono text-[11px] font-bold tracking-wide text-zinc-700 uppercase transition-all outline-none hover:border-[#ff4500]/40 hover:bg-white hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950/80 dark:text-zinc-300 dark:hover:bg-zinc-900">
+          <button className="group flex cursor-pointer items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm leading-none font-medium text-neutral-700 shadow-xs transition-colors outline-none hover:border-neutral-400">
             <Bookmark
-              className={`h-3.5 w-3.5 transition-colors ${activePreset ? "text-[#ff4500]" : "text-zinc-400 group-hover:text-[#ff4500]"}`}
+              className={cn(
+                "size-3.5 transition-colors",
+                activePreset
+                  ? "text-[#c2410c]"
+                  : "text-neutral-400 group-hover:text-neutral-900",
+              )}
             />
             <span>{activePreset ? activePreset.name : "Saved Views"}</span>
             {isLoading && (
-              <Loader2 className="h-3 w-3 animate-spin text-zinc-400" />
+              <Loader2 className="size-3 animate-spin text-neutral-400" />
             )}
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="start"
-          className="w-72 rounded-2xl border border-zinc-200/90 bg-white p-2 shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
+          className="w-72 rounded-xl border border-neutral-200 bg-white p-1.5 text-neutral-900 shadow-lg"
         >
           <div className="flex items-center justify-between px-2.5 py-1.5">
-            <DropdownMenuLabel className="p-0 font-mono text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
-              Filter Presets
+            <DropdownMenuLabel className="p-0 font-mono text-[11px] font-normal tracking-[0.12em] text-neutral-500 uppercase">
+              Filter presets
             </DropdownMenuLabel>
             <button
               type="button"
               onClick={() => setIsSavingModalOpen(true)}
-              className="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold text-[#ff4500] transition-colors hover:bg-[#ff4500]/10"
+              className="flex cursor-pointer items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-xs font-medium text-neutral-700 shadow-xs transition-colors hover:border-neutral-400 hover:text-neutral-900"
             >
-              <BookmarkPlus className="h-3 w-3" />
+              <BookmarkPlus className="size-3" />
               <span>Save Current</span>
             </button>
           </div>
 
-          <DropdownMenuSeparator className="my-1 bg-zinc-100 dark:bg-zinc-900" />
+          <DropdownMenuSeparator className="my-1 bg-neutral-200" />
 
           <div className="max-h-60 space-y-0.5 overflow-y-auto">
             {presets.map((preset) => {
@@ -180,33 +191,34 @@ export function SavedFiltersMenu({
                     onApplyPreset(preset.filters, preset.name);
                     toast.info(`Applied view: ${preset.name}`);
                   }}
-                  className={`group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition-colors ${
+                  className={cn(
+                    "group flex cursor-pointer items-center justify-between rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
                     isSelected
-                      ? "bg-[#ff4500]/10 font-bold text-[#ff4500]"
-                      : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
-                  }`}
+                      ? "border-neutral-200 bg-white text-neutral-800 drop-shadow-xs"
+                      : "border-transparent text-neutral-600 hover:bg-neutral-100 hover:text-neutral-800",
+                  )}
                 >
                   <div className="flex items-center gap-2 truncate">
                     {preset.isDefault ? (
-                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                      <Sparkles className="size-3.5 shrink-0 text-[#c2410c]" />
                     ) : (
-                      <Bookmark className="h-3.5 w-3.5 shrink-0 text-zinc-400 group-hover:text-[#ff4500]" />
+                      <Bookmark className="size-3.5 shrink-0 text-neutral-400 group-hover:text-neutral-900" />
                     )}
                     <span className="truncate">{preset.name}</span>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
                     {isSelected && (
-                      <Check className="h-3.5 w-3.5 text-[#ff4500]" />
+                      <Check className="size-3.5 text-[#c2410c]" />
                     )}
                     {!preset.isDefault && (
                       <button
                         type="button"
                         onClick={(e) => handleDeletePreset(e, preset)}
-                        className="cursor-pointer rounded-md p-1 text-zinc-400 opacity-0 transition-all group-hover:opacity-100 hover:bg-red-500/10 hover:text-red-500"
+                        className="cursor-pointer rounded-md p-1 text-neutral-400 opacity-0 transition-all group-hover:opacity-100 hover:bg-rose-50 hover:text-rose-600"
                         title="Delete custom preset"
                       >
-                        <Trash2 className="h-3 w-3" />
+                        <Trash2 className="size-3" />
                       </button>
                     )}
                   </div>
@@ -219,29 +231,34 @@ export function SavedFiltersMenu({
 
       {/* Save Preset Modal */}
       {isSavingModalOpen && (
-        <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs duration-200">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3 dark:border-zinc-800">
-              <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#ff4500]/10 text-[#ff4500]">
-                  <BookmarkPlus className="h-4 w-4" />
-                </div>
-                <h3 className="text-base font-bold text-zinc-900 dark:text-white">
+        <div className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 duration-200">
+          <div className="w-full max-w-md rounded-xl border border-neutral-200 bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-neutral-200 pb-3.5">
+              <div className="flex items-center gap-2.5">
+                <span
+                  className={cn(
+                    iconTile,
+                    "size-8 rounded-lg bg-orange-400 text-neutral-900",
+                  )}
+                >
+                  <BookmarkPlus className="size-4" strokeWidth={2.5} />
+                </span>
+                <h3 className="font-display text-lg leading-snug font-medium text-neutral-900">
                   Save Filter Preset
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsSavingModalOpen(false)}
-                className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                className="cursor-pointer rounded-lg p-1.5 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
               >
-                <X className="h-4 w-4" />
+                <X className="size-4" />
               </button>
             </div>
 
             <form onSubmit={handleSaveCurrent} className="mt-4 space-y-4">
               <div>
-                <label className="mb-1.5 block font-mono text-xs font-bold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
+                <label className="mb-1.5 block font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
                   Preset Name
                 </label>
                 <input
@@ -250,18 +267,18 @@ export function SavedFiltersMenu({
                   onChange={(e) => setPresetNameInput(e.target.value)}
                   placeholder="e.g. High-Urgency Fintech (70+)"
                   autoFocus
-                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm font-medium text-zinc-900 transition-all outline-none focus:border-[#ff4500] focus:bg-white focus:ring-2 focus:ring-[#ff4500]/20 dark:border-zinc-800 dark:bg-zinc-950 dark:text-white dark:focus:bg-zinc-900"
+                  className="w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2.5 text-sm text-neutral-900 shadow-xs transition-all outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-4 focus:ring-neutral-200"
                 />
               </div>
 
-              <div className="space-y-1 rounded-xl border border-zinc-100 bg-zinc-50/50 p-3 text-[11px] text-zinc-500 dark:border-zinc-800/80 dark:bg-zinc-950/40 dark:text-zinc-400">
-                <p className="font-mono font-bold text-zinc-700 uppercase dark:text-zinc-300">
-                  Included Filters:
+              <div className="space-y-2 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-xs text-neutral-500">
+                <p className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+                  Included filters
                 </p>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2">
                   <div>
                     Date:{" "}
-                    <span className="font-semibold text-zinc-900 dark:text-zinc-200">
+                    <span className="font-medium text-neutral-900">
                       {currentFilters.days === "all"
                         ? "All Time"
                         : `${currentFilters.days}d`}
@@ -269,19 +286,19 @@ export function SavedFiltersMenu({
                   </div>
                   <div>
                     Status:{" "}
-                    <span className="font-semibold text-zinc-900 dark:text-zinc-200">
+                    <span className="font-medium text-neutral-900">
                       {currentFilters.status}
                     </span>
                   </div>
                   <div>
                     Min Score:{" "}
-                    <span className="font-semibold text-zinc-900 dark:text-zinc-200">
+                    <span className="font-medium text-neutral-900">
                       {currentFilters.minScore}+
                     </span>
                   </div>
                   <div>
                     Starred:{" "}
-                    <span className="font-semibold text-zinc-900 dark:text-zinc-200">
+                    <span className="font-medium text-neutral-900">
                       {currentFilters.savedOnly === "true" ? "Yes" : "No"}
                     </span>
                   </div>
@@ -292,18 +309,19 @@ export function SavedFiltersMenu({
                 <button
                   type="button"
                   onClick={() => setIsSavingModalOpen(false)}
-                  className="cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold text-zinc-600 transition-colors hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                  className={cn(secondaryBtn, "px-4 py-2 text-sm")}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isPending || !presetNameInput.trim()}
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#ff4500] px-5 py-2 font-mono text-xs font-bold text-white uppercase shadow-xs transition-all hover:bg-[#e03d00] disabled:opacity-50"
-                >
-                  {isPending && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  className={cn(
+                    primaryBtn,
+                    "px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50",
                   )}
+                >
+                  {isPending && <Loader2 className="size-3.5 animate-spin" />}
                   <span>Save Preset</span>
                 </button>
               </div>

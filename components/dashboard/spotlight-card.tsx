@@ -53,7 +53,7 @@ export function SpotlightCard({
           style={{
             background: `radial-gradient(
               400px circle at ${mousePosition.x}px ${mousePosition.y}px,
-              rgba(255, 215, 0, 0.12),
+              rgba(23, 23, 23, 0.04),
               transparent 80%
             )`,
           }}

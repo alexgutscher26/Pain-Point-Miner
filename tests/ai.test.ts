@@ -1,10 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+
+vi.mock("@/lib/logger", () => ({
+  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
 import {
   extractPainPoints,
   getModelForDepth,
   AI_MODELS,
   AI_MODEL_LABELS,
 } from "@/lib/ai";
+import { logger } from "@/lib/logger";
 
 describe("extractPainPoints", () => {
   const originalEnv = process.env;
@@ -304,17 +310,23 @@ describe("extractPainPoints", () => {
     const result = await extractPainPoints(mockPost);
 
     expect(result).toEqual([]);
-    expect(console.error).toHaveBeenCalledWith(
-      "Error in AI extraction:",
-      expect.any(Error),
-    );
-    expect(console.error).toHaveBeenCalledWith(
-      "Error in AI extraction:",
+    expect(logger.error).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: expect.stringContaining(
-          "All models in fallback chain failed to produce a valid response",
-        ),
+        event: "ai.extraction_failed",
+        error: expect.any(Object),
       }),
+      "Error in AI extraction",
+    );
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "ai.extraction_failed",
+        error: expect.objectContaining({
+          message: expect.stringContaining(
+            "All models in fallback chain failed to produce a valid response",
+          ),
+        }),
+      }),
+      "Error in AI extraction",
     );
   });
 

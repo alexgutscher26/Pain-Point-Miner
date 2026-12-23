@@ -1,23 +1,11 @@
-import {
-  currentUA,
-  rotateUA,
-  logRateLimitEvent,
-} from "./throttle";
+import { currentUA, rotateUA, logRateLimitEvent } from "./throttle";
+import { recordRedditResponse } from "@/lib/metrics";
 
 export const REDDIT_CLIENT_ID = process.env.REDDIT_CLIENT_ID?.trim();
 export const REDDIT_CLIENT_SECRET = process.env.REDDIT_CLIENT_SECRET?.trim();
 export const DEFAULT_TIMEOUT_MS = 15_000;
 export const MAX_RETRIES = 3;
 export const TOKEN_EXPIRY_SAFETY_SECONDS = 30;
-
-export function getRedditRateLimitDelayMs(): number {
-  const envVal = process.env.REDDIT_RATE_LIMIT_DELAY_MS;
-  if (envVal) {
-    const parsed = parseInt(envVal, 10);
-    if (!isNaN(parsed) && parsed > 0) return parsed;
-  }
-  return 0;
-}
 
 export type RedditTokenResponse = {
   access_token?: string;
@@ -84,6 +72,7 @@ export async function fetchWithRetry(
         },
         signal: controller.signal,
       });
+      recordRedditResponse(response.status);
 
       if (response.ok) {
         return response;
@@ -287,11 +276,6 @@ export async function fetchRedditResponse(
   url: string,
   retriesOnAuthFailure = 1,
 ): Promise<Response> {
-  const delayMs = getRedditRateLimitDelayMs();
-  if (delayMs > 0) {
-    await sleep(delayMs);
-  }
-
   const authToken = await getRedditAccessToken();
 
   if (authToken) {

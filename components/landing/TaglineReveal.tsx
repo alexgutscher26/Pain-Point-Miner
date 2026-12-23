@@ -64,9 +64,15 @@ export function TaglineReveal() {
   }, [words.length]);
 
   return (
-    <GridSection id="manifesto" innerClassName="relative scroll-mt-14 px-4 py-32 sm:py-40">
+    <GridSection
+      id="manifesto"
+      innerClassName="relative scroll-mt-14 px-4 py-32 sm:py-40"
+    >
       {/* Dot grid */}
-      <div aria-hidden className="dub-dots pointer-events-none absolute inset-0" />
+      <div
+        aria-hidden
+        className="dub-dots pointer-events-none absolute inset-0"
+      />
 
       {/* Floating icon cards */}
       {FLOAT_CARDS.map((card, idx) => (
@@ -103,7 +109,7 @@ export function TaglineReveal() {
           <Link
             href="#features"
             aria-label="Pain point mining"
-            className="mx-0.5 inline-flex size-7 -translate-y-0.5 items-center justify-center rounded-lg border border-black/5 bg-orange-400 text-orange-900 transition-transform hover:-translate-y-1.5 hover:rotate-6"
+            className="mx-0.5 inline-flex size-7 -translate-y-0.5 items-center justify-center rounded-lg border border-black/5 bg-orange-400 text-neutral-900 transition-transform hover:-translate-y-1.5 hover:rotate-6"
           >
             <MessageSquare className="size-3.5" strokeWidth={2.25} />
           </Link>{" "}

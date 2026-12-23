@@ -43,8 +43,8 @@ export function PainPointFeedback({ painPointId }: PainPointFeedbackProps) {
 
   if (voted) {
     return (
-      <div className="animate-in fade-in zoom-in flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 duration-300">
-        <span className="text-[10px] font-black tracking-widest text-emerald-400 uppercase">
+      <div className="animate-in fade-in zoom-in flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 duration-300">
+        <span className="text-xs font-medium text-emerald-700">
           Thanks for the feedback!
         </span>
       </div>
@@ -53,39 +53,37 @@ export function PainPointFeedback({ painPointId }: PainPointFeedbackProps) {
 
   return (
     <div className="flex items-center gap-2">
-      <p className="mr-2 text-[10px] font-black tracking-widest text-zinc-600 uppercase">
-        Accurate?
-      </p>
+      <p className="mr-2 text-xs font-medium text-neutral-500">Accurate?</p>
       <button
         onClick={() => handleVote(1)}
         disabled={isSubmitting}
-        className={`rounded-lg border p-2 transition-all ${
+        className={`cursor-pointer rounded-lg border p-2 transition-all ${
           vote === 1
-            ? "border-emerald-500/40 bg-emerald-500/20 text-emerald-500"
-            : "border-white/10 bg-zinc-900 text-zinc-400 hover:bg-white/5"
+            ? "border-emerald-200 bg-emerald-50 text-emerald-600"
+            : "border-neutral-200 bg-white text-neutral-500 shadow-xs hover:border-neutral-400 hover:text-neutral-900"
         } disabled:opacity-50`}
         title="Thumbs Up"
       >
         {isSubmitting && vote === 1 ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
+          <Loader2 className="size-4 animate-spin" />
         ) : (
-          <ThumbsUp className="h-4 w-4" />
+          <ThumbsUp className="size-4" />
         )}
       </button>
       <button
         onClick={() => handleVote(-1)}
         disabled={isSubmitting}
-        className={`rounded-lg border p-2 transition-all ${
+        className={`cursor-pointer rounded-lg border p-2 transition-all ${
           vote === -1
-            ? "border-rose-500/40 bg-rose-500/20 text-rose-500"
-            : "border-white/10 bg-zinc-900 text-zinc-400 hover:bg-white/5"
+            ? "border-rose-200 bg-rose-50 text-rose-600"
+            : "border-neutral-200 bg-white text-neutral-500 shadow-xs hover:border-neutral-400 hover:text-neutral-900"
         } disabled:opacity-50`}
         title="Thumbs Down"
       >
         {isSubmitting && vote === -1 ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
+          <Loader2 className="size-4 animate-spin" />
         ) : (
-          <ThumbsDown className="h-4 w-4" />
+          <ThumbsDown className="size-4" />
         )}
       </button>
     </div>

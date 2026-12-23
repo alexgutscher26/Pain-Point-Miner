@@ -12,14 +12,19 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { getSafeNextPath, withNextParam } from "@/lib/auth-redirect";
+import { ATTRIBUTION_SOURCE_OPTIONS } from "@/lib/attribution";
 import { iconTile, primaryBtn } from "@/components/landing/primitives";
-import { completeOnboardingAction } from "../actions";
+import {
+  completeOnboardingAction,
+  saveAttributionSourceAction,
+} from "../actions";
 
 const BENEFITS = [
   {
     icon: FileSearch,
-    label: "We'll scan thousands of posts for you",
-    tint: "bg-orange-400 text-orange-900",
+    label: "We'll scan matching Reddit posts for you",
+    tint: "bg-orange-400 text-neutral-900",
   },
   {
     icon: Brain,
@@ -38,17 +43,35 @@ export default function OnboardingStep3() {
   const searchParams = useSearchParams();
   const niche = searchParams.get("niche");
   const initialSubreddits = searchParams.get("subreddits");
+  const rawNext = searchParams.get("next");
+  const nextPath = getSafeNextPath(rawNext, "/dashboard");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [attributionSource, setAttributionSource] = useState("");
+
+  const persistAttribution = async () => {
+    if (!attributionSource) return;
+    try {
+      await saveAttributionSourceAction(attributionSource);
+    } catch (error) {
+      console.error("Failed to save attribution source:", error);
+    }
+  };
 
   const handleFinish = async () => {
     setIsSubmitting(true);
+    await persistAttribution();
     await completeOnboardingAction();
-    router.push("/dashboard");
+    router.push(nextPath);
   };
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
+    setIsSubmitting(true);
+    await persistAttribution();
     router.push(
-      `/onboarding/celebration?niche=${niche ?? ""}${initialSubreddits ? `&subreddits=${initialSubreddits}` : ""}`,
+      withNextParam(
+        `/onboarding/celebration?niche=${niche ?? ""}${initialSubreddits ? `&subreddits=${initialSubreddits}` : ""}`,
+        rawNext,
+      ),
     );
   };
 
@@ -62,7 +85,7 @@ export default function OnboardingStep3() {
           Step 3 of 3 · First scan
         </span>
       </div>
-      <h1 className="mt-3 font-display text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl">
+      <h1 className="font-display mt-3 text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl">
         Run your first scan
       </h1>
       <p className="mt-3 text-base text-pretty text-neutral-500 sm:text-lg">
@@ -120,7 +143,7 @@ export default function OnboardingStep3() {
       {/* Scan card */}
       <div className="mt-6 rounded-xl border border-neutral-300 bg-white p-6 text-center shadow-xs sm:p-8">
         <div className="flex flex-col items-center gap-4">
-          <div className="flex size-12 items-center justify-center rounded-xl border border-black/5 bg-orange-400 text-orange-900">
+          <div className="flex size-12 items-center justify-center rounded-xl border border-black/5 bg-orange-400 text-neutral-900">
             <Rocket className="size-5" />
           </div>
           <div>
@@ -136,12 +159,45 @@ export default function OnboardingStep3() {
           <button
             type="button"
             onClick={handleContinue}
-            className={cn(primaryBtn, "h-10")}
+            disabled={isSubmitting}
+            className={cn(
+              primaryBtn,
+              "h-10 disabled:cursor-not-allowed disabled:opacity-50",
+            )}
           >
             Launch Setup
             <ArrowRight className="size-4" />
           </button>
         </div>
+      </div>
+
+      {/* Optional attribution question */}
+      <div className="mt-6 rounded-xl border border-neutral-200 bg-white p-5 text-left shadow-xs">
+        <label
+          htmlFor="attribution-source"
+          className="block text-sm font-medium text-neutral-900"
+        >
+          How did you hear about ThreddIQ?{" "}
+          <span className="font-normal text-neutral-500">(optional)</span>
+        </label>
+        <p className="mt-1 text-xs leading-relaxed text-neutral-500">
+          Helps us learn which channels reach founders like you.
+        </p>
+        <select
+          id="attribution-source"
+          name="attribution-source"
+          value={attributionSource}
+          onChange={(event) => setAttributionSource(event.target.value)}
+          disabled={isSubmitting}
+          className="mt-3 h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-900 focus:border-neutral-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <option value="">Select one (optional)</option>
+          {ATTRIBUTION_SOURCE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Bottom actions */}
@@ -150,7 +206,10 @@ export default function OnboardingStep3() {
           type="button"
           onClick={() =>
             router.push(
-              `/onboarding/step-2?niche=${niche ?? ""}${initialSubreddits ? `&subreddits=${initialSubreddits}` : ""}`,
+              withNextParam(
+                `/onboarding/step-2?niche=${niche ?? ""}${initialSubreddits ? `&subreddits=${initialSubreddits}` : ""}`,
+                rawNext,
+              ),
             )
           }
           className="inline-flex cursor-pointer items-center justify-center gap-2 text-sm font-medium text-neutral-500 transition-colors hover:text-neutral-900"

@@ -1,5 +1,6 @@
 import React from "react";
 import { siteConfig, siteUrl } from "@/lib/seo";
+import { LTD_PRICING, getMonthlyScanSummary } from "@/lib/ltd-pricing";
 
 /**
  * Escapes characters that could terminate <script> tags or inject HTML into JSON-LD scripts.
@@ -42,15 +43,12 @@ export function OrganizationJsonLd() {
       height: 512,
     },
     description: siteConfig.description,
-    sameAs: [
-      "https://twitter.com/snackforcode",
-      "https://github.com/alexgutscher26/Pain-Point-Miner",
-    ],
+    sameAs: siteConfig.socialLinks.map((link) => link.href),
     contactPoint: {
       "@type": "ContactPoint",
       contactType: "Customer Support",
-      url: `${siteUrl}/dashboard/help-support`,
-      email: "support@painpointminer.com",
+      url: `${siteUrl}/#faq`,
+      email: siteConfig.supportEmail,
     },
     knowsAbout: [
       "Customer Pain Point Discovery",
@@ -96,6 +94,8 @@ export function WebSiteJsonLd() {
 }
 
 export function SoftwareAppJsonLd() {
+  const founder = LTD_PRICING.founder;
+  const professional = LTD_PRICING.professional;
   const schema = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
@@ -106,51 +106,43 @@ export function SoftwareAppJsonLd() {
     url: siteUrl,
     description: siteConfig.description,
     screenshot: `${siteUrl}/og.png`,
-    softwareVersion: "2.5.0",
+    softwareVersion: "2.0.0",
     offers: [
       {
         "@type": "Offer",
         price: "0",
         priceCurrency: "USD",
         name: "Starter Tier",
-        description: "1 free monthly scan with basic AI pain point discovery",
+        description: "1 free sample scan with basic AI pain point discovery",
         category: "Free",
       },
       {
         "@type": "Offer",
-        price: "149",
+        price: String(founder.priceUsd),
         priceCurrency: "USD",
-        name: "Founder Pass (Lifetime Deal)",
-        description:
-          "30 monthly Reddit scans renewed forever, 10 subreddits per search, deep mining depth, saved reports, and permanent lifetime access",
+        name: `${founder.name} (Lifetime Deal)`,
+        description: `One-time payment. ${founder.monthlyCredits} scan credits per month (up to ${getMonthlyScanSummary("founder")} scans), refreshed monthly for life, 10 subreddits per search, deep mining depth, saved reports, and lifetime access`,
         category: "Lifetime Access",
       },
       {
         "@type": "Offer",
-        price: "299",
+        price: String(professional.priceUsd),
         priceCurrency: "USD",
-        name: "Professional Studio Master (Lifetime Deal)",
-        description:
-          "100 monthly Reddit scans renewed forever, unlimited subreddits, ultra deep dive, trend detection, SaaS opportunity engine, and custom patterns",
+        name: `${professional.name} (Lifetime Deal)`,
+        description: `One-time payment. ${professional.monthlyCredits} scan credits per month (up to ${getMonthlyScanSummary("professional")} scans), refreshed monthly for life, unlimited subreddits, deeper mining, trend detection, and custom patterns`,
         category: "Lifetime Access",
       },
     ],
     featureList: [
       "Reddit Pain Point Extraction",
+      "Tailored Build Spec for AI Coding Agents (Copy or Download .md)",
       "AI Opportunity Scoring & Willingness-to-Pay Analysis",
       "Sentiment & Desperation Index",
       "Niche Market Discovery & Pre-mined Catalogs",
       "Competitor Alternative & Switching Cost Extraction",
-      "Automated Weekly Intelligence Digests",
+      "CSV & JSON Exports",
       "Semantic Clustering & Vector Search",
     ],
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: "4.9",
-      ratingCount: "128",
-      bestRating: "5",
-      worstRating: "1",
-    },
     author: {
       "@type": "Organization",
       name: siteConfig.name,

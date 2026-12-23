@@ -78,6 +78,14 @@ export function CommandPalette() {
     return () => document.removeEventListener("keydown", down);
   }, []);
 
+  // Allow buttons elsewhere in the dashboard to open the palette
+  useEffect(() => {
+    const openPalette = () => setOpen(true);
+    window.addEventListener("threddiq:open-command-palette", openPalette);
+    return () =>
+      window.removeEventListener("threddiq:open-command-palette", openPalette);
+  }, []);
+
   // Fetch reports when the palette is opened
   useEffect(() => {
     if (open) {
@@ -115,26 +123,33 @@ export function CommandPalette() {
   };
 
   return (
-    <CommandDialog open={open} onOpenChange={setOpen}>
+    <CommandDialog
+      open={open}
+      onOpenChange={setOpen}
+      className="[&_[data-slot=command-input-wrapper]]:border-[#e5e5e5] [&_[data-slot=command-input]]:font-sans [&_[data-slot=command-input]]:text-sm [&_[data-slot=command-input]]:font-normal [&_[data-slot=command-input]]:text-neutral-900 [&_[data-slot=command-input]]:normal-case [&_[data-slot=command-input]]:placeholder:text-neutral-400 [&_[data-slot=command]]:rounded-xl [&_[data-slot=command]]:border [&_[data-slot=command]]:border-[#e5e5e5] [&_[data-slot=command]]:bg-white [&_[data-slot=command]]:text-neutral-900 [&_[data-slot=command]]:shadow-xl"
+    >
       <CommandInput
         placeholder="Type / to scan or search reports..."
         value={inputValue}
         onValueChange={setInputValue}
+        className="font-sans text-sm font-normal tracking-normal text-neutral-900 normal-case placeholder:text-neutral-400"
       />
-      <CommandList>
-        <CommandEmpty>No results found.</CommandEmpty>
+      <CommandList className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-neutral-500">
+        <CommandEmpty className="text-neutral-500">
+          No results found.
+        </CommandEmpty>
 
         {inputValue && (
           <CommandGroup heading="Actions">
             <CommandItem
               onSelect={handleSelectScan}
-              className="bg-[#ff4500]/5!"
+              className="gap-2 rounded-lg px-3 py-2.5 font-sans text-sm font-medium tracking-normal text-neutral-900 data-selected:bg-neutral-100 data-selected:text-neutral-900 data-selected:shadow-none"
             >
-              <Search className="mr-2 h-4 w-4 text-[#ff4500]" />
+              <Search className="size-4 text-neutral-500" />
               <span>
-                Scan for <strong className="text-white">"{inputValue}"</strong>
+                Scan for <strong className="font-medium">"{inputValue}"</strong>
               </span>
-              <CommandShortcut>⏎</CommandShortcut>
+              <CommandShortcut className="text-neutral-400">⏎</CommandShortcut>
             </CommandItem>
           </CommandGroup>
         )}
@@ -142,30 +157,39 @@ export function CommandPalette() {
         <CommandGroup heading="Commands">
           <CommandItem
             onSelect={() => runCommand(() => router.push("/dashboard/search"))}
+            className="gap-2 rounded-lg px-3 py-2.5 font-sans text-sm font-medium tracking-normal text-neutral-700 data-selected:bg-neutral-100 data-selected:text-neutral-900 data-selected:shadow-none"
           >
-            <Plus className="mr-2 h-4 w-4 text-[#ff4500]" />
+            <Plus className="size-4 text-neutral-500" />
             <span>New Scan</span>
-            <CommandShortcut>/scan</CommandShortcut>
+            <CommandShortcut className="text-neutral-400">
+              /scan
+            </CommandShortcut>
           </CommandItem>
           <CommandItem
             onSelect={() =>
               runCommand(() => router.push("/dashboard/settings"))
             }
+            className="gap-2 rounded-lg px-3 py-2.5 font-sans text-sm font-medium tracking-normal text-neutral-700 data-selected:bg-neutral-100 data-selected:text-neutral-900 data-selected:shadow-none"
           >
-            <Settings className="mr-2 h-4 w-4 text-zinc-500" />
+            <Settings className="size-4 text-neutral-500" />
             <span>Settings</span>
-            <CommandShortcut>/settings</CommandShortcut>
+            <CommandShortcut className="text-neutral-400">
+              /settings
+            </CommandShortcut>
           </CommandItem>
           <CommandItem
             onSelect={() => runCommand(() => router.push("/dashboard/billing"))}
+            className="gap-2 rounded-lg px-3 py-2.5 font-sans text-sm font-medium tracking-normal text-neutral-700 data-selected:bg-neutral-100 data-selected:text-neutral-900 data-selected:shadow-none"
           >
-            <CreditCard className="mr-2 h-4 w-4 text-zinc-500" />
+            <CreditCard className="size-4 text-neutral-500" />
             <span>Billing</span>
-            <CommandShortcut>/billing</CommandShortcut>
+            <CommandShortcut className="text-neutral-400">
+              /billing
+            </CommandShortcut>
           </CommandItem>
         </CommandGroup>
 
-        <CommandSeparator className="border-white/5" />
+        <CommandSeparator className="bg-[#e5e5e5]" />
 
         {recentSearches.length > 0 && !inputValue && (
           <CommandGroup heading="Recent Searches">
@@ -173,8 +197,9 @@ export function CommandPalette() {
               <CommandItem
                 key={keyword}
                 onSelect={() => runCommand(() => handleScan(keyword))}
+                className="gap-2 rounded-lg px-3 py-2.5 font-sans text-sm font-medium tracking-normal text-neutral-700 data-selected:bg-neutral-100 data-selected:text-neutral-900 data-selected:shadow-none"
               >
-                <History className="mr-2 h-4 w-4 text-zinc-500" />
+                <History className="size-4 text-neutral-500" />
                 <span>{keyword}</span>
               </CommandItem>
             ))}
@@ -188,12 +213,13 @@ export function CommandPalette() {
                 key={report.id}
                 onSelect={() => handleSelectReport(report.id)}
                 value={report.niche + " " + report.id}
+                className="gap-2 rounded-lg px-3 py-2.5 font-sans text-sm font-medium tracking-normal text-neutral-700 data-selected:bg-neutral-100 data-selected:text-neutral-900 data-selected:shadow-none"
               >
-                <FileText className="mr-2 h-4 w-4 text-[#ff4500]" />
-                <span className="truncate font-medium text-white italic">
+                <FileText className="size-4 text-neutral-500" />
+                <span className="truncate font-medium text-neutral-900">
                   {report.niche}
                 </span>
-                <span className="ml-auto font-mono text-[10px] tracking-tighter uppercase opacity-40">
+                <span className="ml-auto text-xs text-neutral-400">
                   {report.status === "Completed" ? report.date : report.status}
                 </span>
               </CommandItem>

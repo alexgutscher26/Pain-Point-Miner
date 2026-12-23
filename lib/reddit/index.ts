@@ -3,4 +3,7 @@ export * from "./patterns";
 export * from "./ranking";
 export * from "./throttle";
 export * from "./oauth";
+export * from "./post-filters";
+export * from "./health";
+export * from "./saved-replies";
 export * from "./client";

@@ -10,6 +10,11 @@ import { claimRedditPostForAiProcessing } from "@/lib/reddit-idempotency";
 import type { RedditPost } from "@/lib/reddit";
 import type { MiningDepth } from "@/lib/mining-presets";
 import { cleanCommentBody } from "./discovery";
+import { logger } from "@/lib/logger";
+import {
+  buildExtractionFailurePayload,
+  runExtractionWithDeadLetter,
+} from "@/lib/extraction-dlq";
 
 export type ProcessSinglePostInput = {
   post: RedditPost;
@@ -22,6 +27,8 @@ export type ProcessSinglePostInput = {
   /** Mining depth determines which AI model tier is used for extraction. */
   miningDepth: MiningDepth;
   customApiKey?: string | null;
+  runId?: string | null;
+  requestId?: string | null;
 };
 
 export type ProcessPostBatchInput = {
@@ -36,6 +43,8 @@ export type ProcessPostBatchInput = {
   customPatterns: string[];
   miningDepth: MiningDepth;
   customApiKey?: string | null;
+  runId?: string | null;
+  requestId?: string | null;
 };
 
 /**
@@ -51,6 +60,8 @@ export async function processPostBatch({
   customPatterns,
   miningDepth,
   customApiKey,
+  runId,
+  requestId,
 }: ProcessPostBatchInput): Promise<number> {
   if (!items || items.length === 0) return 0;
 
@@ -80,6 +91,8 @@ export async function processPostBatch({
       customPatterns,
       miningDepth,
       customApiKey,
+      runId,
+      requestId,
     });
   }
 
@@ -93,14 +106,33 @@ export async function processPostBatch({
     comments: item.comments.map((comment) => ({ body: comment.body })),
   }));
 
-  const points = await extractPainPointsBatch(
-    batchPayload,
-    customPatterns,
-    undefined,
-    miningDepth,
-    { userId, scraperId },
-    customApiKey,
+  const extraction = await runExtractionWithDeadLetter(
+    () =>
+      extractPainPointsBatch(
+        batchPayload,
+        customPatterns,
+        undefined,
+        miningDepth,
+        { userId, scraperId },
+        customApiKey,
+        { throwOnFailure: true },
+      ),
+    eligibleItems.map((item) => ({
+      userId,
+      scraperId,
+      workspaceId,
+      runId,
+      requestId,
+      postId: item.post.id,
+      subreddit: item.post.subreddit,
+      postTitle: item.post.title,
+      postUrl: item.post.url,
+      payload: buildExtractionFailurePayload(item.post, item.comments),
+    })),
   );
+
+  if (!extraction.ok) return 0;
+  const points = extraction.result;
 
   if (!points || points.length === 0) return 0;
 
@@ -168,6 +200,13 @@ export async function processPostBatch({
       scraperId,
       subreddit: point.subreddit || matchingItem.post.subreddit,
       postUrl: point.url || matchingItem.post.url,
+      flair: matchingItem.post.flair ?? null,
+      redditPostId: matchingItem.post.id,
+      sourceType:
+        matchingItem.post.crosspostParentId ||
+        (matchingItem.post.crosspostSubreddits?.length ?? 0) > 1
+          ? ("cross_post" as const)
+          : ("post" as const),
       author: anonymize
         ? "[Anonymized]"
         : point.author || matchingItem.post.author,
@@ -223,7 +262,14 @@ export async function processPostBatch({
   for (const painPointId of clusterJobs) {
     void clusterPainPoint(painPointId, userId, workspaceId, customApiKey).catch(
       (err) =>
-        console.error(`Embedding/clustering failed for ${painPointId}:`, err),
+        logger.error(
+          {
+            event: "clustering.failed",
+            painPointId,
+            error: err instanceof Error ? err.message : String(err),
+          },
+          "Embedding/clustering failed",
+        ),
     );
   }
 
@@ -244,6 +290,8 @@ export async function processSinglePost({
   customPatterns,
   miningDepth,
   customApiKey,
+  runId,
+  requestId,
 }: ProcessSinglePostInput): Promise<number> {
   const shouldProcessWithAi = await claimRedditPostForAiProcessing(
     post.id,
@@ -253,21 +301,42 @@ export async function processSinglePost({
     return 0;
   }
 
-  const points = await extractPainPoints(
-    {
-      title: post.title,
-      selftext: post.selftext,
-      url: post.url,
-      author: post.author,
-      subreddit: post.subreddit,
-      comments: comments.map((comment) => ({ body: comment.body })),
-    },
-    customPatterns,
-    undefined, // modelOverride — let depth routing decide
-    miningDepth,
-    { userId, scraperId },
-    customApiKey,
+  const extraction = await runExtractionWithDeadLetter(
+    () =>
+      extractPainPoints(
+        {
+          title: post.title,
+          selftext: post.selftext,
+          url: post.url,
+          author: post.author,
+          subreddit: post.subreddit,
+          comments: comments.map((comment) => ({ body: comment.body })),
+        },
+        customPatterns,
+        undefined, // modelOverride — let depth routing decide
+        miningDepth,
+        { userId, scraperId },
+        customApiKey,
+        { throwOnFailure: true },
+      ),
+    [
+      {
+        userId,
+        scraperId,
+        workspaceId,
+        runId,
+        requestId,
+        postId: post.id,
+        subreddit: post.subreddit,
+        postTitle: post.title,
+        postUrl: post.url,
+        payload: buildExtractionFailurePayload(post, comments),
+      },
+    ],
   );
+
+  if (!extraction.ok) return 0;
+  const points = extraction.result;
 
   if (!points || points.length === 0) return 0;
 
@@ -328,6 +397,12 @@ export async function processSinglePost({
       scraperId,
       subreddit: post.subreddit,
       postUrl: post.url,
+      flair: post.flair ?? null,
+      redditPostId: post.id,
+      sourceType:
+        post.crosspostParentId || (post.crosspostSubreddits?.length ?? 0) > 1
+          ? ("cross_post" as const)
+          : ("post" as const),
       author: anonymize ? "[Anonymized]" : post.author,
       sentiment: point.sentiment,
       difficulty: point.difficulty,
@@ -381,7 +456,14 @@ export async function processSinglePost({
   for (const painPointId of clusterJobs) {
     void clusterPainPoint(painPointId, userId, workspaceId, customApiKey).catch(
       (err) =>
-        console.error(`Embedding/clustering failed for ${painPointId}:`, err),
+        logger.error(
+          {
+            event: "clustering.failed",
+            painPointId,
+            error: err instanceof Error ? err.message : String(err),
+          },
+          "Embedding/clustering failed",
+        ),
     );
   }
 

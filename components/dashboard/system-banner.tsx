@@ -17,14 +17,13 @@ export function SystemBanner({
   return (
     <div
       className={cn(
-        "animate-in fade-in slide-in-from-top-1 flex items-center justify-center gap-2 border-b-2 px-4 py-2 text-[12px] font-bold tracking-widest uppercase transition-all duration-300",
-        type === "warning" &&
-          "border-orange-500/50 bg-orange-500/10 text-orange-200",
-        type === "error" && "border-red-500/50 bg-red-500/10 text-red-200",
-        type === "info" && "border-blue-500/50 bg-blue-500/10 text-blue-200",
+        "flex items-center justify-center gap-2 border-b border-[#e5e5e5] px-4 py-2.5 text-sm font-medium",
+        type === "warning" && "bg-orange-50 text-orange-700",
+        type === "error" && "bg-red-50 text-red-700",
+        type === "info" && "bg-blue-50 text-blue-700",
       )}
     >
-      <AlertCircle className="h-4 w-4" />
+      <AlertCircle className="size-4" />
       <span>{message}</span>
     </div>
   );

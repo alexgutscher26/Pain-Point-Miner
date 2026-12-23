@@ -1,6 +1,6 @@
 import { auth, sanitizeAuthHeaders } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { user } from "@/lib/db/schema";
+import { subscription, user } from "@/lib/db/schema";
 import { resolvePlanForIdentity, type BillingPlan } from "@/lib/plan-gating";
 import { eq } from "drizzle-orm";
 
@@ -27,11 +27,14 @@ type PlanContextResolutionInput = {
   hasActiveSubscription?: boolean;
 };
 
+function stripePluginEnabled() {
+  return process.env.STRIPE_PLUGIN_ENABLED?.trim() === "true";
+}
+
 async function loadSubscriptions(
   requestHeaders: HeadersInit,
 ): Promise<SubscriptionRecord[]> {
-  const stripePluginEnabled = process.env.STRIPE_PLUGIN_ENABLED === "true";
-  if (!stripePluginEnabled) {
+  if (!stripePluginEnabled()) {
     return [];
   }
 
@@ -61,6 +64,31 @@ async function loadSubscriptions(
   }
 }
 
+/**
+ * Background jobs have no request headers. Read the same Stripe plugin
+ * subscription rows that `listActiveSubscriptions` exposes, and let
+ * `resolvePlanForIdentity` apply the same active/past_due status rules.
+ */
+async function loadStoredSubscriptions(
+  userId: string,
+): Promise<SubscriptionRecord[]> {
+  if (!stripePluginEnabled()) {
+    return [];
+  }
+
+  try {
+    return await db
+      .select({
+        plan: subscription.plan,
+        status: subscription.status,
+      })
+      .from(subscription)
+      .where(eq(subscription.referenceId, userId));
+  } catch {
+    return [];
+  }
+}
+
 export async function resolveCurrentPlan(input: {
   userId: string;
   email?: string | null;
@@ -83,7 +111,13 @@ export async function resolvePlanContext(input: {
     },
   });
 
-  const subscriptions = await loadSubscriptions(input.requestHeaders);
+  // Session requests resolve active subscriptions through the auth API.
+  // API-key requests have no browser session, so fall back to the stored
+  // subscription rows (the same source background jobs use).
+  let subscriptions = await loadSubscriptions(input.requestHeaders);
+  if (subscriptions.length === 0) {
+    subscriptions = await loadStoredSubscriptions(input.userId);
+  }
   const resolvedPlan = resolvePlanForIdentity({
     userId: input.userId,
     email: input.email,
@@ -100,6 +134,24 @@ export async function resolvePlanContext(input: {
     plan: resolvedPlan,
     ltdTier: currentUser?.ltdTier ?? "none",
     hasActiveSubscription: hasActiveSub,
+  });
+}
+
+/**
+ * Plan resolution for workers and cron jobs. Uses stored LTD tier and
+ * verified subscription rows, never the mutable `user.plan` text column.
+ */
+export async function resolveBackgroundPlan(input: {
+  userId: string;
+  email?: string | null;
+  ltdTier?: string | null;
+}): Promise<BillingPlan> {
+  const subscriptions = await loadStoredSubscriptions(input.userId);
+  return resolvePlanForIdentity({
+    userId: input.userId,
+    email: input.email,
+    subscriptions,
+    ltdTier: input.ltdTier,
   });
 }
 

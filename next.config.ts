@@ -17,10 +17,10 @@ const nextConfig: NextConfig = {
     const cspDirectives = [
       "default-src 'self'",
       "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://js.stripe.com https://www.googletagmanager.com",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "style-src 'self' 'unsafe-inline'",
       "img-src 'self' blob: data: https://*.reddit.com https://*.redd.it https://images.unsplash.com https://b.thumbs.redditmedia.com https://i.redd.it https://*.stripe.com https://api.producthunt.com https://www.producthunt.com https://*.startupdirectory.net https://startupdirectory.net https://*.open-launch.com https://open-launch.com https://*.startupfa.st https://startupfa.st https://*.findly.tools https://findly.tools",
-      "connect-src 'self' https://*.reddit.com https://api.openrouter.ai https://api.stripe.com https://www.google-analytics.com https://api.producthunt.com",
-      "font-src 'self' https://fonts.gstatic.com",
+      "connect-src 'self' https://*.reddit.com https://api.openrouter.ai https://api.stripe.com https://www.google-analytics.com https://api.producthunt.com https://*.better-auth.com https://*.vercel-insights.com",
+      "font-src 'self'",
       "frame-src 'self' https://js.stripe.com https://share.descript.com",
       "object-src 'none'",
       "base-uri 'self'",

@@ -3,10 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { RadarPoint, RadarQuadrant } from "@/lib/dashboard-analytics";
-import {
-  Crosshair,
-  ArrowRight,
-} from "lucide-react";
+import { Crosshair, ArrowRight } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { iconTile } from "@/components/landing/primitives";
 
 interface DashboardMarketRadarProps {
   points: RadarPoint[];
@@ -41,8 +40,8 @@ export function DashboardMarketRadar({
   ).length;
 
   // 2D chart dimensions
-  const width = 600;
-  const height = 360;
+  const width = 500;
+  const height = 320;
   const padding = { top: 30, right: 30, bottom: 40, left: 40 };
   const plotWidth = width - padding.left - padding.right;
   const plotHeight = height - padding.top - padding.bottom;
@@ -51,85 +50,99 @@ export function DashboardMarketRadar({
   const toY = (val: number) =>
     padding.top + plotHeight - (val / 10) * plotHeight;
 
+  const filterBase =
+    "cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs leading-none font-medium whitespace-nowrap transition-colors duration-150";
+  const filterActive =
+    "border-neutral-200 bg-white text-neutral-800 drop-shadow-xs";
+  const filterInactive =
+    "border-transparent bg-neutral-100 text-neutral-600 hover:text-neutral-800";
+
   return (
     <div
-      className={`rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900/70 ${className}`}
+      className={cn(
+        "flex h-full flex-col rounded-xl border border-neutral-200 bg-white shadow-xs",
+        className,
+      )}
     >
       {/* Header & Quadrant Filter Pills */}
-      <div className="flex flex-col gap-4 border-b border-zinc-100 pb-4 lg:flex-row lg:items-center lg:justify-between dark:border-zinc-800/80">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#ff4500]/10 text-[#ff4500]">
-            <Crosshair className="h-4 w-4" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h4 className="font-mono text-sm font-black tracking-tight text-zinc-950 uppercase dark:text-white">
-                Market Competition Radar
-              </h4>
-              <span className="rounded-full bg-[#ff4500]/10 px-2 py-0.5 font-mono text-[9px] font-black text-[#ff4500] uppercase">
-                2D Axis
-              </span>
+      <div className="border-b border-neutral-200 px-5 py-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div
+              className={cn(
+                iconTile,
+                "size-8 shrink-0 rounded-lg bg-blue-400 text-blue-900",
+              )}
+            >
+              <Crosshair className="size-4" strokeWidth={2.5} />
             </div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Pain Intensity ($Y$) vs Market Solution Maturity ($X$)
-            </p>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h4 className="font-display text-base leading-tight font-medium tracking-tight text-neutral-900">
+                  Market Competition Radar
+                </h4>
+                <span className="inline-flex items-center rounded-md border border-neutral-200 bg-neutral-50 px-2 py-1 font-mono text-[11px] font-medium text-neutral-600">
+                  2D Axis
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-xs text-neutral-500">
+                Pain Intensity (Y) vs Market Solution Maturity (X)
+              </p>
+            </div>
           </div>
         </div>
 
         {/* Filter Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] font-bold uppercase">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setSelectedQuadrant("all")}
-            className={`rounded-lg px-2.5 py-1 transition-all ${
-              selectedQuadrant === "all"
-                ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900"
-                : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
-            }`}
+            className={cn(
+              filterBase,
+              selectedQuadrant === "all" ? filterActive : filterInactive,
+            )}
           >
             All ({points.length})
           </button>
           <button
             type="button"
             onClick={() => setSelectedQuadrant("blue-ocean")}
-            className={`rounded-lg px-2.5 py-1 transition-all ${
-              selectedQuadrant === "blue-ocean"
-                ? "bg-[#ff4500] text-white shadow-xs"
-                : "bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400"
-            }`}
+            className={cn(
+              filterBase,
+              selectedQuadrant === "blue-ocean" ? filterActive : filterInactive,
+            )}
           >
             ★ Blue Ocean ({blueOceanCount})
           </button>
           <button
             type="button"
             onClick={() => setSelectedQuadrant("battleground")}
-            className={`rounded-lg px-2.5 py-1 transition-all ${
+            className={cn(
+              filterBase,
               selectedQuadrant === "battleground"
-                ? "bg-amber-500 text-white shadow-xs"
-                : "bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:text-amber-400"
-            }`}
+                ? filterActive
+                : filterInactive,
+            )}
           >
             Battleground ({battlegroundCount})
           </button>
           <button
             type="button"
             onClick={() => setSelectedQuadrant("uncharted")}
-            className={`rounded-lg px-2.5 py-1 transition-all ${
-              selectedQuadrant === "uncharted"
-                ? "bg-zinc-700 text-white shadow-xs"
-                : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400"
-            }`}
+            className={cn(
+              filterBase,
+              selectedQuadrant === "uncharted" ? filterActive : filterInactive,
+            )}
           >
             Uncharted ({unchartedCount})
           </button>
           <button
             type="button"
             onClick={() => setSelectedQuadrant("commodity")}
-            className={`rounded-lg px-2.5 py-1 transition-all ${
-              selectedQuadrant === "commodity"
-                ? "bg-rose-500 text-white shadow-xs"
-                : "bg-rose-500/10 text-rose-700 hover:bg-rose-500/20 dark:text-rose-400"
-            }`}
+            className={cn(
+              filterBase,
+              selectedQuadrant === "commodity" ? filterActive : filterInactive,
+            )}
           >
             Commodity ({commodityCount})
           </button>
@@ -137,209 +150,206 @@ export function DashboardMarketRadar({
       </div>
 
       {/* 2D Radar Canvas / SVG */}
-      <div className="relative mt-4 overflow-hidden rounded-xl border border-black/5 bg-zinc-50/70 p-2 dark:border-white/5 dark:bg-zinc-950/40">
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          className="h-80 w-full overflow-visible"
-        >
-          {/* Quadrant Background Shading */}
-          {/* Top-Left: Blue Ocean */}
-          <rect
-            x={padding.left}
-            y={padding.top}
-            width={plotWidth / 2}
-            height={plotHeight / 2}
-            className="fill-emerald-500/[0.04] dark:fill-emerald-500/[0.07]"
-          />
-          {/* Top-Right: Battleground */}
-          <rect
-            x={padding.left + plotWidth / 2}
-            y={padding.top}
-            width={plotWidth / 2}
-            height={plotHeight / 2}
-            className="fill-amber-500/[0.04] dark:fill-amber-500/[0.07]"
-          />
-          {/* Bottom-Left: Uncharted */}
-          <rect
-            x={padding.left}
-            y={padding.top + plotHeight / 2}
-            width={plotWidth / 2}
-            height={plotHeight / 2}
-            className="fill-zinc-500/[0.03] dark:fill-zinc-500/[0.05]"
-          />
-          {/* Bottom-Right: Commodity */}
-          <rect
-            x={padding.left + plotWidth / 2}
-            y={padding.top + plotHeight / 2}
-            width={plotWidth / 2}
-            height={plotHeight / 2}
-            className="fill-rose-500/[0.03] dark:fill-rose-500/[0.05]"
-          />
-
-          {/* Quadrant Watermark Labels */}
-          <text
-            x={padding.left + 10}
-            y={padding.top + 20}
-            className="fill-emerald-600/60 font-mono text-[11px] font-black tracking-wider uppercase dark:fill-emerald-400/60"
+      <div className="flex-1 p-4">
+        <div className="overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 p-2">
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            className="h-auto w-full"
+            preserveAspectRatio="xMidYMid meet"
           >
-            ★ Blue Ocean (High Pain, Few Solutions)
-          </text>
-          <text
-            x={padding.left + plotWidth / 2 + 10}
-            y={padding.top + 20}
-            className="fill-amber-600/60 font-mono text-[11px] font-black tracking-wider uppercase dark:fill-amber-400/60"
-          >
-            Competitive Battleground (High Demand)
-          </text>
-          <text
-            x={padding.left + 10}
-            y={height - padding.bottom - 10}
-            className="fill-zinc-400 font-mono text-[10px] font-bold tracking-wider uppercase"
-          >
-            Uncharted Niche (Low Friction)
-          </text>
-          <text
-            x={padding.left + plotWidth / 2 + 10}
-            y={height - padding.bottom - 10}
-            className="fill-rose-500/60 font-mono text-[10px] font-bold tracking-wider uppercase"
-          >
-            Commodity Zone (High Competition)
-          </text>
+            {/* Quadrant Background Shading */}
+            <rect
+              x={padding.left}
+              y={padding.top}
+              width={plotWidth / 2}
+              height={plotHeight / 2}
+              className="fill-green-500/[0.05]"
+            />
+            <rect
+              x={padding.left + plotWidth / 2}
+              y={padding.top}
+              width={plotWidth / 2}
+              height={plotHeight / 2}
+              className="fill-amber-500/[0.05]"
+            />
+            <rect
+              x={padding.left}
+              y={padding.top + plotHeight / 2}
+              width={plotWidth / 2}
+              height={plotHeight / 2}
+              className="fill-neutral-500/[0.04]"
+            />
+            <rect
+              x={padding.left + plotWidth / 2}
+              y={padding.top + plotHeight / 2}
+              width={plotWidth / 2}
+              height={plotHeight / 2}
+              className="fill-red-500/[0.04]"
+            />
 
-          {/* Center Dividing Lines */}
-          <line
-            x1={padding.left + plotWidth / 2}
-            y1={padding.top}
-            x2={padding.left + plotWidth / 2}
-            y2={height - padding.bottom}
-            stroke="currentColor"
-            className="text-zinc-300 dark:text-zinc-700"
-            strokeDasharray="4 4"
-          />
-          <line
-            x1={padding.left}
-            y1={padding.top + plotHeight / 2}
-            x2={width - padding.right}
-            y2={padding.top + plotHeight / 2}
-            stroke="currentColor"
-            className="text-zinc-300 dark:text-zinc-700"
-            strokeDasharray="4 4"
-          />
+            {/* Quadrant Watermark Labels */}
+            <text
+              x={padding.left + 8}
+              y={padding.top + 16}
+              className="fill-green-700/80 text-[13px] font-medium"
+            >
+              ★ Blue Ocean
+            </text>
+            <text
+              x={padding.left + plotWidth / 2 + 8}
+              y={padding.top + 16}
+              className="fill-amber-700/80 text-[13px] font-medium"
+            >
+              Battleground
+            </text>
+            <text
+              x={padding.left + 8}
+              y={height - padding.bottom - 8}
+              className="fill-neutral-500 text-[13px] font-medium"
+            >
+              Uncharted Niche
+            </text>
+            <text
+              x={padding.left + plotWidth / 2 + 8}
+              y={height - padding.bottom - 8}
+              className="fill-red-600/80 text-[13px] font-medium"
+            >
+              Commodity Zone
+            </text>
 
-          {/* Outer Axes */}
-          <line
-            x1={padding.left}
-            y1={padding.top}
-            x2={padding.left}
-            y2={height - padding.bottom}
-            stroke="currentColor"
-            className="text-zinc-400 dark:text-zinc-600"
-          />
-          <line
-            x1={padding.left}
-            y1={height - padding.bottom}
-            x2={width - padding.right}
-            y2={height - padding.bottom}
-            stroke="currentColor"
-            className="text-zinc-400 dark:text-zinc-600"
-          />
+            {/* Center Dividing Lines */}
+            <line
+              x1={padding.left + plotWidth / 2}
+              y1={padding.top}
+              x2={padding.left + plotWidth / 2}
+              y2={height - padding.bottom}
+              stroke="currentColor"
+              className="text-neutral-300"
+              strokeDasharray="4 4"
+            />
+            <line
+              x1={padding.left}
+              y1={padding.top + plotHeight / 2}
+              x2={width - padding.right}
+              y2={padding.top + plotHeight / 2}
+              stroke="currentColor"
+              className="text-neutral-300"
+              strokeDasharray="4 4"
+            />
 
-          {/* Axis Labels */}
-          <text
-            x={padding.left + 5}
-            y={padding.top - 10}
-            className="fill-zinc-500 font-mono text-[10px] font-bold uppercase dark:fill-zinc-400"
-          >
-            ↑ High Pain Intensity (10)
-          </text>
-          <text
-            x={width - padding.right}
-            y={height - padding.bottom + 25}
-            textAnchor="end"
-            className="fill-zinc-500 font-mono text-[10px] font-bold uppercase dark:fill-zinc-400"
-          >
-            Market Maturity (Incumbent Density) →
-          </text>
+            {/* Outer Axes */}
+            <line
+              x1={padding.left}
+              y1={padding.top}
+              x2={padding.left}
+              y2={height - padding.bottom}
+              stroke="currentColor"
+              className="text-neutral-400"
+            />
+            <line
+              x1={padding.left}
+              y1={height - padding.bottom}
+              x2={width - padding.right}
+              y2={height - padding.bottom}
+              stroke="currentColor"
+              className="text-neutral-400"
+            />
 
-          {/* Pain Point Dots */}
-          {filteredPoints.map((pt) => {
-            const cx = toX(pt.marketMaturity);
-            const cy = toY(pt.painIntensity);
-            const isHovered = hoveredPoint?.id === pt.id;
+            {/* Axis Labels */}
+            <text
+              x={padding.left + 4}
+              y={padding.top - 10}
+              className="fill-neutral-500 text-[13px] font-medium"
+            >
+              ↑ Pain intensity (10)
+            </text>
+            <text
+              x={width - padding.right}
+              y={height - padding.bottom + 24}
+              textAnchor="end"
+              className="fill-neutral-500 text-[13px] font-medium"
+            >
+              Market maturity (incumbent density) →
+            </text>
 
-            let fillColor = "#ff4500";
-            if (pt.quadrant === "blue-ocean") fillColor = "#10b981";
-            else if (pt.quadrant === "battleground") fillColor = "#f59e0b";
-            else if (pt.quadrant === "commodity") fillColor = "#f43f5e";
-            else fillColor = "#71717a";
+            {/* Pain Point Dots */}
+            {filteredPoints.map((pt) => {
+              const cx = toX(pt.marketMaturity);
+              const cy = toY(pt.painIntensity);
+              const isHovered = hoveredPoint?.id === pt.id;
 
-            return (
-              <g
-                key={pt.id}
-                className="cursor-pointer transition-transform"
-                onMouseEnter={() => setHoveredPoint(pt)}
-                onMouseLeave={() => setHoveredPoint(null)}
-              >
-                {/* Glow ring on hover */}
-                {isHovered && (
+              let fillColor = "#171717";
+              if (pt.quadrant === "blue-ocean") fillColor = "#16a34a";
+              else if (pt.quadrant === "battleground") fillColor = "#d97706";
+              else if (pt.quadrant === "commodity") fillColor = "#dc2626";
+              else fillColor = "#737373";
+
+              return (
+                <g
+                  key={pt.id}
+                  className="cursor-pointer"
+                  onMouseEnter={() => setHoveredPoint(pt)}
+                  onMouseLeave={() => setHoveredPoint(null)}
+                >
+                  {isHovered && (
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r="14"
+                      fill={fillColor}
+                      opacity="0.22"
+                    />
+                  )}
                   <circle
                     cx={cx}
                     cy={cy}
-                    r="12"
+                    r={isHovered ? 7 : 5}
                     fill={fillColor}
-                    opacity="0.3"
-                    className="animate-pulse"
+                    stroke="#ffffff"
+                    strokeWidth="1.5"
                   />
-                )}
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={isHovered ? 6 : 4.5}
-                  fill={fillColor}
-                  stroke="#ffffff"
-                  strokeWidth="1.5"
-                  className="transition-all hover:scale-125"
-                />
-              </g>
-            );
-          })}
-        </svg>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
       </div>
 
       {/* Selected Point Tooltip / Inspection Bar */}
-      <div className="mt-3 flex min-h-[3rem] items-center justify-between border-t border-black/[0.04] pt-3 font-mono text-[11px] dark:border-white/[0.06]">
+      <div className="mt-auto flex min-h-[3rem] items-center border-t border-neutral-200 px-5 py-3 text-xs">
         {hoveredPoint ? (
           <div className="flex w-full flex-col justify-between gap-2 sm:flex-row sm:items-center">
             <div className="flex min-w-0 items-center gap-2">
               <span
-                className={`inline-block h-2 w-2 rounded-full ${
+                className={cn(
+                  "inline-block size-2 shrink-0 rounded-full",
                   hoveredPoint.quadrant === "blue-ocean"
-                    ? "bg-emerald-500"
+                    ? "bg-green-600"
                     : hoveredPoint.quadrant === "battleground"
-                      ? "bg-amber-500"
+                      ? "bg-amber-600"
                       : hoveredPoint.quadrant === "commodity"
-                        ? "bg-rose-500"
-                        : "bg-zinc-400"
-                }`}
+                        ? "bg-red-600"
+                        : "bg-neutral-400",
+                )}
               />
-              <span className="truncate font-bold text-zinc-900 dark:text-white">
-                "{hoveredPoint.title}"
+              <span className="truncate font-medium text-neutral-900">
+                &ldquo;{hoveredPoint.title}&rdquo;
               </span>
-              <span className="shrink-0 text-zinc-400">
+              <span className="hidden shrink-0 font-mono text-[11px] text-neutral-500 sm:inline">
                 (Pain: {hoveredPoint.painIntensity}/10, Maturity:{" "}
                 {hoveredPoint.marketMaturity}/10)
               </span>
             </div>
             <Link
               href={`/dashboard/reports/${hoveredPoint.reportId}`}
-              className="inline-flex shrink-0 items-center gap-1 font-bold text-[#ff4500] hover:underline"
+              className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-neutral-900 transition-colors hover:text-[#c2410c]"
             >
-              Open Dossier <ArrowRight className="h-3 w-3" />
+              Open Dossier <ArrowRight className="size-3" />
             </Link>
           </div>
         ) : (
-          <div className="text-zinc-400">
-            Hover over radar nodes to inspect market quadrant & opportunity
+          <div className="text-neutral-500">
+            Hover over radar nodes to inspect market quadrant &amp; opportunity
             score
           </div>
         )}

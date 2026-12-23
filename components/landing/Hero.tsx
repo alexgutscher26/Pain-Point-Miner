@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, Check, Search } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
+import { trackFunnelEvent } from "@/lib/analytics";
 import { GridSection } from "./primitives";
 import { ProductShowcase } from "./InteractiveDemo";
+import { TrackedLink } from "@/components/observability/TrackedLink";
 
 const SEARCH_DRAFT_STORAGE_KEY = "threddiq-search-draft-v1";
 
@@ -24,6 +27,7 @@ const REASSURANCE = [
   "1 free sample scan (no credit card)",
   "14-day 100% money-back guarantee",
   "Direct Reddit thread permalinks",
+  "Build spec with every idea",
 ];
 
 const PROOF_BADGES = [
@@ -56,6 +60,11 @@ export function Hero({ painPointCount }: { painPointCount: number }) {
     const query = queryText.trim();
     if (!query) return;
 
+    trackFunnelEvent("cta_clicked", {
+      location: "hero_scan",
+      query: query.slice(0, 80),
+    });
+
     try {
       localStorage.setItem(
         SEARCH_DRAFT_STORAGE_KEY,
@@ -74,7 +83,7 @@ export function Hero({ painPointCount }: { painPointCount: number }) {
     if (session) {
       router.push("/dashboard/search");
     } else {
-      router.push("/sign-up");
+      router.push("/sign-up?next=%2Fdashboard%2Fsearch");
     }
   };
 
@@ -96,9 +105,19 @@ export function Hero({ painPointCount }: { painPointCount: number }) {
         }
       >
         <div className="relative mx-auto flex w-full max-w-3xl flex-col items-center px-4 pt-16 pb-20 text-center sm:px-12">
+          <Link
+            href="/#build-spec"
+            className="group animate-slide-up-fade mb-3 flex items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50/70 px-2 py-1.5 pr-3 text-xs font-medium text-neutral-800 transition-colors hover:bg-orange-50"
+          >
+            <span className="rounded-full bg-[#c2410c] px-2 py-0.5 font-mono text-[10px] font-semibold tracking-[0.08em] text-white uppercase">
+              New
+            </span>
+            <span>ThreddIQ 2.0 · Build specs for your AI coding agent</span>
+            <ArrowUpRight className="size-3 text-neutral-600" />
+          </Link>
           <a
             href="/pricing"
-            className="group flex animate-slide-up-fade divide-x divide-neutral-300 rounded-full border border-neutral-300 bg-white text-xs font-medium drop-shadow-xs transition-colors duration-75 hover:bg-neutral-50"
+            className="group animate-slide-up-fade flex divide-x divide-neutral-300 rounded-full border border-neutral-300 bg-white text-xs font-medium drop-shadow-xs transition-colors duration-75 hover:bg-neutral-50"
           >
             <span className="py-1.5 pr-2.5 pl-4 text-neutral-800">
               <strong className="font-semibold">
@@ -115,7 +134,7 @@ export function Hero({ painPointCount }: { painPointCount: number }) {
           </a>
 
           <h1
-            className="mt-5 max-w-[840px] animate-slide-up-fade text-center font-display text-4xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-5xl"
+            className="animate-slide-up-fade font-display mt-5 max-w-[840px] text-center text-4xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-5xl"
             style={{ animationDelay: "100ms" }}
           >
             Find what your competitors&apos; customers hate—and build what
@@ -123,12 +142,13 @@ export function Hero({ painPointCount }: { painPointCount: number }) {
           </h1>
 
           <p
-            className="mt-5 max-w-2xl animate-slide-up-fade text-base text-pretty text-neutral-600 sm:text-xl"
+            className="animate-slide-up-fade mt-5 max-w-2xl text-base text-pretty text-neutral-600 sm:text-xl"
             style={{ animationDelay: "200ms" }}
           >
             Stop guessing your next roadmap item or marketing angle. ThreddIQ
-            mines thousands of unfiltered Reddit complaints to surface verified
-            churn signals, pricing willingness, and exact customer words.
+            mines unfiltered Reddit complaints to surface verified churn
+            signals, pricing willingness, and exact customer words. New in 2.0:
+            turn any validated idea into a build spec for your AI coding agent.
           </p>
 
           {/* Search */}
@@ -174,11 +194,21 @@ export function Hero({ painPointCount }: { painPointCount: number }) {
             ))}
           </div>
 
+          <TrackedLink
+            href="/sample-report"
+            event="cta_clicked"
+            properties={{ location: "hero", target: "sample_report" }}
+            className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-neutral-700 underline decoration-neutral-300 underline-offset-4 transition-colors hover:text-[#c2410c]"
+          >
+            Not ready to scan? See a sample report
+            <ArrowUpRight className="size-3" />
+          </TrackedLink>
+
           {/* Reassurance */}
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-neutral-500">
             {REASSURANCE.map((item) => (
               <span key={item} className="flex items-center gap-1.5">
-                <Check className="size-3.5 text-[#22863a]" strokeWidth={2.5} />
+                <Check className="size-3.5 text-[#1c6b30]" strokeWidth={2.5} />
                 {item}
               </span>
             ))}
@@ -211,6 +241,8 @@ export function Hero({ painPointCount }: { painPointCount: number }) {
                 width={badge.width}
                 height={28}
                 src={badge.src}
+                loading="lazy"
+                decoding="async"
                 className="h-7 w-auto opacity-90 transition-opacity group-hover:opacity-100"
               />
             </a>

@@ -1,6 +1,6 @@
-import { gt } from "drizzle-orm";
 import { db } from "../db";
 import { redditRateLimitLog } from "../db/schema";
+import { logger } from "@/lib/logger";
 
 const ENV_UA = process.env.REDDIT_USER_AGENT;
 
@@ -29,26 +29,13 @@ export function rotateUA() {
   return currentUA;
 }
 
-/** In-memory map of throttled subreddits (subreddit -> timestamp when throttle expires). */
-const throttledUntilMap = new Map<string, number>();
-
-/** Track consecutive 429s per subreddit. */
-export const consecutive429CountMap = new Map<string, number>();
-
-const THROTTLE_DURATION_MS = 15 * 60 * 1000; // 15 minutes
-
 /** Extracts subreddit name from a Reddit URL. */
 export function getSubredditFromUrl(url: string): string | null {
   const match = url.match(/\/r\/([^/?]+)/);
   return match ? match[1] : null;
 }
 
-/** Checks if a subreddit is currently throttled. Always returns false to avoid artificial lockouts. */
-export function isSubredditThrottled(_subreddit: string): boolean {
-  return false;
-}
-
-/** Logs a rate limit or block event to the database and updates throttle state. */
+/** Logs a rate limit or block event to the database. */
 export async function logRateLimitEvent(
   url: string,
   statusCode: number,
@@ -74,44 +61,23 @@ export async function logRateLimitEvent(
       error: errorText,
     });
   } catch (dbErr) {
-    console.error("Failed to log rate limit to DB:", dbErr);
+    logger.error(
+      {
+        event: "reddit.rate_limit_log_failed",
+        error: dbErr instanceof Error ? dbErr.message : String(dbErr),
+      },
+      "Failed to log rate limit to DB",
+    );
   }
 
-  if (subreddit && (statusCode === 429 || statusCode === 403)) {
-    const count = (consecutive429CountMap.get(subreddit) || 0) + 1;
-    consecutive429CountMap.set(subreddit, count);
-
-    if (count >= 3 && !throttledUntilMap.has(subreddit)) {
-      throttledUntilMap.set(subreddit, Date.now() + THROTTLE_DURATION_MS);
-    }
-  } else if (subreddit && statusCode >= 200 && statusCode < 300) {
-    consecutive429CountMap.set(subreddit, 0);
-  }
-}
-
-/**
- * Calculates the global 429 (Too Many Requests) rate over the last 5 minutes.
- * Used for adaptive concurrency control.
- */
-export async function getGlobal429Rate(): Promise<number> {
-  const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
-  try {
-    const recentLogs = await db
-      .select({
-        statusCode: redditRateLimitLog.statusCode,
-      })
-      .from(redditRateLimitLog)
-      .where(gt(redditRateLimitLog.createdAt, fiveMinutesAgo))
-      .limit(100);
-
-    if (recentLogs.length === 0) return 0;
-
-    const errorCount = recentLogs.filter(
-      (log) => log.statusCode === 429,
-    ).length;
-    return errorCount / recentLogs.length;
-  } catch (err) {
-    console.error("Failed to calculate global 429 rate:", err);
-    return 0;
-  }
+  logger.warn(
+    {
+      event: "reddit.rate_limit",
+      statusCode,
+      subreddit,
+      retryAfter: retryAfter ?? null,
+      url,
+    },
+    "Reddit rate-limit response logged",
+  );
 }

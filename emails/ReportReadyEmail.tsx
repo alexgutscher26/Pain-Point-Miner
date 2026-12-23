@@ -43,7 +43,11 @@ export const ReportReadyEmail = ({
         }}
       >
         <Head />
-        <Preview>{`Investigation complete — ${painPointsFound} pain points found for "${keyword}".`}</Preview>
+        <Preview>
+          {painPointsFound > 0
+            ? `Investigation complete — ${painPointsFound} pain points found for "${keyword}".`
+            : `Scan complete — no strong pain points found for "${keyword}". No scan credit was used.`}
+        </Preview>
 
         <Body
           className="m-0 bg-[#f3f4f6] py-[48px]"
@@ -128,8 +132,18 @@ export const ReportReadyEmail = ({
                   lineHeight: "1.15",
                 }}
               >
-                "{keyword}"<br />
-                is ready.
+                {painPointsFound > 0 ? (
+                  <>
+                    "{keyword}"<br />
+                    is ready.
+                  </>
+                ) : (
+                  <>
+                    No strong pain points
+                    <br />
+                    this time.
+                  </>
+                )}
               </Heading>
               <Text
                 className="m-0 mt-[16px] text-[16px] leading-[26px] text-[#6b7280]"
@@ -138,11 +152,25 @@ export const ReportReadyEmail = ({
                   fontStyle: "italic",
                 }}
               >
-                Your scan uncovered{" "}
-                <strong style={{ color: "#0f0f0f", fontStyle: "normal" }}>
-                  {painPointsFound}
-                </strong>{" "}
-                potential pain points and startup ideas.
+                {painPointsFound > 0 ? (
+                  <>
+                    Your scan uncovered{" "}
+                    <strong style={{ color: "#0f0f0f", fontStyle: "normal" }}>
+                      {painPointsFound}
+                    </strong>{" "}
+                    potential pain points and startup ideas.
+                  </>
+                ) : (
+                  <>
+                    Your scan for &quot;{keyword}&quot; found no pain points
+                    above the signal threshold.{" "}
+                    <strong style={{ color: "#0f0f0f", fontStyle: "normal" }}>
+                      No scan credit was used
+                    </strong>
+                    , so this scan does not count against your monthly
+                    allowance.
+                  </>
+                )}
               </Text>
             </Section>
 
@@ -318,7 +346,9 @@ export const ReportReadyEmail = ({
                         marginBottom: "8px",
                       }}
                     >
-                      Your report is ready
+                      {painPointsFound > 0
+                        ? "Your report is ready"
+                        : "Your scan summary is ready"}
                     </Text>
                     <Text
                       className="m-0 text-[18px] font-bold text-[#0f0f0f]"
@@ -328,9 +358,19 @@ export const ReportReadyEmail = ({
                         marginBottom: "20px",
                       }}
                     >
-                      See the full breakdown, competitor gaps,
-                      <br />
-                      and feature ideas.
+                      {painPointsFound > 0 ? (
+                        <>
+                          See the full breakdown, competitor gaps,
+                          <br />
+                          and feature ideas.
+                        </>
+                      ) : (
+                        <>
+                          See what we checked and how to widen
+                          <br />
+                          your next scan.
+                        </>
+                      )}
                     </Text>
                     <Button
                       href={reportUrl}
@@ -348,7 +388,9 @@ export const ReportReadyEmail = ({
                         display: "inline-block",
                       }}
                     >
-                      View full report →
+                      {painPointsFound > 0
+                        ? "View full report →"
+                        : "View scan summary →"}
                     </Button>
                   </td>
                 </tr>

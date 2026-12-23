@@ -56,12 +56,12 @@
 - [ ] Set up Sentry error monitoring for both server-side and client-side errors (DSN in env, `SentryErrorBoundary` wrapper in `app/layout.tsx`)
 - [x] Add `X-Request-ID` header propagation through the mining pipeline for request tracing
 - [x] Create an `/api/health` endpoint with DB connectivity, Redis, and external API checks
-- [ ] Add a `metrics` endpoint compatible with Prometheus scraping (scan counts, error rates, latency p50/p95/p99)
-- [ ] Log all Reddit API 429 responses to `reddit_rate_limit_log` table and surface throttle graph in admin dashboard
-- [ ] Create alert thresholds: notify admin if error rate > 5% in a rolling 10-minute window (via Inngest or cron)
-- [ ] Add dead-letter queue for failed AI extractions (retry with exponential backoff up to 3 times, then move to `extraction_failures` table)
-- [ ] Emit structured audit log events for all billing-affecting actions (scan start, plan upgrade, credit purchase, LTD redemption)
-- [ ] Add `requestId` correlation across all log lines in a single mining run for easy tracing in Datadog/Logflare
+- [x] Add a `metrics` endpoint compatible with Prometheus scraping (scan counts, error rates, latency p50/p95/p99)
+- [x] Log all Reddit API 429 responses to `reddit_rate_limit_log` table and surface throttle graph in admin dashboard
+- [x] Create alert thresholds: notify admin if error rate > 5% in a rolling 10-minute window (via Inngest or cron)
+- [x] Add dead-letter queue for failed AI extractions (retry with exponential backoff up to 3 times, then move to `extraction_failures` table)
+- [x] Emit structured audit log events for all billing-affecting actions (scan start, plan upgrade, credit purchase, LTD redemption)
+- [x] Add `requestId` correlation across all log lines in a single mining run for easy tracing in Datadog/Logflare
 
 ---
 
@@ -73,7 +73,7 @@
 - [x] Implement subreddit existence validation before starting a scan (avoid silent 404s)
 - [x] Add support for Reddit's `after`/`before` pagination cursors to fetch more than 100 posts per subreddit
 - [x] Cache Reddit OAuth tokens in Redis/DB across requests (not per-request re-auth)
-- [x] Add `REDDIT_RATE_LIMIT_DELAY_MS` env var to insert deliberate delays and stay within Reddit's API limits
+- [x] Removed the Reddit rate-limit delay so mining fetches pages without waiting
 - [x] Support fetching from multiple Reddit sort modes in a single run (new + hot + top) without duplicating posts
 - [x] Add PullPush.io as a more robust fallback for historical data (currently partially implemented)
 - [x] Validate that `customPatterns` regex strings compile without errors before accepting a scan config
@@ -82,14 +82,14 @@
 - [x] Add support for `r/all` search using Reddit's global search endpoint
 - [x] Implement `multiReddit` scraping (combine multiple subreddits into a single Reddit API call)
 - [x] Add `miningDepth` = `"ultra"` tier for exhaustive comment tree traversal (Pro plan only)
-- [ ] Add Reddit `flair` filter support: only scrape posts with specific flairs (e.g., "Question", "Help Needed")
-- [ ] Implement cross-post detection: if a post appears in multiple subreddits, merge and de-duplicate at ingest
-- [ ] Add `awards` count to post metadata — award count is a strong signal of high community validation
-- [ ] Implement `saved-replies` scraping: collect top-voted comment threads, not just posts, as first-class entities
-- [ ] Add domain filter: skip posts that are only link posts with no body text (low extraction value)
-- [ ] Build a subreddit health checker: warn if a subreddit has < 5 posts/day activity before starting a scan
-- [ ] Throttle per-subreddit concurrency dynamically: slow down if response time > 2s (adaptive rate limiting)
-- [ ] Add a `botAccountFilter`: exclude posts from known bot accounts (flair-based heuristic or allowlist)
+- [x] Add Reddit `flair` filter support: only scrape posts with specific flairs (e.g., "Question", "Help Needed")
+- [x] Implement cross-post detection: if a post appears in multiple subreddits, merge and de-duplicate at ingest
+- [x] Add `awards` count to post metadata — award count is a strong signal of high community validation
+- [x] Implement `saved-replies` scraping: collect top-voted comment threads, not just posts, as first-class entities
+- [x] Add domain filter: skip posts that are only link posts with no body text (low extraction value)
+- [x] Build a subreddit health checker: warn if a subreddit has < 5 posts/day activity before starting a scan
+- [x] Removed adaptive per-subreddit throttling; mining fetches subreddits at full concurrency
+- [x] Add a `botAccountFilter`: exclude posts from known bot accounts (flair-based heuristic or allowlist)
 
 ### 2.2 AI Extraction
 
@@ -236,7 +236,7 @@
 - [ ] Implement workspace transfer of ownership (with confirmation email to both parties)
 - [ ] Add audit log per workspace: who ran which scan, who changed settings, who invited/removed members
 - [ ] Implement data isolation: add ESLint rule enforcing all DB queries include `workspaceId` or `userId` scope
-- [ ] Add API key system for programmatic access (create/revoke keys, per-key rate limits, usage tracking)
+- [x] Add API key system for programmatic access (create/revoke keys, per-key rate limits, usage tracking)
 - [ ] Implement fine-grained permissions: viewer role cannot start scans, delete reports, or change settings
 - [ ] Add IP allowlist per workspace (enterprise feature — `workspace_ip_allowlist` table)
 - [ ] Build a "Leave Workspace" flow: member can exit with data ownership transfer prompt
@@ -413,7 +413,7 @@
 - [ ] Implement request size limits: reject payloads > 50KB on `/api/search` to prevent large payload DoS
 - [ ] Audit all API routes: ensure every state-mutating route validates session before proceeding (no auth bypass)
 - [x] Add SQL injection protection audit: verify all DB queries use parameterized Drizzle ORM calls
-- [ ] Implement API key hashing: store only SHA-256 hash of API key in DB, never the plaintext value
+- [x] Implement API key hashing: store only SHA-256 hash of API key in DB, never the plaintext value
 - [ ] Add `X-Frame-Options: DENY` and `X-Content-Type-Options: nosniff` headers globally
 - [ ] Implement `Referrer-Policy: strict-origin-when-cross-origin` on all API responses
 

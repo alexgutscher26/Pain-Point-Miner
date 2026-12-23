@@ -23,7 +23,28 @@ function toAbsoluteUrl(rawUrl: string | undefined): string {
 export const siteConfig = {
   name: "ThreddIQ",
   description:
-    "Discover validated SaaS opportunities by mining real customer frustrations from Reddit. Stop guessing and start building what users actually want.",
+    "Mine real customer frustrations from Reddit to find validated SaaS ideas, then turn any idea into a tailored 16-section build spec for Cursor, Claude, or ChatGPT.",
+  supportEmail: "support@threddiq.com",
+  socialLinks: [
+    {
+      name: "X",
+      handle: "@snackforcode",
+      label: "ThreddIQ on X (@snackforcode)",
+      href: "https://x.com/snackforcode",
+    },
+    {
+      name: "LinkedIn",
+      handle: "Alex Gutscher",
+      label: "Founder Alex Gutscher on LinkedIn",
+      href: "https://www.linkedin.com/in/alex-gutscher-590384208/",
+    },
+    {
+      name: "GitHub",
+      handle: "alexgutscher26/Pain-Point-Miner",
+      label: "ThreddIQ source repository on GitHub",
+      href: "https://github.com/alexgutscher26/Pain-Point-Miner",
+    },
+  ] as const,
   locale: "en_US",
   keywords: [
     "reddit pain point analysis",
@@ -41,15 +62,15 @@ export const siteConfig = {
     "saas idea generator",
     "saas opportunity analysis",
     "saas market research",
-    "reddit keyword research",
-    "customer discovery tool",
-    "reddit for marketers",
-    "find business ideas on reddit",
-    "saas idea generator",
-    "saas opportunity analysis",
-    "saas market research",
+    "ai build spec",
+    "build spec for coding agent",
+    "cursor claude chatgpt prompt",
   ],
 } as const;
+
+export const siteTwitterHandle = siteConfig.socialLinks.find(
+  (link) => link.name === "X",
+)?.handle;
 
 export const siteUrl = toAbsoluteUrl(
   process.env.NEXT_PUBLIC_APP_URL ??
@@ -57,6 +78,14 @@ export const siteUrl = toAbsoluteUrl(
     process.env.VERCEL_URL ??
     "https://threddiq.com",
 );
+
+// Dynamic default share card. public/og-image.png is a static copy for links
+// shared while the old /og-image.png metadata was live.
+const defaultShareImageUrl = constructOgImageUrl({
+  title: "ThreddIQ 2.0 — Reddit Pain Points to Build Spec",
+  description: siteConfig.description,
+  badge: "ThreddIQ 2.0",
+});
 
 export const defaultMetadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -88,11 +117,22 @@ export const defaultMetadata: Metadata = {
     description: siteConfig.description,
     siteName: siteConfig.name,
     url: siteUrl,
+    images: [
+      {
+        url: defaultShareImageUrl,
+        width: 1200,
+        height: 630,
+        alt: "ThreddIQ — Reddit pain points to AI build spec",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: siteConfig.name,
     description: siteConfig.description,
+    images: [defaultShareImageUrl],
+    site: siteTwitterHandle,
+    creator: siteTwitterHandle,
   },
   icons: {
     icon: [
@@ -169,6 +209,8 @@ export function constructMetadata({
       title: `${title} | ${siteConfig.name}`,
       description,
       images: [resolvedOgImage],
+      site: siteTwitterHandle,
+      creator: siteTwitterHandle,
     },
     robots: noIndex
       ? {

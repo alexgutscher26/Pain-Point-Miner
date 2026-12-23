@@ -93,12 +93,18 @@ export function useMiningStream(scraperId: string | null) {
 
         const data = await response.json();
         const phase = data.status ?? "running";
+        const painPointCount = data.painPointCount ?? 0;
 
         onData({
           phase,
-          message: `Processing... Found ${data.painPointCount ?? 0} pain points.`,
+          message:
+            phase === "completed"
+              ? painPointCount > 0
+                ? `Analysis complete. Found ${painPointCount} pain points.`
+                : "Analysis complete. No strong pain points found."
+              : `Processing... Found ${painPointCount} pain points.`,
           progress: phase === "completed" ? 100 : phase === "failed" ? 100 : 50,
-          painPointCount: data.painPointCount ?? 0,
+          painPointCount,
           postsFetched: data.latestRun?.postsFetched ?? 0,
           postsSkipped: data.latestRun?.postsSkipped ?? 0,
           commentsFetched: data.latestRun?.commentsFetched ?? 0,

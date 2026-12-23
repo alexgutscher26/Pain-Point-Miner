@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { notify } from "@/lib/notifications";
 import { SectionErrorBoundary } from "@/components/ui/section-error-boundary";
+import { cn } from "@/lib/utils";
+import { primaryBtn, secondaryBtn } from "@/components/landing/primitives";
 
 export type DashboardCardId =
   | "metrics"
@@ -24,16 +26,29 @@ export type DashboardCardId =
   | "recent-reports";
 
 export const DEFAULT_CARD_ORDER: DashboardCardId[] = [
+  "search-hero",
   "metrics",
   "quick-actions",
-  "search-hero",
   "top-opportunities",
   "market-radar",
+  "recent-reports",
+  "community-map",
   "activity-heatmap",
   "cluster-growth",
-  "community-map",
-  "recent-reports",
 ];
+
+/** Bento spans on the 12-column desktop grid. */
+const CARD_SPANS: Record<DashboardCardId, string> = {
+  metrics: "xl:col-span-12",
+  "quick-actions": "xl:col-span-12",
+  "search-hero": "xl:col-span-12",
+  "top-opportunities": "xl:col-span-7",
+  "market-radar": "xl:col-span-5",
+  "activity-heatmap": "xl:col-span-5",
+  "cluster-growth": "xl:col-span-12",
+  "community-map": "xl:col-span-7",
+  "recent-reports": "xl:col-span-12",
+};
 
 const CARD_TITLES: Record<DashboardCardId, string> = {
   metrics: "Core Metrics & Quotas",
@@ -137,22 +152,23 @@ export function DashboardGrid({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Layout Customizer Controls Bar */}
-      <div className="flex items-center justify-between px-1">
-        <div className="flex items-center gap-2 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#ff4500]" />
-          <span>Customizable Modular Dashboard</span>
-        </div>
+    <div className="space-y-4">
+      {/* Layout Customizer Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs font-medium text-neutral-500">
+          {isReordering
+            ? "Drag a card, or use the arrows, to change its position."
+            : "Overview sections"}
+        </p>
 
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
           {isReordering && (
             <button
               type="button"
               onClick={resetLayout}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-black/10 bg-white px-3 py-1.5 font-mono text-[11px] font-bold text-zinc-600 shadow-2xs transition-colors hover:bg-zinc-50 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              className={cn(secondaryBtn, "h-8 px-3 text-xs")}
             >
-              <RotateCcw className="h-3 w-3" />
+              <RotateCcw className="size-3.5" />
               <span>Reset Default</span>
             </button>
           )}
@@ -167,20 +183,20 @@ export function DashboardGrid({
                 return !prev;
               });
             }}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-mono text-[11px] font-bold uppercase transition-all ${
+            className={
               isReordering
-                ? "border-[#ff4500] bg-[#ff4500] text-white shadow-xs"
-                : "border-black/10 bg-white text-zinc-700 shadow-2xs hover:border-black/20 hover:bg-zinc-50 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-            }`}
+                ? cn(primaryBtn, "h-8 px-3 text-xs")
+                : cn(secondaryBtn, "h-8 px-3 text-xs")
+            }
           >
             {isReordering ? (
               <>
-                <Check className="h-3.5 w-3.5" />
+                <Check className="size-3.5" />
                 <span>Done Editing</span>
               </>
             ) : (
               <>
-                <SlidersHorizontal className="h-3.5 w-3.5 text-zinc-500" />
+                <SlidersHorizontal className="size-3.5 text-neutral-500" />
                 <span>Reorder Cards</span>
               </>
             )}
@@ -188,8 +204,8 @@ export function DashboardGrid({
         </div>
       </div>
 
-      {/* Grid of Reorderable Cards */}
-      <div className="space-y-8">
+      {/* Bento Grid of Reorderable Cards */}
+      <div className="grid grid-flow-dense grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
         {cardOrder.map((cardId, index) => {
           const isDragging = draggedIndex === index;
           const isDragOver = dragOverIndex === index && draggedIndex !== index;
@@ -217,47 +233,44 @@ export function DashboardGrid({
                 setDraggedIndex(null);
                 setDragOverIndex(null);
               }}
-              className={`relative transition-all duration-200 ${
-                isDragging
-                  ? "scale-[0.99] rounded-2xl opacity-40 ring-2 ring-[#ff4500]/50"
-                  : ""
-              } ${
-                isDragOver
-                  ? "scale-[1.005] rounded-2xl ring-2 ring-[#ff4500] ring-offset-4"
-                  : ""
-              } ${
-                isReordering
-                  ? "rounded-2xl border-2 border-dashed border-zinc-300 bg-zinc-50/50 p-2 dark:border-zinc-700 dark:bg-zinc-950/20"
-                  : ""
-              }`}
+              className={cn(
+                "relative min-w-0 transition-all duration-200",
+                CARD_SPANS[cardId],
+                isDragging &&
+                  "scale-[0.99] rounded-xl opacity-40 ring-2 ring-[#c2410c]/40",
+                isDragOver &&
+                  "scale-[1.005] rounded-xl ring-2 ring-[#c2410c] ring-offset-4",
+                isReordering &&
+                  "space-y-2 rounded-xl border border-dashed border-neutral-300 bg-neutral-50 p-2",
+              )}
             >
               {/* Reorder Header Badge in Customization Mode */}
               {isReordering && (
-                <div className="mb-2 flex items-center justify-between rounded-xl bg-zinc-900 px-3 py-2 text-white shadow-md dark:bg-zinc-800">
+                <div className="flex items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-2 text-neutral-900 shadow-xs">
                   <div className="flex items-center gap-2">
-                    <GripVertical className="h-4 w-4 cursor-grab text-zinc-400 active:cursor-grabbing" />
-                    <span className="font-mono text-xs font-bold tracking-wider text-zinc-200 uppercase">
+                    <GripVertical className="size-4 cursor-grab text-neutral-400 active:cursor-grabbing" />
+                    <span className="text-xs font-medium">
                       {CARD_TITLES[cardId]}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1 font-mono text-xs">
+                  <div className="flex items-center gap-1">
                     <button
                       type="button"
                       disabled={index === 0}
                       onClick={() => moveCard(index, index - 1)}
-                      className="rounded p-1 hover:bg-zinc-700 disabled:opacity-30"
+                      className="cursor-pointer rounded-md p-1 transition-colors hover:bg-neutral-100 disabled:opacity-30"
                       title="Move up"
                     >
-                      <ArrowUp className="h-3.5 w-3.5" />
+                      <ArrowUp className="size-3.5" />
                     </button>
                     <button
                       type="button"
                       disabled={index === cardOrder.length - 1}
                       onClick={() => moveCard(index, index + 1)}
-                      className="rounded p-1 hover:bg-zinc-700 disabled:opacity-30"
+                      className="cursor-pointer rounded-md p-1 transition-colors hover:bg-neutral-100 disabled:opacity-30"
                       title="Move down"
                     >
-                      <ArrowDown className="h-3.5 w-3.5" />
+                      <ArrowDown className="size-3.5" />
                     </button>
                   </div>
                 </div>
@@ -265,7 +278,7 @@ export function DashboardGrid({
 
               {/* The Actual Card Component with Error Boundary */}
               <SectionErrorBoundary title={CARD_TITLES[cardId]}>
-                <div>{slotMap[cardId]}</div>
+                <div className="h-full">{slotMap[cardId]}</div>
               </SectionErrorBoundary>
             </div>
           );

@@ -9,6 +9,16 @@ export interface RedditPost {
   num_comments: number;
   created_utc: number;
   is_self?: boolean;
+  /** Post flair text (`link_flair_text`). */
+  flair?: string;
+  /** Total Reddit awards received (`total_awards_received`). */
+  awards?: number;
+  /** Parent post ID when this post is a cross-post (`t3_` prefix removed). */
+  crosspostParentId?: string;
+  /** All subreddits where the same post appeared after cross-post merging. */
+  crosspostSubreddits?: string[];
+  /** True when the post is a cross-post or was merged from multiple subreddits. */
+  isCrosspost?: boolean;
 }
 
 export interface RedditComment {
@@ -18,15 +28,12 @@ export interface RedditComment {
   score: number;
   permalink: string;
   created_utc: number;
+  parent_id?: string;
+  depth?: number;
 }
 
 export type RedditTimeRange =
-  | "hour"
-  | "day"
-  | "week"
-  | "month"
-  | "year"
-  | "all";
+  "hour" | "day" | "week" | "month" | "year" | "all";
 
 export type RedditSortMode = "relevance" | "hot" | "new" | "top";
 

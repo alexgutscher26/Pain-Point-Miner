@@ -23,7 +23,7 @@ const STEPS = [
     badge: "Execution",
     title: "Build and market with unfair clarity",
     description:
-      "Export opportunity dossiers, grab authentic copy hooks for your landing page, and build features users have already committed budget for.",
+      "Export opportunity dossiers as CSV or JSON, send full reports to Notion on paid plans, copy a tailored build spec for your AI coding agent, grab authentic copy hooks, and build features users have already committed budget for.",
   },
 ];
 
@@ -31,7 +31,7 @@ export function Steps({ stats }: { stats: LandingStats }) {
   const details = [
     `${stats.subreddits.toLocaleString("en-US")} subreddits monitored`,
     "Noise, spam, and memes filtered",
-    "Direct CSV / Notion export",
+    "CSV / JSON export, Notion on paid plans + AI build spec",
   ];
 
   return (
@@ -45,7 +45,7 @@ export function Steps({ stats }: { stats: LandingStats }) {
             Execution pipeline
           </span>
         </div>
-        <h2 className="mt-3 font-display text-3xl leading-[1.15] font-medium text-balance text-neutral-900 sm:text-4xl md:text-5xl">
+        <h2 className="font-display mt-3 text-3xl leading-[1.15] font-medium text-balance text-neutral-900 sm:text-4xl md:text-5xl">
           From raw Reddit thread to validated roadmap in 3 steps
         </h2>
         <p className="mt-3 text-base text-pretty text-neutral-500 sm:text-lg">
@@ -56,9 +56,12 @@ export function Steps({ stats }: { stats: LandingStats }) {
 
       <div className="mt-12 grid grid-cols-1 divide-y divide-[#e5e5e5] border-t border-[#e5e5e5] md:grid-cols-3 md:divide-x md:divide-y-0">
         {STEPS.map((step, idx) => (
-          <div key={step.num} className="flex flex-col px-6 py-8 sm:px-8 sm:py-10">
+          <div
+            key={step.num}
+            className="flex flex-col px-6 py-8 sm:px-8 sm:py-10"
+          >
             <div className="flex items-center justify-between">
-              <span className="font-mono text-sm font-medium text-[#f54a00]">
+              <span className="font-mono text-sm font-medium text-[#c2410c]">
                 {step.num}
               </span>
               <span className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
@@ -66,7 +69,7 @@ export function Steps({ stats }: { stats: LandingStats }) {
               </span>
             </div>
 
-            <h3 className="mt-8 font-display text-xl leading-[1.2] font-medium text-neutral-900 sm:text-2xl">
+            <h3 className="font-display mt-8 text-xl leading-[1.2] font-medium text-neutral-900 sm:text-2xl">
               {step.title}
             </h3>
             <p className="mt-3 text-sm leading-relaxed text-neutral-500">

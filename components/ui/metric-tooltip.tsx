@@ -118,15 +118,16 @@ export function MetricTooltip({
       <Tooltip>
         <TooltipTrigger asChild>
           {children ? (
-            <span
-              className={`inline-flex cursor-help items-center gap-1 ${className}`}
+            <button
+              type="button"
+              className={`inline-flex cursor-help items-center gap-1 rounded-md text-left focus-visible:ring-2 focus-visible:ring-neutral-300 focus-visible:outline-none ${className}`}
             >
               {children}
-            </span>
+            </button>
           ) : (
             <button
               type="button"
-              className={`inline-flex cursor-help items-center justify-center text-zinc-400 transition-colors hover:text-[#ff4500] ${className}`}
+              className={`inline-flex cursor-help items-center justify-center text-neutral-400 transition-colors hover:text-neutral-900 ${className}`}
               aria-label={heading || "Metric explanation"}
             >
               <HelpCircle style={{ width: iconSize, height: iconSize }} />
@@ -135,18 +136,18 @@ export function MetricTooltip({
         </TooltipTrigger>
         <TooltipContent
           side={side}
-          className="z-50 max-w-xs rounded-xl border border-zinc-800 bg-zinc-950 p-3 text-xs text-zinc-200 shadow-xl backdrop-blur-md"
+          className="z-50 flex max-w-xs flex-col items-start gap-1 rounded-xl border border-[#e5e5e5] bg-white p-3 text-xs text-neutral-700 shadow-lg [&>svg]:bg-white! [&>svg]:fill-white!"
         >
           {heading && (
-            <p className="mb-1 font-mono text-[11px] font-black tracking-wider text-white uppercase">
+            <p className="font-display mb-1 text-[13px] font-medium text-neutral-900">
               {heading}
             </p>
           )}
           {description && (
-            <p className="leading-relaxed text-zinc-300">{description}</p>
+            <p className="leading-relaxed text-neutral-600">{description}</p>
           )}
           {scale && (
-            <p className="mt-2 border-t border-zinc-800/80 pt-1.5 font-mono text-[10px] text-zinc-400">
+            <p className="mt-2 border-t border-[#e5e5e5] pt-1.5 text-[11px] text-neutral-500">
               {scale}
             </p>
           )}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { GoldMine } from "@/components/landing/GoldMine";
 import { Steps } from "@/components/landing/Steps";
 import { Toolkit } from "@/components/landing/Toolkit";
+import { BuildSpec } from "@/components/landing/BuildSpec";
 import { Opportunities } from "@/components/landing/Opportunities";
 import { Stats } from "@/components/landing/Stats";
 import { Pricing } from "@/components/landing/Pricing";
@@ -11,19 +12,15 @@ import { Header } from "@/components/landing/Header";
 import { Hero } from "@/components/landing/Hero";
 import { TaglineReveal } from "@/components/landing/TaglineReveal";
 import { FinalCTA } from "@/components/landing/FinalCTA";
-import { siteConfig, siteUrl } from "@/lib/seo";
+import {
+  constructOgImageUrl,
+  siteConfig,
+  siteTwitterHandle,
+  siteUrl,
+} from "@/lib/seo";
 import { getLandingStats } from "@/lib/landing-stats";
-
-function safeJsonLd(data: unknown): string {
-  return JSON.stringify(data).replace(/</g, "\\u003c");
-}
-
-const organizationJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "Organization",
-  name: siteConfig.name,
-  url: siteUrl,
-};
+import { FunnelPageView } from "@/components/observability/FunnelPageView";
+import { OrganizationJsonLd, safeJsonLd } from "@/components/seo/json-ld";
 
 const softwareApplicationJsonLd = {
   "@context": "https://schema.org",
@@ -65,7 +62,15 @@ const faqJsonLd = {
       name: "Can I export my extracted research data?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Yes. You can export structured pain points, willingness to pay markers, competitor mentions, and direct thread permalinks to CSV, JSON, or Notion with one click.",
+        text: "Yes. CSV and JSON export are included on every plan. Founder Pass and Studio Master also export reports to a structured Notion page, and Studio Master adds signed outbound webhooks on scan completion.",
+      },
+    },
+    {
+      "@type": "Question",
+      name: "What is the 'Build this with your agent' build spec?",
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: "ThreddIQ 2.0 adds a tailored 16-section build spec to every idea. It includes the idea-specific entity, workflow, feature set, data model, routes, templates, AI prompts, tests, and acceptance criteria. Copy it into Cursor, Claude, ChatGPT, Codex, or Gemini, or download it as a Markdown file.",
       },
     },
     {
@@ -79,10 +84,19 @@ const faqJsonLd = {
   ],
 };
 
+const HOME_TITLE = "ThreddIQ 2.0 | Reddit Pain Points to AI Build Spec";
+const HOME_DESCRIPTION =
+  "ThreddIQ 2.0 mines Reddit for real customer pain points and buyer demand, then turns any validated idea into a tailored 16-section build spec for Cursor, Claude, or ChatGPT.";
+const HOME_OG_IMAGE = constructOgImageUrl({
+  title: HOME_TITLE,
+  description: HOME_DESCRIPTION,
+  badge: "2.0 · Build Spec",
+  category: "Reddit Research + Build Specs",
+});
+
 export const metadata: Metadata = {
-  title: "ThreddIQ | AI Reddit Market Research & SaaS Pain Point Miner",
-  description:
-    "Mine Reddit discussions for high-intent customer pain points and software ideas. Validate buyer demand, track competitor flaws, and build what customers pay for.",
+  title: { absolute: HOME_TITLE },
+  description: HOME_DESCRIPTION,
   keywords: [
     ...siteConfig.keywords,
     "software validation",
@@ -95,25 +109,28 @@ export const metadata: Metadata = {
     canonical: siteUrl,
   },
   openGraph: {
-    title: "ThreddIQ | AI Reddit Market Research & SaaS Pain Point Miner",
-    description:
-      "Mine Reddit discussions for high-intent customer pain points and software ideas. Validate buyer demand before you build.",
+    type: "website",
+    locale: siteConfig.locale,
+    siteName: siteConfig.name,
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
     url: siteUrl,
     images: [
       {
-        url: `${siteUrl}/og-image.png`,
+        url: HOME_OG_IMAGE,
         width: 1200,
         height: 630,
-        alt: "ThreddIQ Landing Preview",
+        alt: "ThreddIQ 2.0 — Reddit pain points to AI build spec",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "ThreddIQ | AI Reddit Market Research & SaaS Pain Point Miner",
-    description:
-      "Mine Reddit discussions for high-intent customer pain points and software ideas. Validate buyer demand before you build.",
-    images: [`${siteUrl}/og-image.png`],
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
+    images: [HOME_OG_IMAGE],
+    site: siteTwitterHandle,
+    creator: siteTwitterHandle,
   },
 };
 
@@ -121,20 +138,20 @@ export default async function Home() {
   const stats = await getLandingStats();
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-white font-sans text-neutral-900 selection:bg-orange-500/10 selection:text-[#f54a00]">
-      <script type="application/ld+json">
-        {safeJsonLd(organizationJsonLd)}
-      </script>
+    <div className="min-h-screen overflow-x-hidden bg-white font-sans text-neutral-900 selection:bg-orange-500/10 selection:text-[#c2410c]">
+      <OrganizationJsonLd />
       <script type="application/ld+json">
         {safeJsonLd(softwareApplicationJsonLd)}
       </script>
       <script type="application/ld+json">{safeJsonLd(faqJsonLd)}</script>
+      <FunnelPageView event="landing_view" />
       <Header />
       <main className="flex w-full flex-col">
         <Hero painPointCount={stats.painPoints} />
         <TaglineReveal />
         <GoldMine />
         <Toolkit stats={stats} />
+        <BuildSpec />
         <Opportunities />
         <Steps stats={stats} />
         <Stats stats={stats} />

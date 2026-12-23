@@ -1,0 +1,32 @@
+name: Uptime Check
+
+on:
+  schedule:
+    # Every 10 minutes. GitHub may delay scheduled runs under load.
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime-check
+  cancel-in-progress: true
+
+jobs:
+  uptime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check /api/health
+        env:
+          UPTIME_CHECK_URL: ${{ vars.UPTIME_CHECK_URL || 'https://threddiq.com/api/health' }}
+        run: node scripts/check-uptime.mjs

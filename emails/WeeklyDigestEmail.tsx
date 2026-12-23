@@ -347,7 +347,7 @@ export const WeeklyDigestEmail = ({
                     >
                       {scansRemaining === null
                         ? "You have unlimited scans."
-                        : `${scansRemaining} scans remaining this month.`}
+                        : `${scansRemaining} scan credits remaining this month.`}
                     </Text>
                     <Button
                       href="https://threddiq.com/dashboard/search"

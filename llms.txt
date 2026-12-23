@@ -26,15 +26,24 @@ Use this file as the navigation index for understanding product architecture, pu
 
 ## Core API Surface
 
-- [Mining Search API](app/api/search/route.ts): Main search/mining orchestration endpoint.
+- [Mining Search API](app/api/search/route.ts): Main search/mining orchestration endpoint (browser session or API-key Bearer auth).
 - [Scheduled Batch API](app/api/search/scheduled/route.ts): Background batch scheduler trigger endpoint for recurring scans.
 - [Live Stream API](app/api/search/stream/route.ts): Server-Sent Events (SSE) stream for real-time mining progress and results.
 - [Dynamic OpenGraph API](app/api/og/route.tsx): Edge-rendered dynamic social share images (1200x630).
-- [Search Status API](app/api/search/status/route.ts): Mining run status and progress verification endpoint.
+- [Search Status API](app/api/search/status/route.ts): Mining run status and progress verification endpoint (browser session or API-key Bearer auth).
 - [Subreddit Suggestions](app/api/search/suggest-subreddits/route.ts): Intelligent subreddit recommendations by keyword/vertical.
-- [Reports API](app/api/reports/route.ts): Report persistence and retrieval endpoints.
+- [Reports API](app/api/reports/route.ts): Report persistence and retrieval endpoints (browser session or API-key Bearer auth on report routes).
 - [Settings API](app/api/settings/route.ts): User workspace preferences and webhook configuration.
 - [Billing Entitlements API](app/api/billing/entitlements/route.ts): Stripe subscription entitlement checks.
+
+## AI Agents & MCP
+
+- [Agent Docs](/docs#ai-agents): Setup, auth, MCP tools, and REST endpoint reference.
+- [API Key Management API](app/api/settings/api-keys/route.ts): Session-only endpoints to create, list, and revoke named API keys. Secret keys use the `thq_` prefix, are stored only as SHA-256 hashes, are shown once at creation, and track last-used time and request count. [Revoke API Key](app/api/settings/api-keys/[id]/route.ts).
+- [MCP Endpoint](app/api/mcp/route.ts): Stateless Streamable HTTP JSON-RPC 2.0 endpoint at `POST /api/mcp` with Bearer API-key auth. Supports `initialize`, `ping`, `tools/list`, and `tools/call`.
+- MCP tools: `list_reports`, `get_report`, `get_build_spec`, `start_scan`, `get_scan_status`, `get_account` (implemented in [agent-mcp.ts](lib/agent-mcp.ts) and [agent-service.ts](lib/agent-service.ts)).
+- REST API (v1, Bearer API-key only): [Account](app/api/v1/account/route.ts) `GET /api/v1/account`; [Reports](app/api/v1/reports/route.ts) `GET /api/v1/reports`; [Report Detail](app/api/v1/reports/[id]/route.ts) `GET /api/v1/reports/{id}`; [Build Spec](app/api/v1/reports/[id]/build-spec/route.ts) `GET /api/v1/reports/{id}/build-spec`; [Scans](app/api/v1/scans/route.ts) `POST /api/v1/scans`; [Scan Status](app/api/v1/scans/[id]/route.ts) `GET /api/v1/scans/{id}`.
+- Agent auth rules: each key allows 120 requests/minute (in-memory limiter, enforced per app instance); up to 10 active keys per account. API keys work on scan/report routes (including PATCH report save/category) and `/api/v1`, and are rejected on settings, billing, integration, API-key management, and admin routes. Scans follow the owning account's plan allowance, credits, and depth/subreddit/custom-pattern limits.
 
 ## AI & Data Extraction Pipeline
 

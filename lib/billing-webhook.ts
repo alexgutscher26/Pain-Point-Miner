@@ -4,6 +4,8 @@ import { user, userPreferences, purchasedCredits } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { normalizeBillingPlan } from "@/lib/plan-gating";
 import { requireEnv } from "@/lib/env";
+import { trackServerFunnelEvent } from "@/lib/funnel";
+import { BILLING_AUDIT_EVENTS, recordBillingAuditEvent } from "@/lib/audit-log";
 
 export function getStripeClient(): Stripe {
   const stripeKey = requireEnv("STRIPE_SECRET_KEY");
@@ -41,6 +43,22 @@ export async function processStripeWebhookEvent(
 
       console.log(`[Webhook] Processing tier upgrade for ${userId} to ${tier}`);
 
+      let previousUser:
+        | {
+            plan?: string | null;
+            ltdTier?: string | null;
+          }
+        | null
+        | undefined = null;
+      try {
+        previousUser = await db.query.user.findFirst({
+          where: eq(user.id, userId),
+          columns: { plan: true, ltdTier: true },
+        });
+      } catch {
+        previousUser = null;
+      }
+
       await db
         .update(user)
         .set({
@@ -50,6 +68,33 @@ export async function processStripeWebhookEvent(
           updatedAt: new Date(),
         })
         .where(eq(user.id, userId));
+
+      await recordBillingAuditEvent({
+        event: BILLING_AUDIT_EVENTS.LTD_REDEEMED,
+        userId,
+        actorId: userId,
+        actorType: "stripe_webhook",
+        requestId: event.id ?? null,
+        source: "stripe_webhook",
+        resourceType: "checkout_session",
+        resourceId: session.id ?? null,
+        amountUsd: Number.isFinite(amountPaid) ? amountPaid : null,
+        credits: 0,
+        planFrom:
+          previousUser?.ltdTier && previousUser.ltdTier !== "none"
+            ? previousUser.ltdTier
+            : (previousUser?.plan ?? null),
+        planTo: tier ?? null,
+        ltdTier: tier ?? null,
+        metadata: {
+          stripeEventId: event.id ?? null,
+          checkoutSessionId: session.id ?? null,
+          customerId:
+            typeof session.customer === "string"
+              ? session.customer
+              : (session.customer?.id ?? null),
+        },
+      });
     } else if (type === "credit_topup") {
       const credits = parseInt(session.metadata?.credits || "0");
       console.log(
@@ -61,6 +106,33 @@ export async function processStripeWebhookEvent(
         userId,
         amount: credits,
         updatedAt: new Date(),
+      });
+
+      const metadataAmount = Number(session.metadata?.amountPaid);
+      const amountUsd =
+        session.metadata?.amountPaid !== undefined &&
+        Number.isFinite(metadataAmount)
+          ? metadataAmount
+          : typeof session.amount_total === "number"
+            ? session.amount_total / 100
+            : null;
+
+      await recordBillingAuditEvent({
+        event: BILLING_AUDIT_EVENTS.CREDITS_PURCHASED,
+        userId,
+        actorId: userId,
+        actorType: "stripe_webhook",
+        requestId: event.id ?? null,
+        source: "stripe_webhook",
+        resourceType: "checkout_session",
+        resourceId: session.id ?? null,
+        amountUsd,
+        credits: Number.isFinite(credits) ? credits : 0,
+        metadata: {
+          pack: session.metadata?.pack ?? null,
+          stripeEventId: event.id ?? null,
+          checkoutSessionId: session.id ?? null,
+        },
       });
     }
 
@@ -100,6 +172,37 @@ export async function processStripeWebhookEvent(
           set: { anniversaryDate: new Date() },
         });
     }
+
+    const metadata = session.metadata ?? {};
+    const metadataAmount = metadata.amountPaid
+      ? Number(metadata.amountPaid)
+      : undefined;
+    const amount =
+      typeof metadataAmount === "number" && Number.isFinite(metadataAmount)
+        ? metadataAmount
+        : typeof session.amount_total === "number"
+          ? session.amount_total / 100
+          : undefined;
+
+    trackServerFunnelEvent(
+      "checkout_completed",
+      {
+        kind: type ?? "unknown",
+        tier: metadata.ltdTier ?? null,
+        credits: metadata.credits ?? null,
+        amount: amount ?? null,
+        userId,
+        checkoutSessionId: session.id ?? null,
+        attributionSource: metadata.attributionSource ?? null,
+        utmSource: metadata.utmSource ?? null,
+        utmMedium: metadata.utmMedium ?? null,
+        utmCampaign: metadata.utmCampaign ?? null,
+        utmContent: metadata.utmContent ?? null,
+        utmTerm: metadata.utmTerm ?? null,
+        signupReferrer: metadata.signupReferrer ?? null,
+      },
+      { source: "webhook" },
+    );
 
     return {
       handled: true,
@@ -151,6 +254,8 @@ export async function processStripeWebhookEvent(
     const isActiveStatus =
       status === "active" || status === "past_due" || status === "trialing";
 
+    const previousPlan = targetUser.plan ?? "starter";
+
     if (isActiveStatus) {
       console.log(
         `[Webhook] Updating user ${targetUser.id} plan to ${resolvedPlan} (status: ${status})`,
@@ -163,6 +268,26 @@ export async function processStripeWebhookEvent(
           updatedAt: new Date(),
         })
         .where(eq(user.id, targetUser.id));
+
+      if (normalizeBillingPlan(previousPlan) !== resolvedPlan) {
+        await recordBillingAuditEvent({
+          event: BILLING_AUDIT_EVENTS.PLAN_UPGRADED,
+          userId: targetUser.id,
+          actorId: targetUser.id,
+          actorType: "stripe_webhook",
+          requestId: event.id ?? null,
+          source: "stripe_webhook",
+          resourceType: "subscription",
+          resourceId: subscription.id ?? null,
+          planFrom: previousPlan,
+          planTo: resolvedPlan,
+          metadata: {
+            status,
+            stripeEventId: event.id ?? null,
+            customerId: customerId ?? null,
+          },
+        });
+      }
     } else if (
       status === "canceled" ||
       status === "unpaid" ||
@@ -180,6 +305,26 @@ export async function processStripeWebhookEvent(
             updatedAt: new Date(),
           })
           .where(eq(user.id, targetUser.id));
+
+        if (normalizeBillingPlan(previousPlan) !== "starter") {
+          await recordBillingAuditEvent({
+            event: BILLING_AUDIT_EVENTS.PLAN_DOWNGRADED,
+            userId: targetUser.id,
+            actorId: targetUser.id,
+            actorType: "stripe_webhook",
+            requestId: event.id ?? null,
+            source: "stripe_webhook",
+            resourceType: "subscription",
+            resourceId: subscription.id ?? null,
+            planFrom: previousPlan,
+            planTo: "starter",
+            metadata: {
+              status,
+              stripeEventId: event.id ?? null,
+              customerId: customerId ?? null,
+            },
+          });
+        }
       }
     }
 
@@ -231,6 +376,26 @@ export async function processStripeWebhookEvent(
             updatedAt: new Date(),
           })
           .where(eq(user.id, targetUser.id));
+
+        if (normalizeBillingPlan(targetUser.plan ?? "starter") !== "starter") {
+          await recordBillingAuditEvent({
+            event: BILLING_AUDIT_EVENTS.PLAN_DOWNGRADED,
+            userId: targetUser.id,
+            actorId: targetUser.id,
+            actorType: "stripe_webhook",
+            requestId: event.id ?? null,
+            source: "stripe_webhook",
+            resourceType: "subscription",
+            resourceId: subscription.id ?? null,
+            planFrom: targetUser.plan ?? "starter",
+            planTo: "starter",
+            metadata: {
+              reason: "subscription_deleted",
+              stripeEventId: event.id ?? null,
+              customerId: customerId ?? null,
+            },
+          });
+        }
       }
 
       if (targetUser.email) {

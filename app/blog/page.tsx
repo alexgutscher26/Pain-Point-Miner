@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Header } from "@/components/landing/Header";
 import { Footer } from "@/components/landing/Footer";
-import { constructMetadata, siteConfig, siteUrl } from "@/lib/seo";
+import { NewsletterSignup } from "@/components/landing/NewsletterSignup";
+import { constructMetadata, siteUrl } from "@/lib/seo";
 import { BreadcrumbJsonLd } from "@/components/seo/json-ld";
 import {
   TrendingDown,
@@ -27,9 +28,10 @@ import {
   Sparkles,
 } from "lucide-react";
 import Link from "next/link";
+import { GridSection, PageHero } from "@/components/landing/primitives";
 
 export const metadata: Metadata = constructMetadata({
-  title: `Blog & Research - ${siteConfig.name}`,
+  title: "Blog & Research",
   description:
     "Data studies, market research, and guides for SaaS founders discovering customer pain points and validating ideas on Reddit.",
   path: "/blog",
@@ -43,7 +45,7 @@ const blogPosts = [
     description:
       "A systematic 5-step blueprint to discover, score, and solve real customer pain points with verified willingness to pay.",
     href: "/blog/solving-customer-pain-points-saas-blueprint",
-    icon: <Sparkles className="h-6 w-6 text-[#ff4500]" />,
+    icon: <Sparkles className="h-4 w-4" />,
     badge: "Playbook",
     date: "September 2026",
   },
@@ -53,7 +55,7 @@ const blogPosts = [
     description:
       "A data-backed comparison of three validation methods — and why Reddit is the most underrated signal source for predicting revenue.",
     href: "/blog/reddit-vs-interviews-vs-surveys",
-    icon: <BarChart3 className="h-6 w-6 text-blue-500" />,
+    icon: <BarChart3 className="h-4 w-4" />,
     badge: "Comparison",
     date: "July 2026",
   },
@@ -61,9 +63,9 @@ const blogPosts = [
     title: 'The "I\'d Pay For This" Test',
     subtitle: "Spotting a real buying signal vs. someone just venting",
     description:
-      "Learn how to distinguish genuine willingness-to-pay signals from casual complaints — the exact skill ThreddIQ automates across 1,400+ subreddits.",
+      "Learn how to distinguish genuine willingness-to-pay signals from casual complaints — the skill ThreddIQ's signal scoring helps you apply.",
     href: "/blog/id-pay-for-this-test",
-    icon: <DollarSign className="h-6 w-6 text-green-500" />,
+    icon: <DollarSign className="h-4 w-4" />,
     badge: "Signal Deep Dive",
     date: "July 2026",
   },
@@ -73,7 +75,7 @@ const blogPosts = [
     description:
       "The contrarian take: most founders confuse market demand with competitive readiness. Here's why validated ideas fail and how to spot the difference.",
     href: "/blog/why-validated-ideas-still-fail",
-    icon: <Swords className="h-6 w-6 text-red-500" />,
+    icon: <Swords className="h-4 w-4" />,
     badge: "Strategy",
     date: "July 2026",
   },
@@ -83,28 +85,28 @@ const blogPosts = [
     description:
       "Learn how to mine Reddit for real pain points, budget signals, and market demand — a step-by-step guide to systematic customer research.",
     href: "/blog/how-to-validate-saas-idea-reddit",
-    icon: <Search className="h-6 w-6 text-[#ff4500]" />,
+    icon: <Search className="h-4 w-4" />,
     badge: "Foundational",
     date: "July 2026",
   },
   {
     title:
       "We Analyzed 10,000 Reddit Complaints — Here's What SaaS Founders Are Actually Building",
-    subtitle: "Data across 200+ subreddits",
+    subtitle: "A fixed April–June 2026 sample",
     description:
-      "After parsing 10,000 complaints, we found the five categories where founder attention clusters — and the one nobody's building for.",
+      "After parsing a fixed April–June 2026 sample of 10,000 complaints from 200+ subreddits, we found the five categories where founder attention clusters — and the one nobody's building for.",
     href: "/blog/analyzed-10000-reddit-complaints",
-    icon: <PieChart className="h-6 w-6 text-purple-500" />,
+    icon: <PieChart className="h-4 w-4" />,
     badge: "Data Study",
     date: "August 2026",
   },
   {
     title: "The Most Repeated SaaS Complaint on Reddit This Month",
-    subtitle: "Real-time trends in user frustration",
+    subtitle: "A recurring complaint worth watching",
     description:
-      "A monthly breakdown of the single most frequently voiced software problem across founder and operator communities.",
+      "A closer look at a recurring software complaint across founder and operator communities.",
     href: "/blog/most-repeated-saas-complaint-this-month",
-    icon: <Repeat className="h-6 w-6 text-orange-500" />,
+    icon: <Repeat className="h-4 w-4" />,
     badge: "Monthly Signal",
     date: "August 2026",
   },
@@ -115,17 +117,17 @@ const blogPosts = [
     description:
       "The verbal patterns that indicate extreme buyer frustration and readiness to switch software before explicit budget talk happens.",
     href: "/blog/phrases-before-id-pay-for-this",
-    icon: <MessageSquareQuote className="h-6 w-6 text-emerald-500" />,
+    icon: <MessageSquareQuote className="h-4 w-4" />,
     badge: "Linguistics",
     date: "August 2026",
   },
   {
     title: "The 4 Hidden Churn Patterns in Developer Tools",
-    subtitle: "Based on 450+ developer threads",
+    subtitle: "Four churn triggers in developer tools",
     description:
       "Why engineers abandon infrastructure tools and the product and pricing mistakes that drive technical churn.",
     href: "/blog/churn-patterns-in-developer-tools",
-    icon: <Code className="h-6 w-6 text-blue-600" />,
+    icon: <Code className="h-4 w-4" />,
     badge: "DevTools",
     date: "August 2026",
   },
@@ -135,7 +137,7 @@ const blogPosts = [
     description:
       "How community perception of simple wrappers plummeted and what differentiated AI architectures users willingly pay $50+/mo for.",
     href: "/blog/ai-wrapper-fatigue-reddit-sentiment",
-    icon: <Brain className="h-6 w-6 text-pink-600" />,
+    icon: <Brain className="h-4 w-4" />,
     badge: "Market Trends",
     date: "August 2026",
   },
@@ -145,7 +147,7 @@ const blogPosts = [
     description:
       "A playbook for finding niche business software ideas in professional subreddits with low maintenance and zero VC competition.",
     href: "/blog/finding-high-intent-b2b-micro-saas-niches",
-    icon: <Compass className="h-6 w-6 text-amber-600" />,
+    icon: <Compass className="h-4 w-4" />,
     badge: "Micro-SaaS",
     date: "August 2026",
   },
@@ -156,28 +158,28 @@ const blogPosts = [
     description:
       "Why product teams are augmenting customer discovery calls with automated semantic mining across developer and founder communities.",
     href: "/blog/automating-user-research-with-ai-scrapers",
-    icon: <Sparkles className="h-6 w-6 text-teal-600" />,
+    icon: <Sparkles className="h-4 w-4" />,
     badge: "Discovery",
     date: "August 2026",
   },
   {
     title: "Why SaaS Founders Can't Stop Bleeding Users",
-    subtitle: "737 signals, 5 frustrations, 1 conclusion",
+    subtitle: "5 frustrations, 1 conclusion",
     description:
-      "A deep dive into 737 customer signals to uncover the top five reasons SaaS users actually leave — and what to do about it.",
+      "A deep dive into customer feedback to uncover the top five reasons SaaS users actually leave — and what to do about it.",
     href: "/blog/why-saas-founders-cant-stop-bleeding-users",
-    icon: <TrendingDown className="h-6 w-6 text-red-500" />,
+    icon: <TrendingDown className="h-4 w-4" />,
     badge: "Research",
     date: "June 2026",
   },
   {
     title:
-      "How to Set Up Real-Time Slack Alerts So You Never Miss a Hot Pain Point",
-    subtitle: "Real-time Reddit monitoring for your ICP",
+      "How to Send Scan-Completion Alerts to Slack (Native Slack Alerts Planned)",
+    subtitle: "Signed webhooks today; native Slack alerts planned",
     description:
-      "A step-by-step guide to configuring real-time Slack alerts so you never miss a high-signal complaint the moment it drops.",
+      "Use Studio Master signed webhooks with Zapier, Make, or your own receiver to post scan-completion updates to Slack. Native real-time Slack alerts are planned.",
     href: "/blog/slack-alerts-hot-pain-points",
-    icon: <Bell className="h-6 w-6 text-purple-500" />,
+    icon: <Bell className="h-4 w-4" />,
     badge: "Tutorial",
     date: "July 2026",
   },
@@ -188,7 +190,7 @@ const blogPosts = [
     description:
       "A repeatable framework for scoring Reddit complaints by urgency, specificity, and budget intent — the methodology behind ThreddIQ's Desperation Score.",
     href: "/blog/desperation-score-explained",
-    icon: <Gauge className="h-6 w-6 text-amber-500" />,
+    icon: <Gauge className="h-4 w-4" />,
     badge: "Methodology",
     date: "July 2026",
   },
@@ -199,17 +201,17 @@ const blogPosts = [
     description:
       "Learn how to monitor competitor criticism on Reddit and turn customer frustration into your product roadmap — without scraping or manual searching.",
     href: "/blog/track-competitor-complaints-reddit",
-    icon: <Crosshair className="h-6 w-6 text-cyan-500" />,
+    icon: <Crosshair className="h-4 w-4" />,
     badge: "Guide",
     date: "July 2026",
   },
   {
-    title: "From Reddit Thread to Notion Doc in 10 Minutes",
-    subtitle: "A workflow for turning signals into specs",
+    title: "From Reddit Thread to a Research Doc in 10 Minutes",
+    subtitle: "A workflow for turning signals into research your team can use",
     description:
-      "A repeatable workflow that takes you from a raw Reddit thread to a structured Notion doc — capturing the pain point, quote, context, and market signal in under 10 minutes.",
+      "A repeatable workflow that takes you from a raw Reddit thread to a structured research doc using CSV or JSON export — capturing the pain point, quote, context, and market signal in under 10 minutes.",
     href: "/blog/reddit-to-notion-10-minutes",
-    icon: <Zap className="h-6 w-6 text-indigo-500" />,
+    icon: <Zap className="h-4 w-4" />,
     badge: "Workflow",
     date: "July 2026",
   },
@@ -219,7 +221,7 @@ const blogPosts = [
     description:
       "A ranked guide to the six best subreddits for B2B SaaS idea validation — scored by desperation signal density, budget mention frequency, and purchase intent.",
     href: "/blog/best-subreddits-b2b-saas-ideas-2026",
-    icon: <Users className="h-6 w-6 text-blue-500" />,
+    icon: <Users className="h-4 w-4" />,
     badge: "Guide",
     date: "July 2026",
   },
@@ -230,7 +232,7 @@ const blogPosts = [
     description:
       "The six highest-signal subreddits for marketing tool complaints — and the three complaint archetypes that reveal exactly what to build next.",
     href: "/blog/where-marketers-complain-online",
-    icon: <Target className="h-6 w-6 text-pink-500" />,
+    icon: <Target className="h-4 w-4" />,
     badge: "Deep-Dive",
     date: "July 2026",
   },
@@ -240,7 +242,7 @@ const blogPosts = [
     description:
       "The top subreddits for fintech and billing tool validation — ranked by signal quality, with the five most common billing pain points showing up right now.",
     href: "/blog/best-subreddits-fintech-billing-tool",
-    icon: <CreditCard className="h-6 w-6 text-emerald-500" />,
+    icon: <CreditCard className="h-4 w-4" />,
     badge: "Deep-Dive",
     date: "July 2026",
   },
@@ -250,7 +252,7 @@ const blogPosts = [
     description:
       "The top subreddits where freelancers and agencies complain about project management, CRM, invoicing, and collaboration tools — and why they're your best early customers.",
     href: "/blog/where-freelancers-agencies-vent-tools",
-    icon: <Briefcase className="h-6 w-6 text-amber-500" />,
+    icon: <Briefcase className="h-4 w-4" />,
     badge: "Deep-Dive",
     date: "July 2026",
   },
@@ -258,7 +260,7 @@ const blogPosts = [
 
 export default function BlogPage() {
   return (
-    <div className="landing-gradient min-h-screen overflow-x-hidden font-sans text-zinc-800 selection:bg-[#ff4500]/10 selection:text-[#ff4500]">
+    <div className="min-h-screen overflow-x-hidden bg-white font-sans text-neutral-900 selection:bg-orange-500/10 selection:text-[#c2410c]">
       <BreadcrumbJsonLd
         items={[
           { name: "Home", item: "/" },
@@ -267,67 +269,68 @@ export default function BlogPage() {
       />
       <Header />
 
-      <main className="mx-auto flex w-full max-w-7xl flex-col px-6 pt-32 pb-24">
-        <header className="mb-20 text-center">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#ff4500]/20 bg-[#ff4500]/5 px-4 py-1.5 font-mono text-[11px] font-black tracking-widest text-[#ff4500] uppercase shadow-xs">
-            ThreddIQ Articles & Research
+      <main className="flex w-full flex-col">
+        <PageHero
+          badge="ThreddIQ Articles & Research"
+          badgeIcon={<Sparkles className="size-2.5" strokeWidth={2.5} />}
+          title={
+            <>
+              The <span className="text-[#c2410c]">Blog</span>
+            </>
+          }
+          description="Research-backed insights, data studies, and practical guides for founders who want to build software with validated market demand."
+        />
+
+        <GridSection>
+          <div className="px-4 py-12 sm:px-10 sm:py-16">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {blogPosts.map((post) => (
+                <Link
+                  key={post.href}
+                  href={post.href}
+                  className="group flex flex-col rounded-2xl border border-neutral-200 bg-white p-5 shadow-xs transition-all hover:border-neutral-400 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-[#c2410c] focus-visible:ring-offset-2 focus-visible:outline-none"
+                >
+                  <div className="mb-6 flex items-center justify-between">
+                    <div className="flex size-9 items-center justify-center rounded-lg border border-black/5 bg-orange-50 text-[#c2410c] transition-colors group-hover:bg-orange-100 [&_svg]:size-4">
+                      {post.icon}
+                    </div>
+                    {post.badge && (
+                      <span className="rounded-md border border-neutral-200 bg-neutral-50 px-2 py-1 font-mono text-[10px] font-medium tracking-[0.08em] text-neutral-600 uppercase">
+                        {post.badge}
+                      </span>
+                    )}
+                  </div>
+
+                  <h2 className="font-display text-lg leading-snug font-medium text-balance text-neutral-900 transition-colors group-hover:text-[#c2410c]">
+                    {post.title}
+                  </h2>
+                  {post.subtitle && (
+                    <p className="mt-2 text-sm leading-relaxed text-neutral-500">
+                      {post.subtitle}
+                    </p>
+                  )}
+
+                  <p className="mt-3 flex-1 text-sm leading-relaxed text-neutral-600">
+                    {post.description}
+                  </p>
+
+                  <div className="mt-6 flex items-center justify-between border-t border-neutral-200 pt-4">
+                    <span className="font-mono text-[11px] tracking-[0.08em] text-neutral-500 uppercase">
+                      {post.date}
+                    </span>
+                    <span className="flex items-center gap-1.5 text-sm font-medium text-neutral-900 transition-colors group-hover:text-[#c2410c]">
+                      Read post
+                      <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
           </div>
-          <h1 className="mb-6 text-[48px] leading-tight font-black tracking-tight text-zinc-900 md:text-[64px]">
-            The <span className="text-[#ff4500]">Blog</span>
-          </h1>
-          <p className="mx-auto max-w-2xl text-xl font-medium text-zinc-600">
-            Research-backed insights, data studies, and practical guides for
-            founders who want to build software with validated market demand.
-          </p>
-        </header>
-
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {blogPosts.map((post) => (
-            <Link
-              key={post.href}
-              href={post.href}
-              className="group glass-card relative flex flex-col overflow-hidden rounded-[32px] p-8 transition-all hover:border-[#ff4500]/30 hover:shadow-lg"
-            >
-              <div className="absolute top-0 right-0 h-32 w-32 bg-[#ff4500]/5 opacity-0 blur-[80px] transition-opacity group-hover:opacity-100" />
-
-              <div className="mb-8 flex items-center justify-between">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-black/10 bg-black/5 transition-transform duration-500 group-hover:scale-110">
-                  {post.icon}
-                </div>
-                {post.badge && (
-                  <span className="rounded-full bg-[#ff4500]/10 px-3 py-1 text-[10px] font-black tracking-widest text-[#ff4500] uppercase">
-                    {post.badge}
-                  </span>
-                )}
-              </div>
-
-              <h3 className="mb-1 text-xl font-black text-zinc-900 transition-colors group-hover:text-[#ff4500]">
-                {post.title}
-              </h3>
-              {post.subtitle && (
-                <p className="mb-4 text-sm font-bold text-zinc-600 italic">
-                  {post.subtitle}
-                </p>
-              )}
-
-              <p className="mb-8 flex-1 text-sm leading-relaxed font-medium text-zinc-600">
-                {post.description}
-              </p>
-
-              <div className="flex items-center justify-between border-t border-black/5 pt-4">
-                <span className="text-[11px] font-bold tracking-widest text-zinc-600 uppercase">
-                  {post.date}
-                </span>
-                <div className="flex items-center gap-2 text-xs font-black tracking-widest text-zinc-600 uppercase transition-colors group-hover:text-zinc-900">
-                  Read Post{" "}
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+        </GridSection>
       </main>
 
+      <NewsletterSignup source="blog" />
       <Footer />
     </div>
   );

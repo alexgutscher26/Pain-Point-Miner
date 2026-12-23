@@ -12,6 +12,8 @@ import {
   Activity,
   Layers,
 } from "lucide-react";
+import { primaryBtn } from "@/components/landing/primitives";
+import { cn } from "@/lib/utils";
 
 export interface ActiveRun {
   id: string;
@@ -97,10 +99,10 @@ export function ActiveScansIndicator() {
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`group flex items-center gap-2 rounded-full border px-3 py-1.5 font-mono text-[11px] font-bold tracking-wider uppercase transition-all select-none ${
+        className={`group flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors select-none ${
           hasActiveScans
-            ? "border-[#ff4500]/40 bg-[#ff4500]/10 text-[#ff4500] shadow-[0_0_12px_rgba(255,69,0,0.2)] hover:bg-[#ff4500]/15"
-            : "border-black/[0.08] bg-white/70 text-zinc-600 hover:border-black/15 hover:bg-white dark:border-white/10 dark:bg-zinc-900/70 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            ? "border-neutral-300 bg-white text-neutral-900 shadow-xs hover:border-neutral-400"
+            : "border-[#e5e5e5] bg-white text-neutral-600 hover:border-neutral-300 hover:text-neutral-900"
         }`}
         aria-expanded={isOpen}
         title={
@@ -110,12 +112,12 @@ export function ActiveScansIndicator() {
         }
       >
         {hasActiveScans ? (
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#ff4500] opacity-75"></span>
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#ff4500]"></span>
+          <span className="relative flex size-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-500 opacity-75"></span>
+            <span className="relative inline-flex size-2 rounded-full bg-orange-500"></span>
           </span>
         ) : (
-          <span className="h-2 w-2 rounded-full bg-emerald-500 opacity-80" />
+          <span className="size-2 rounded-full bg-green-600" />
         )}
 
         <span>
@@ -125,7 +127,7 @@ export function ActiveScansIndicator() {
         </span>
 
         <ChevronDown
-          className={`h-3 w-3 text-zinc-400 transition-transform duration-200 group-hover:text-zinc-600 dark:text-zinc-500 ${
+          className={`size-3 text-neutral-400 transition-transform duration-200 ${
             isOpen ? "rotate-180" : ""
           }`}
         />
@@ -133,11 +135,11 @@ export function ActiveScansIndicator() {
 
       {/* Popover Dropdown */}
       {isOpen && (
-        <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-black/10 bg-white/95 p-4 shadow-xl backdrop-blur-xl sm:w-96 dark:border-white/15 dark:bg-zinc-900/95">
-          <div className="mb-3 flex items-center justify-between border-b border-black/5 pb-2.5 dark:border-white/10">
+        <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-xl border border-[#e5e5e5] bg-white p-4 shadow-xl sm:w-96">
+          <div className="mb-3 flex items-center justify-between border-b border-[#e5e5e5] pb-2.5">
             <div className="flex items-center gap-2">
-              <Activity className="h-4 w-4 text-[#ff4500]" />
-              <span className="font-mono text-xs font-bold tracking-wider text-zinc-900 uppercase dark:text-white">
+              <Activity className="size-4 text-neutral-500" />
+              <span className="text-sm font-medium text-neutral-900">
                 Live Scraper Activity
               </span>
             </div>
@@ -147,11 +149,11 @@ export function ActiveScansIndicator() {
                 setIsLoading(true);
                 fetchActiveScans();
               }}
-              className="flex items-center gap-1 font-mono text-[10px] text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+              className="flex cursor-pointer items-center gap-1 text-xs text-neutral-500 hover:text-neutral-900"
               title="Refresh scan status"
             >
               <RefreshCw
-                className={`h-3 w-3 ${isLoading ? "animate-spin text-[#ff4500]" : ""}`}
+                className={`size-3 ${isLoading ? "animate-spin text-neutral-900" : ""}`}
               />
             </button>
           </div>
@@ -161,55 +163,55 @@ export function ActiveScansIndicator() {
               {data.activeRuns.map((run) => (
                 <div
                   key={run.id}
-                  className="rounded-xl border border-black/5 bg-zinc-50/90 p-3 text-left transition-all hover:border-[#ff4500]/30 hover:bg-white dark:border-white/5 dark:bg-zinc-800/60 dark:hover:bg-zinc-800"
+                  className="rounded-xl border border-[#e5e5e5] bg-neutral-50 p-3 text-left transition-colors hover:border-neutral-300 hover:bg-white"
                 >
                   <div className="mb-1.5 flex items-start justify-between gap-2">
                     <div>
-                      <p className="line-clamp-1 text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                      <p className="line-clamp-1 text-sm font-medium text-neutral-900">
                         {run.scraperName ||
                           run.keyword ||
                           "Reddit Intelligence Scan"}
                       </p>
-                      <p className="font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
+                      <p className="text-xs text-neutral-500">
                         Keyword:{" "}
-                        <span className="font-semibold text-zinc-700 dark:text-zinc-300">
-                          "{run.keyword}"
+                        <span className="font-medium text-neutral-700">
+                          &ldquo;{run.keyword}&rdquo;
                         </span>
                       </p>
                     </div>
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${
                         run.status === "extracting"
-                          ? "bg-blue-500/15 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400"
+                          ? "border-blue-200 bg-blue-50 text-blue-700"
                           : run.status === "clustering"
-                            ? "bg-amber-500/15 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400"
-                            : "bg-[#ff4500]/15 text-[#ff4500] dark:bg-[#ff4500]/20 dark:text-orange-400"
+                            ? "border-amber-200 bg-amber-50 text-amber-700"
+                            : "border-black/5 bg-orange-400 text-neutral-900"
                       }`}
                     >
-                      <Radio className="h-2 w-2 animate-pulse" />
+                      <Radio className="size-2.5 animate-pulse" />
                       {run.status}
                     </span>
                   </div>
 
                   {run.subreddits && run.subreddits.length > 0 && (
-                    <div className="mb-2 flex items-center gap-1 overflow-hidden font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
-                      <Layers className="h-3 w-3 shrink-0 text-zinc-400" />
+                    <div className="mb-2 flex items-center gap-1 overflow-hidden text-xs text-neutral-500">
+                      <Layers className="size-3 shrink-0 text-neutral-400" />
                       <span className="truncate">
                         {run.subreddits.map((s) => `r/${s}`).join(", ")}
                       </span>
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between border-t border-black/5 pt-2 font-mono text-[11px] text-zinc-600 dark:border-white/5 dark:text-zinc-400">
+                  <div className="flex items-center justify-between border-t border-[#e5e5e5] pt-2 text-xs text-neutral-600">
                     <div className="flex items-center gap-3">
                       <span>
-                        <strong className="text-zinc-900 dark:text-zinc-200">
+                        <strong className="font-medium text-neutral-900">
                           {run.postsFetched}
                         </strong>{" "}
                         posts
                       </span>
                       <span>
-                        <strong className="text-[#ff4500] dark:text-orange-400">
+                        <strong className="font-medium text-neutral-900">
                           {run.newPainPoints}
                         </strong>{" "}
                         insights
@@ -218,9 +220,9 @@ export function ActiveScansIndicator() {
                     <Link
                       href="/dashboard/search"
                       onClick={() => setIsOpen(false)}
-                      className="inline-flex items-center gap-1 text-[10px] font-bold text-[#ff4500] hover:underline"
+                      className="inline-flex items-center gap-1 font-medium text-neutral-900 hover:underline"
                     >
-                      View <ArrowRight className="h-2.5 w-2.5" />
+                      View <ArrowRight className="size-3" />
                     </Link>
                   </div>
                 </div>
@@ -228,32 +230,32 @@ export function ActiveScansIndicator() {
             </div>
           ) : (
             <div className="py-6 text-center">
-              <div className="mx-auto mb-2 flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400">
-                <Search className="h-4 w-4" />
+              <div className="mx-auto mb-2 flex size-9 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-600">
+                <Search className="size-4" />
               </div>
-              <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+              <p className="text-sm font-medium text-neutral-900">
                 All scrapers are currently idle
               </p>
-              <p className="mt-0.5 font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
+              <p className="mt-0.5 text-xs text-neutral-500">
                 Start a scan to mine pain points from subreddits
               </p>
               <Link
                 href="/dashboard/search"
                 onClick={() => setIsOpen(false)}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#ff4500] px-3.5 py-1.5 font-mono text-[11px] font-bold text-white uppercase shadow-xs transition-colors hover:bg-[#e03d00]"
+                className={cn(primaryBtn, "mt-3")}
               >
-                <Sparkles className="h-3 w-3" />
+                <Sparkles className="size-3.5" />
                 <span>Start New Scan</span>
               </Link>
             </div>
           )}
 
-          <div className="mt-3 flex items-center justify-between border-t border-black/5 pt-2 font-mono text-[10px] text-zinc-400 dark:border-white/5">
+          <div className="mt-3 flex items-center justify-between border-t border-[#e5e5e5] pt-2 text-xs text-neutral-500">
             <span>ThreddIQ Realtime Ingestion</span>
             <Link
               href="/dashboard/health"
               onClick={() => setIsOpen(false)}
-              className="text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300"
+              className="hover:text-neutral-900"
             >
               System Health
             </Link>

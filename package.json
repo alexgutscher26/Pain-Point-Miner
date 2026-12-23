@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "uptime:check": "node scripts/check-uptime.mjs",
+    "db:snapshot": "node scripts/db-snapshot.mjs",
     "write": "prettier . --write",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
@@ -80,7 +83,7 @@
     "prettier-plugin-tailwindcss": "^0.7.2",
     "tailwindcss": "4.2.2",
     "tsx": "^4.21.0",
-    "typescript": "^7.1.2",
+    "typescript": "6.0.3",
     "vitest": "4.1.2"
   },
   "ignoreScripts": [

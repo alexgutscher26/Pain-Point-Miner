@@ -11,6 +11,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { trackFunnelEvent } from "@/lib/analytics";
 import { GridSection, iconTile, secondaryBtn } from "./primitives";
 
 const INDEX_ROWS = [
@@ -61,15 +62,15 @@ const FILTER_ROWS = [
 const NOTES = [
   {
     icon: Radar,
-    tint: "bg-orange-400 text-orange-900",
-    link: "text-orange-600",
+    tint: "bg-orange-400 text-neutral-900",
+    link: "text-orange-700",
     title: "Thread clustering",
     desc: "Automated thread clustering across monitored subreddits.",
   },
   {
     icon: ShieldCheck,
     tint: "bg-blue-400 text-blue-900",
-    link: "text-blue-600",
+    link: "text-blue-700",
     title: "Noise filtering",
     desc: "Filters out bots, memes, and vendor self-promotions.",
   },
@@ -90,23 +91,32 @@ export function GoldMine() {
       {/* Chapter header */}
       <div className="flex flex-col px-4 sm:px-10">
         <div className="flex items-center gap-2">
-          <span className={cn(iconTile, "bg-orange-400 text-orange-900")}>
+          <span className={cn(iconTile, "bg-orange-400 text-neutral-900")}>
             <Flame className="size-2.5" strokeWidth={2.5} />
           </span>
           <span className="text-xs font-medium text-neutral-600">
             ThreddIQ Mining
           </span>
         </div>
-        <h2 className="mt-3 max-w-lg font-display text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl md:text-5xl">
+        <h2 className="font-display mt-3 max-w-lg text-3xl leading-[1.15] font-medium text-pretty text-neutral-900 sm:text-4xl md:text-5xl">
           Where real buyers explain why they&apos;re leaving competitors
         </h2>
-        <p className="mt-3 max-w-xl text-base text-pretty text-neutral-500 sm:text-lg">
+        <p className="mt-3 max-w-xl text-base text-pretty text-neutral-600 sm:text-lg">
           Reddit isn&apos;t just forum discussions—it is the world&apos;s most
           candid repository of user frustration, workarounds, and unfulfilled
           software requests.
         </p>
         <div className="mt-8">
-          <Link href="/dashboard/search" className={secondaryBtn}>
+          <Link
+            href="/sign-up?next=%2Fdashboard%2Fsearch"
+            onClick={() =>
+              trackFunnelEvent("cta_clicked", {
+                location: "goldmine",
+                target: "sign_up",
+              })
+            }
+            className={secondaryBtn}
+          >
             Test this scanner live
             <ArrowRight className="size-4" />
           </Link>
@@ -114,7 +124,7 @@ export function GoldMine() {
       </div>
 
       {/* Visual + feature tabs */}
-      <div className="mt-10 border-y border-hairline bg-neutral-50 sm:mt-20">
+      <div className="border-hairline mt-10 border-y bg-neutral-50 sm:mt-20">
         <div className="flex min-h-[320px] items-center justify-center overflow-hidden px-4 py-8 sm:px-8">
           <div className="w-full max-w-[760px]">
             {activeCol === 0 && <ClusterPanel />}
@@ -136,16 +146,23 @@ export function GoldMine() {
               aria-selected={activeCol === idx}
               onClick={() => setActiveCol(idx)}
               className={cn(
-                "group relative flex cursor-pointer flex-col pr-2 pl-6 text-left text-sm text-neutral-900 transition-opacity duration-300",
-                activeCol === idx ? "opacity-100" : "opacity-50 hover:opacity-75",
+                "group relative flex cursor-pointer flex-col pr-2 pl-6 text-left text-sm transition-colors duration-300",
+                activeCol === idx
+                  ? "text-neutral-900"
+                  : "text-neutral-600 hover:text-neutral-900",
               )}
             >
-              <span className="absolute top-0 -left-px h-full w-px bg-neutral-200" />
+              <span
+                className={cn(
+                  "absolute top-0 -left-px h-full w-px",
+                  activeCol === idx ? "bg-[#c2410c]" : "bg-neutral-200",
+                )}
+              />
               <span className={cn(iconTile, note.tint)}>
                 <note.icon className="size-2.5" strokeWidth={2.5} />
               </span>
               <span className="mt-2 font-medium">{note.title}</span>
-              <span className="mt-2.5 text-neutral-500">{note.desc}</span>
+              <span className="mt-2.5 text-neutral-600">{note.desc}</span>
               <span
                 className={cn(
                   "mt-3.5 inline-flex items-center gap-1 font-medium",
@@ -171,7 +188,7 @@ function ClusterPanel() {
           Live community frustration index
         </span>
         <span className="inline-flex items-center gap-1.5 rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-medium text-neutral-600">
-          <span className="size-1.5 animate-pulse rounded-full bg-[#22863a]" />
+          <span className="size-1.5 animate-pulse rounded-full bg-[#1c6b30]" />
           Real-time scan
         </span>
       </div>
@@ -192,15 +209,15 @@ function ClusterPanel() {
                 </span>
               </div>
               <div className="flex shrink-0 items-baseline gap-2 font-mono">
-                <span className="text-sm font-medium text-[#f54a00]">
+                <span className="text-sm font-medium text-[#c2410c]">
                   {row.density}%
                 </span>
-                <span className="text-xs text-[#22863a]">{row.growth}</span>
+                <span className="text-xs text-[#1c6b30]">{row.growth}</span>
               </div>
             </div>
             <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white ring-1 ring-neutral-200 ring-inset">
               <div
-                className="h-full rounded-full bg-[#f54a00]"
+                className="h-full rounded-full bg-[#c2410c]"
                 style={{ width: `${row.density}%` }}
               />
             </div>
@@ -208,7 +225,7 @@ function ClusterPanel() {
         ))}
       </div>
 
-      <p className="mt-4 text-xs text-neutral-500">
+      <p className="mt-4 text-xs text-neutral-600">
         Frustration density scored on emotional urgency, workaround frequency,
         and budget mentions.
       </p>
@@ -223,7 +240,7 @@ function FilterPanel() {
         <span className="text-sm font-medium text-neutral-900">
           Noise filter
         </span>
-        <span className="font-mono text-[11px] tracking-[0.1em] text-neutral-500 uppercase">
+        <span className="font-mono text-[11px] tracking-[0.1em] text-neutral-600 uppercase">
           Raw thread → classified
         </span>
       </div>
@@ -254,7 +271,7 @@ function FilterPanel() {
           </div>
         ))}
       </div>
-      <p className="mt-4 text-xs text-neutral-500">
+      <p className="mt-4 text-xs text-neutral-600">
         Classification models remove self-promotion and memes before scoring.
       </p>
     </div>
@@ -265,7 +282,7 @@ function PermalinkPanel() {
   return (
     <div className="mx-auto flex max-w-[560px] flex-col">
       <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
-        <div className="mb-2 font-mono text-[11px] tracking-[0.12em] text-neutral-500 uppercase">
+        <div className="mb-2 font-mono text-[11px] tracking-[0.12em] text-neutral-600 uppercase">
           Raw user quote
         </div>
         <p className="text-sm leading-relaxed text-neutral-600 italic">
@@ -274,7 +291,7 @@ function PermalinkPanel() {
         </p>
       </div>
 
-      <div className="relative z-10 mx-auto -my-2.5 flex size-7 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-500 shadow-xs">
+      <div className="relative z-10 mx-auto -my-2.5 flex size-7 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 shadow-xs">
         <ArrowDown className="size-3.5" />
       </div>
 

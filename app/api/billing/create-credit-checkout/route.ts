@@ -4,6 +4,8 @@ import Stripe from "stripe";
 import { db } from "@/lib/db";
 import { user } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
+import { trackServerFunnelEvent } from "@/lib/funnel";
+import { attributionCheckoutMetadata } from "@/lib/attribution";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: "2025-01-27.acacia" as Stripe.LatestApiVersion,
@@ -28,6 +30,8 @@ export async function POST(req: Request) {
     const currentUser = await db.query.user.findFirst({
       where: eq(user.id, session.user.id),
     });
+
+    const attributionMetadata = attributionCheckoutMetadata(currentUser);
 
     let priceId = "";
     let creditsToAdd = 0;
@@ -96,9 +100,24 @@ export async function POST(req: Request) {
       metadata: {
         userId: session.user.id,
         credits: String(creditsToAdd),
+        pack,
         type: "credit_topup",
+        ...attributionMetadata,
       },
     });
+
+    trackServerFunnelEvent(
+      "checkout_started",
+      {
+        kind: "credits",
+        pack,
+        credits: creditsToAdd,
+        userId: session.user.id,
+        checkoutSessionId: checkoutSession.id ?? null,
+        ...attributionMetadata,
+      },
+      { path: "/api/billing/create-credit-checkout", source: "api" },
+    );
 
     return NextResponse.json({ url: checkoutSession.url });
   } catch (error: unknown) {
