@@ -71,6 +71,124 @@ function cleanQuote(text: string) {
   return text.replace(/\s+/g, " ").trim();
 }
 
+type EvidenceQuoteRecord = {
+  quote: string;
+  source: "post" | "comment";
+  verified?: boolean;
+  url?: string | null;
+};
+
+function normalizeForQuoteMatch(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u201a\u201b\u2032]/g, "'")
+    .replace(/[\u201c\u201d\u201e\u201f\u2033]/g, '"')
+    .replace(/[>*_`~#]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function toSafeRedditUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const candidate = trimmed.startsWith("/")
+    ? `https://www.reddit.com${trimmed}`
+    : trimmed;
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    if (
+      url.hostname !== "reddit.com" &&
+      !url.hostname.endsWith(".reddit.com")
+    ) {
+      return null;
+    }
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+function findEvidenceQuoteUrl(
+  quotes: EvidenceQuoteRecord[],
+  text: string,
+): string | null {
+  const normalized = normalizeForQuoteMatch(text);
+  if (!normalized) return null;
+  for (const quote of quotes) {
+    if (!quote.url) continue;
+    const normalizedQuote = normalizeForQuoteMatch(quote.quote);
+    if (!normalizedQuote) continue;
+    const fragments = normalizedQuote
+      .split(/\s*\.\.\.\s*/)
+      .filter((fragment) => fragment.length >= 8);
+    if (
+      normalized.includes(normalizedQuote) ||
+      normalizedQuote.includes(normalized) ||
+      fragments.some(
+        (fragment) =>
+          normalized.includes(fragment) || fragment.includes(normalized),
+      )
+    ) {
+      return quote.url;
+    }
+  }
+  return null;
+}
+
+function resolveEvidenceQuotesWithUrls(
+  value: unknown,
+  postUrl: string | null,
+  comments: Array<{ body: string; commentUrl?: string | null }>,
+): EvidenceQuoteRecord[] {
+  const items = Array.isArray(value)
+    ? value
+    : value && typeof value === "object"
+      ? [value]
+      : [];
+  const out: EvidenceQuoteRecord[] = [];
+  for (const item of items) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    if (typeof record.quote !== "string") continue;
+    const quote = record.quote.replace(/\s+/g, " ").trim();
+    if (!quote) continue;
+    const source: "post" | "comment" =
+      record.source === "comment" ? "comment" : "post";
+    let url =
+      typeof record.url === "string" ? toSafeRedditUrl(record.url) : null;
+    if (!url && source === "comment") {
+      const normalizedQuote = normalizeForQuoteMatch(quote);
+      const fragments = normalizedQuote
+        .split(/\s*\.\.\.\s*/)
+        .filter((fragment) => fragment.length >= 8);
+      const match = comments.find((comment) => {
+        const body = normalizeForQuoteMatch(comment.body ?? "");
+        if (body.length < 8) return false;
+        return (
+          body.includes(normalizedQuote) ||
+          normalizedQuote.includes(body) ||
+          fragments.some((fragment) => body.includes(fragment))
+        );
+      });
+      url = toSafeRedditUrl(match?.commentUrl);
+    }
+    const entry: EvidenceQuoteRecord = {
+      quote,
+      source,
+      url: url ?? toSafeRedditUrl(postUrl),
+    };
+    if (record.verified === true || record.verified === false) {
+      entry.verified = record.verified;
+    }
+    out.push(entry);
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
 function dedupeQuotes(quotes: string[], max = 4) {
   const seen = new Set<string>();
   const result: string[] = [];
@@ -172,6 +290,8 @@ interface DBPainPoint {
   switchingCosts?: string;
   triedSolutions?: string[];
   difficulty?: string;
+  evidenceQuotes?: unknown;
+  counterEvidence?: unknown;
   painPointCluster?: {
     id: string;
     estimatedTamUsdAnnual: number | null;
@@ -181,6 +301,7 @@ interface DBPainPoint {
   painPointComments?: Array<{
     body: string;
     score: number;
+    commentUrl?: string | null;
   }>;
   painPointFeedback?: Array<{
     vote: number;
@@ -298,6 +419,7 @@ export async function GET(
               columns: {
                 body: true,
                 score: true,
+                commentUrl: true,
               },
               orderBy: (comment, { desc }) => [desc(comment.score)],
               limit: 12,
@@ -685,9 +807,30 @@ export async function GET(
               ],
               language: [],
               postUrl: null,
+              communityVoiceUrls: [null],
+              evidenceQuotes: [],
+              counterEvidence: [],
               angles: [],
             };
           }
+          const communityVoices = (pp.painPointComments ?? [])
+            .map((comment) => ({
+              body: cleanQuote(comment.body),
+              url: toSafeRedditUrl(comment.commentUrl),
+            }))
+            .filter((comment) => Boolean(comment.body))
+            .slice(0, 3);
+          const evidenceQuotes = resolveEvidenceQuotesWithUrls(
+            pp.evidenceQuotes,
+            pp.postUrl,
+            pp.painPointComments ?? [],
+          );
+          const counterEvidence = resolveEvidenceQuotesWithUrls(
+            pp.counterEvidence,
+            pp.postUrl,
+            pp.painPointComments ?? [],
+          );
+          const allEvidenceQuotes = [...evidenceQuotes, ...counterEvidence];
           return {
             userLanguage: buildUserLanguageReport({
               title: pp.title,
@@ -734,17 +877,24 @@ export async function GET(
             triedSolutions: pp.triedSolutions || [],
             difficulty: pp.difficulty || "weekend_project",
             communityVoices:
-              (pp.painPointComments ?? [])
-                .map((comment) => cleanQuote(comment.body))
-                .filter(Boolean)
-                .slice(0, 3).length > 0
-                ? (pp.painPointComments ?? [])
-                    .map((comment) => cleanQuote(comment.body))
-                    .filter(Boolean)
-                    .slice(0, 3)
+              communityVoices.length > 0
+                ? communityVoices.map((comment) => comment.body)
                 : [pp.body],
+            communityVoiceUrls:
+              communityVoices.length > 0
+                ? communityVoices.map(
+                    (comment) =>
+                      comment.url ??
+                      toSafeRedditUrl(
+                        findEvidenceQuoteUrl(allEvidenceQuotes, comment.body),
+                      ) ??
+                      toSafeRedditUrl(pp.postUrl),
+                  )
+                : [toSafeRedditUrl(pp.postUrl)],
             language: pp.triedSolutions || [],
             postUrl: pp.postUrl,
+            evidenceQuotes,
+            counterEvidence,
             angles: [
               pp.triedSolutions && pp.triedSolutions.length > 0
                 ? `Modern automated alternative to ${pp.triedSolutions[0]}`

@@ -256,6 +256,8 @@ export function normalizeAgentPainPoint(
     ...pain,
     communityVoices: pain.communityVoices ?? [],
     subreddits: pain.subreddits ?? [],
+    evidenceQuotes: pain.evidenceQuotes ?? [],
+    counterEvidence: pain.counterEvidence ?? [],
     difficulty,
     budgetSignals: pain.budgetSignals ?? [],
     hasWillingnessToPay: Boolean(pain.hasWillingnessToPay),

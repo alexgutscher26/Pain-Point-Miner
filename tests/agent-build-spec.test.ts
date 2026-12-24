@@ -209,5 +209,31 @@ describe("buildAgentPromptInputFromReport", () => {
     expect(normalized.budgetSignals).toEqual([]);
     expect(normalized.cluster).toBeNull();
     expect(normalized.communityVoices).toEqual([]);
+    expect(normalized.evidenceQuotes).toEqual([]);
+    expect(normalized.counterEvidence).toEqual([]);
+  });
+
+  it("passes evidence quote source links through to the spec", () => {
+    const spec = buildAgentSpecFromReport(
+      makeReport({
+        topPainPoints: [
+          makePainPoint({
+            evidenceQuotes: [
+              {
+                quote: "Matching invoices manually takes days.",
+                source: "comment",
+                verified: true,
+                url: "https://reddit.com/r/saas/comments/abc/c1",
+              },
+            ],
+          }),
+        ],
+      }),
+    );
+
+    expect(spec.markdown).toContain("### Source threads");
+    expect(spec.markdown).toContain(
+      "[source: comment](https://reddit.com/r/saas/comments/abc/c1)",
+    );
   });
 });

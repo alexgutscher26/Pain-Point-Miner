@@ -111,6 +111,19 @@ interface PainPoint {
   difficulty:
     "weekend_project" | "side_project" | "startup_mvp" | "vc_scale_moat";
   postUrl: string | null;
+  communityVoiceUrls?: Array<string | null>;
+  evidenceQuotes?: Array<{
+    quote: string;
+    source: "post" | "comment";
+    verified?: boolean;
+    url?: string | null;
+  }>;
+  counterEvidence?: Array<{
+    quote: string;
+    source: "post" | "comment";
+    verified?: boolean;
+    url?: string | null;
+  }>;
 }
 
 interface ReportData {
@@ -174,6 +187,67 @@ function formatCompactCount(value: number) {
     notation: "compact",
     maximumFractionDigits: 1,
   }).format(value);
+}
+
+function safeRedditHref(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const candidate = trimmed.startsWith("/")
+    ? `https://www.reddit.com${trimmed}`
+    : trimmed;
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    if (
+      url.hostname !== "reddit.com" &&
+      !url.hostname.endsWith(".reddit.com")
+    ) {
+      return null;
+    }
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+function normalizeQuoteMatchText(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u201a\u201b\u2032]/g, "'")
+    .replace(/[\u201c\u201d\u201e\u201f\u2033]/g, '"')
+    .replace(/[>*_`~#]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function resolveCommunityVoiceUrl(pain: PainPoint, voice: string): string {
+  const normalizedVoice = normalizeQuoteMatchText(voice);
+  const quotes = [
+    ...(pain.evidenceQuotes ?? []),
+    ...(pain.counterEvidence ?? []),
+  ];
+  for (const quote of quotes) {
+    const href = safeRedditHref(quote.url);
+    if (!href) continue;
+    const normalizedQuote = normalizeQuoteMatchText(quote.quote);
+    if (!normalizedQuote) continue;
+    const fragments = normalizedQuote
+      .split(/\s*\.\.\.\s*/)
+      .filter((fragment) => fragment.length >= 8);
+    if (
+      normalizedVoice.includes(normalizedQuote) ||
+      normalizedQuote.includes(normalizedVoice) ||
+      fragments.some(
+        (fragment) =>
+          normalizedVoice.includes(fragment) || fragment.includes(normalizedVoice),
+      )
+    ) {
+      return href;
+    }
+  }
+  return safeRedditHref(pain.postUrl) ?? "";
 }
 
 function deriveScore(pain: PainPoint): string {
@@ -1650,32 +1724,61 @@ export default function ReportDetailPage() {
                     </div>
 
                     <div className="mt-6 space-y-4">
-                      {currentPain.communityVoices.map((voice, idx) => (
-                        <article
-                          key={idx}
-                          className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs"
-                        >
-                          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3.5">
-                            <div className="flex items-center gap-1.5 text-xs">
-                              <span className="rounded-md border border-neutral-200 bg-white px-1.5 py-0.5 font-mono text-[11px] text-neutral-600">
-                                r/
-                                {currentPain.subreddits.length > 0
-                                  ? currentPain.subreddits[
-                                      idx % currentPain.subreddits.length
-                                    ]?.replace(/^r\//i, "") || "reddit"
-                                  : "reddit"}
-                              </span>
-                              <span className="text-neutral-300">·</span>
-                              <span className="text-neutral-500">
-                                Verified community quote
-                              </span>
+                      {currentPain.communityVoices.map((voice, idx) => {
+                        const voiceUrl =
+                          safeRedditHref(
+                            currentPain.communityVoiceUrls?.[idx],
+                          ) || resolveCommunityVoiceUrl(currentPain, voice);
+                        const cardClass =
+                          "block rounded-xl border border-neutral-200 bg-white p-5 shadow-xs";
+                        const cardBody = (
+                          <>
+                            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3.5">
+                              <div className="flex items-center gap-1.5 text-xs">
+                                <span className="rounded-md border border-neutral-200 bg-white px-1.5 py-0.5 font-mono text-[11px] text-neutral-600">
+                                  r/
+                                  {currentPain.subreddits.length > 0
+                                    ? currentPain.subreddits[
+                                        idx % currentPain.subreddits.length
+                                      ]?.replace(/^r\//i, "") || "reddit"
+                                    : "reddit"}
+                                </span>
+                                <span className="text-neutral-300">·</span>
+                                <span className="text-neutral-500">
+                                  Verified community quote
+                                </span>
+                              </div>
+                              {voiceUrl ? (
+                                <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-600">
+                                  View comment
+                                  <ExternalLink className="size-3" />
+                                </span>
+                              ) : null}
                             </div>
-                          </div>
-                          <p className="text-sm leading-relaxed text-neutral-600 sm:text-[15px]">
-                            &ldquo;{voice}&rdquo;
-                          </p>
-                        </article>
-                      ))}
+                            <p className="text-sm leading-relaxed text-neutral-600 sm:text-[15px]">
+                              &ldquo;{voice}&rdquo;
+                            </p>
+                          </>
+                        );
+                        return voiceUrl ? (
+                          <a
+                            key={idx}
+                            href={voiceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={cn(
+                              cardClass,
+                              "transition-colors hover:border-neutral-400",
+                            )}
+                          >
+                            {cardBody}
+                          </a>
+                        ) : (
+                          <article key={idx} className={cardClass}>
+                            {cardBody}
+                          </article>
+                        );
+                      })}
                     </div>
                   </section>
 
