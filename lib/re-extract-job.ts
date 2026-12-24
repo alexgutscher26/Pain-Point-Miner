@@ -171,6 +171,15 @@ export async function reExtractOutdatedOpportunities({
               matchingExtracted.urgencySignals ?? originalPoint.urgencySignals ?? null,
             postSentiment:
               matchingExtracted.postSentiment ?? originalPoint.postSentiment ?? null,
+            evidenceQuotes:
+              matchingExtracted.evidenceQuotes &&
+              matchingExtracted.evidenceQuotes.length > 0
+                ? matchingExtracted.evidenceQuotes
+                : (originalPoint.evidenceQuotes ?? []),
+            counterEvidence:
+              matchingExtracted.counterEvidence ??
+              originalPoint.counterEvidence ??
+              [],
             rawResponse: matchingExtracted.rawResponse
               ? matchingExtracted.rawResponse.slice(0, 10000)
               : null,
@@ -404,6 +413,15 @@ export async function reExtractLowConfidencePainPoints({
               matchingExtracted.urgencySignals ?? originalPoint.urgencySignals ?? null,
             postSentiment:
               matchingExtracted.postSentiment ?? originalPoint.postSentiment ?? null,
+            evidenceQuotes:
+              matchingExtracted.evidenceQuotes &&
+              matchingExtracted.evidenceQuotes.length > 0
+                ? matchingExtracted.evidenceQuotes
+                : (originalPoint.evidenceQuotes ?? []),
+            counterEvidence:
+              matchingExtracted.counterEvidence ??
+              originalPoint.counterEvidence ??
+              [],
             rawResponse: matchingExtracted.rawResponse
               ? matchingExtracted.rawResponse.slice(0, 10000)
               : null,

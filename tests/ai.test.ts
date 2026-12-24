@@ -55,6 +55,8 @@ describe("extractPainPoints", () => {
       sentiment: "frustrated",
       triedSolutions: [],
       budget: [],
+      evidenceQuotes: [{ quote: "Test Body", source: "post" }],
+      counterEvidence: [],
     };
 
     const mockResponse = {
@@ -78,6 +80,8 @@ describe("extractPainPoints", () => {
     expect(result[0]).toEqual({
       ...mockPainPoint,
       confidenceScore: 0.7,
+      evidenceQuotes: [{ quote: "Test Body", source: "post", verified: true }],
+      counterEvidence: [],
       targetUser: undefined,
       competingProducts: [],
       willingnessToPay: "unknown",
@@ -105,6 +109,8 @@ describe("extractPainPoints", () => {
       sentiment: "desperate",
       triedSolutions: ["Solution A"],
       budget: [],
+      evidenceQuotes: [{ quote: "Test Body", source: "post" }],
+      counterEvidence: [],
     };
 
     const mockResponse = {
@@ -128,6 +134,8 @@ describe("extractPainPoints", () => {
     expect(result[0]).toEqual({
       ...mockPainPoint,
       confidenceScore: 0.7,
+      evidenceQuotes: [{ quote: "Test Body", source: "post", verified: true }],
+      counterEvidence: [],
       targetUser: undefined,
       competingProducts: [],
       willingnessToPay: "unknown",
@@ -217,6 +225,8 @@ describe("extractPainPoints", () => {
       sentiment: "frustrated",
       triedSolutions: ["GitHub Actions"],
       budget: [],
+      evidenceQuotes: [{ quote: "Test Body", source: "post" }],
+      counterEvidence: [],
     };
 
     const mockResponse = {
@@ -259,6 +269,8 @@ describe("extractPainPoints", () => {
       sentiment: "frustrated",
       triedSolutions: [],
       budget: [],
+      evidenceQuotes: [{ quote: "Test Body", source: "post" }],
+      counterEvidence: [],
     };
 
     const lowConfPoint = {

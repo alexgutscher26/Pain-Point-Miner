@@ -125,6 +125,8 @@ export async function POST(req: Request) {
             problemCategory: point.problemCategory ?? null,
             urgencySignals: point.urgencySignals ?? null,
             postSentiment: point.postSentiment ?? null,
+            evidenceQuotes: point.evidenceQuotes ?? [],
+            counterEvidence: point.counterEvidence ?? [],
             targetUser: point.targetUser ?? null,
             competingProducts: point.competingProducts ?? [],
             willingnessToPay: point.willingnessToPay ?? "unknown",

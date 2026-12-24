@@ -23,6 +23,12 @@ export type PainPointUrgencySignals = {
   signals: string[];
 };
 
+export type PainPointEvidenceQuote = {
+  quote: string;
+  source: "post" | "comment";
+  verified: boolean;
+};
+
 export type CompetitorIntel = {
   name: string;
   url: string | null;
@@ -696,6 +702,12 @@ export const painPoint = pgTable(
     problemCategory: text("problem_category"),
     urgencySignals: jsonb("urgency_signals").$type<PainPointUrgencySignals>(),
     postSentiment: text("post_sentiment"),
+    evidenceQuotes: jsonb("evidence_quotes").$type<
+      PainPointEvidenceQuote[]
+    >(),
+    counterEvidence: jsonb("counter_evidence").$type<
+      PainPointEvidenceQuote[]
+    >(),
   },
   (table) => [
     index("pain_point_confidenceScore_idx").on(

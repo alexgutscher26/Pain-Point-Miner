@@ -4,6 +4,7 @@ import {
   extractPainPoints,
   extractPainPointsBatch,
   CURRENT_EXTRACTION_SCHEMA_VERSION,
+  EXTRACTION_PROMPT_REVISION,
   type PainPointData,
 } from "@/lib/ai";
 import {
@@ -103,7 +104,7 @@ export async function processPostBatch({
   }
 
   // 2. Check extraction cache keyed by (postId, promptVersion)
-  const cachePromptVersion = "v1";
+  const cachePromptVersion = `v1+${EXTRACTION_PROMPT_REVISION}`;
   const cachedResults = await Promise.all(
     eligibleItems.map(async (item) => ({
       item,
@@ -233,6 +234,15 @@ export async function processPostBatch({
     if (point.featureRequested) {
       explanationParts.push(`Feature: ${point.featureRequested}`);
     }
+    const verifiedQuoteCount = (point.evidenceQuotes ?? []).filter(
+      (quote) => quote.verified,
+    ).length;
+    if (verifiedQuoteCount > 0) {
+      explanationParts.push(`Quotes: ${verifiedQuoteCount} verified`);
+    }
+    if ((point.counterEvidence ?? []).some((quote) => quote.verified)) {
+      explanationParts.push("Counter-evidence: flagged");
+    }
 
     painPointsToInsert.push({
       id: painPointId,
@@ -272,6 +282,8 @@ export async function processPostBatch({
       problemCategory: point.problemCategory ?? null,
       urgencySignals: point.urgencySignals ?? null,
       postSentiment: point.postSentiment ?? null,
+      evidenceQuotes: point.evidenceQuotes ?? [],
+      counterEvidence: point.counterEvidence ?? [],
       rawResponse: point.rawResponse ? point.rawResponse.slice(0, 10000) : null,
       originalLanguage: point.originalLanguage || "en",
       workspaceId,
@@ -354,7 +366,7 @@ export async function processSinglePost({
     return 0;
   }
 
-  const cachePromptVersion = "v1";
+  const cachePromptVersion = `v1+${EXTRACTION_PROMPT_REVISION}`;
   let points = await getCachedExtraction(post.id, cachePromptVersion);
   if (!points || points.length === 0) {
     const extraction = await runExtractionWithDeadLetter(
@@ -443,6 +455,15 @@ export async function processSinglePost({
     if (point.featureRequested) {
       explanationParts.push(`Feature: ${point.featureRequested}`);
     }
+    const verifiedQuoteCount = (point.evidenceQuotes ?? []).filter(
+      (quote) => quote.verified,
+    ).length;
+    if (verifiedQuoteCount > 0) {
+      explanationParts.push(`Quotes: ${verifiedQuoteCount} verified`);
+    }
+    if ((point.counterEvidence ?? []).some((quote) => quote.verified)) {
+      explanationParts.push("Counter-evidence: flagged");
+    }
 
     painPointsToInsert.push({
       id: painPointId,
@@ -479,6 +500,8 @@ export async function processSinglePost({
       problemCategory: point.problemCategory ?? null,
       urgencySignals: point.urgencySignals ?? null,
       postSentiment: point.postSentiment ?? null,
+      evidenceQuotes: point.evidenceQuotes ?? [],
+      counterEvidence: point.counterEvidence ?? [],
       rawResponse: point.rawResponse ? point.rawResponse.slice(0, 10000) : null,
       originalLanguage: point.originalLanguage || "en",
       workspaceId,

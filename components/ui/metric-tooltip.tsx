@@ -60,7 +60,7 @@ export const METRIC_EXPLANATIONS: Record<
   confidenceScore: {
     label: "AI Confidence",
     explanation:
-      "Statistical conviction that this extraction represents a distinct, verified user struggle.",
+      "How strongly the quoted text supports this pain point. Each point lists verbatim quotes that are checked against the post. Confidence is capped at 45% without a verified quote, and at 60% when a quoted comment disagrees.",
     scale: "0–100% (extractions below 30% are automatically pruned)",
   },
   willingnessToPay: {

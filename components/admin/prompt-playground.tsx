@@ -10,6 +10,12 @@ export interface PlaygroundModelOption {
   label: string;
 }
 
+interface PlaygroundEvidenceQuote {
+  quote: string;
+  source: "post" | "comment";
+  verified: boolean;
+}
+
 interface PlaygroundPoint {
   title: string;
   body: string;
@@ -33,6 +39,8 @@ interface PlaygroundPoint {
   difficulty: string;
   originalLanguage: string;
   promptVersion: string;
+  evidenceQuotes: PlaygroundEvidenceQuote[];
+  counterEvidence: PlaygroundEvidenceQuote[];
 }
 
 interface PlaygroundModelResult {
@@ -319,6 +327,62 @@ export function PromptPlayground({
                       <p className="mt-1 text-xs leading-relaxed text-neutral-600">
                         {point.body}
                       </p>
+                      {point.evidenceQuotes.length > 0 ? (
+                        <div className="mt-2 space-y-1">
+                          <p className="font-mono text-[10px] font-medium tracking-wide text-neutral-500 uppercase">
+                            Quotes
+                          </p>
+                          {point.evidenceQuotes.map((quote, quoteIdx) => (
+                            <blockquote
+                              key={`q-${quoteIdx}`}
+                              className={cn(
+                                "border-l-2 pl-2 text-[11px] leading-relaxed",
+                                quote.verified
+                                  ? "border-[#1c6e30] text-neutral-700"
+                                  : "border-[#b33c00] text-[#b33c00]",
+                              )}
+                            >
+                              “{quote.quote}”
+                              <span className="ml-1 font-mono text-[10px] text-neutral-500">
+                                {quote.source === "comment"
+                                  ? "comment"
+                                  : "post"}
+                                {quote.verified ? "" : " · not found in post"}
+                              </span>
+                            </blockquote>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="mt-2 text-[11px] text-[#b33c00]">
+                          No verbatim quote returned — confidence capped at 45%.
+                        </p>
+                      )}
+                      {point.counterEvidence.length > 0 ? (
+                        <div className="mt-2 space-y-1">
+                          <p className="font-mono text-[10px] font-medium tracking-wide text-neutral-500 uppercase">
+                            Dissent
+                          </p>
+                          {point.counterEvidence.map((quote, quoteIdx) => (
+                            <blockquote
+                              key={`c-${quoteIdx}`}
+                              className={cn(
+                                "border-l-2 pl-2 text-[11px] leading-relaxed",
+                                quote.verified
+                                  ? "border-orange-400 text-neutral-700"
+                                  : "border-neutral-300 text-neutral-500 line-through",
+                              )}
+                            >
+                              “{quote.quote}”
+                              <span className="ml-1 font-mono text-[10px] text-neutral-500">
+                                {quote.source === "comment"
+                                  ? "comment"
+                                  : "post"}
+                                {quote.verified ? "" : " · not found in post"}
+                              </span>
+                            </blockquote>
+                          ))}
+                        </div>
+                      ) : null}
                       <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[10px] text-neutral-600">
                         <span className="rounded bg-neutral-100 px-1.5 py-0.5">
                           pain {point.painIntensity}/10

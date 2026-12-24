@@ -421,6 +421,164 @@ export function normalizeUrgencySignals(
   };
 }
 
+/* -------------------------------------------------------------------------- */
+/*                     Evidence Quotes & Grounding                             */
+/* -------------------------------------------------------------------------- */
+
+export type EvidenceQuoteSource = "post" | "comment";
+
+export interface EvidenceQuote {
+  quote: string;
+  source: EvidenceQuoteSource;
+}
+
+export interface GroundedEvidenceQuote extends EvidenceQuote {
+  verified: boolean;
+}
+
+/** Confidence ceiling when no quote from the thread supports the point. */
+export const NO_QUOTE_CONFIDENCE_CAP = 0.45;
+/** Confidence ceiling when a quote from the thread contradicts the point. */
+export const COUNTER_EVIDENCE_CONFIDENCE_CAP = 0.6;
+
+const MIN_QUOTE_LENGTH = 8;
+
+/** Bump when prompt evidence rules change so cached extractions are refreshed. */
+export const EXTRACTION_PROMPT_REVISION = "evidence-v1";
+
+function normalizeForGrounding(text: string): string {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u201a\u201b\u2032]/g, "'")
+    .replace(/[\u201c\u201d\u201e\u201f\u2033]/g, '"')
+    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/[>*_`~#]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** All source text a quote may come from: title, post body, and comments. */
+export function buildExtractionSourceText(post: {
+  title?: string;
+  selftext?: string;
+  comments?: { body?: string }[];
+}): string {
+  return [
+    post.title ?? "",
+    post.selftext ?? "",
+    ...(post.comments ?? []).map((comment) => comment.body ?? ""),
+  ]
+    .filter((part) => part.trim().length > 0)
+    .join("\n");
+}
+
+/** Accepts raw model output and returns clean, deduplicated quote objects. */
+export function normalizeEvidenceQuotes(value: unknown): EvidenceQuote[] {
+  const items = Array.isArray(value)
+    ? value
+    : value && typeof value === "object"
+      ? [value]
+      : [];
+  const out: EvidenceQuote[] = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    let quote = "";
+    let source: EvidenceQuoteSource = "post";
+    if (typeof item === "string") {
+      quote = item;
+    } else if (item && typeof item === "object") {
+      const record = item as Record<string, unknown>;
+      if (typeof record.quote === "string") quote = record.quote;
+      if (record.source === "comment") source = "comment";
+    }
+    const trimmed = quote.replace(/\s+/g, " ").trim();
+    if (trimmed.length < MIN_QUOTE_LENGTH) continue;
+    const key = `${source}:${normalizeForGrounding(trimmed)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ quote: trimmed.slice(0, 600), source });
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
+/** True when the quote (or every fragment of an elided quote) appears in the source text. */
+export function isQuoteGrounded(quote: string, sourceText: string): boolean {
+  const normalizedCorpus = normalizeForGrounding(sourceText);
+  const normalizedQuote = normalizeForGrounding(quote);
+  if (normalizedQuote.length < MIN_QUOTE_LENGTH) return false;
+  if (normalizedCorpus.includes(normalizedQuote)) return true;
+  const fragments = normalizedQuote
+    .split(/\s*(?:\.\.\.)\s*/)
+    .map((fragment) =>
+      fragment.replace(/^["'(\[]+/, "").replace(/["').,;:!?\]]+$/, "").trim(),
+    )
+    .filter((fragment) => fragment.length >= MIN_QUOTE_LENGTH);
+  if (fragments.length === 0) return false;
+  return fragments.every((fragment) => normalizedCorpus.includes(fragment));
+}
+
+/** Marks each quote as verified (found verbatim in source) or unverified. */
+export function groundEvidenceQuotes(
+  value: unknown,
+  sourceText: string,
+): GroundedEvidenceQuote[] {
+  return normalizeEvidenceQuotes(value).map((quote) => ({
+    ...quote,
+    verified: isQuoteGrounded(quote.quote, sourceText),
+  }));
+}
+
+/**
+ * Lowers a model confidence score when the evidence does not back it up:
+ * no verified quote caps at 0.45, any verified dissenting quote caps at 0.6.
+ */
+export function calibrateConfidenceWithEvidence(params: {
+  modelConfidence: number;
+  evidenceQuotes: GroundedEvidenceQuote[];
+  counterEvidence: GroundedEvidenceQuote[];
+}): number {
+  let confidence = params.modelConfidence;
+  if (!params.evidenceQuotes.some((quote) => quote.verified)) {
+    confidence = Math.min(confidence, NO_QUOTE_CONFIDENCE_CAP);
+  }
+  if (params.counterEvidence.some((quote) => quote.verified)) {
+    confidence = Math.min(confidence, COUNTER_EVIDENCE_CONFIDENCE_CAP);
+  }
+  return Number(Math.max(0, Math.min(1, confidence)).toFixed(2));
+}
+
+/** Normalizes, grounds, and calibrates all evidence for one extracted point. */
+export function resolveEvidenceForPost(params: {
+  rawEvidenceQuotes: unknown;
+  rawCounterEvidence: unknown;
+  sourceText: string;
+  modelConfidence: number;
+}): {
+  confidenceScore: number;
+  evidenceQuotes: GroundedEvidenceQuote[];
+  counterEvidence: GroundedEvidenceQuote[];
+} {
+  const evidenceQuotes = groundEvidenceQuotes(
+    params.rawEvidenceQuotes,
+    params.sourceText,
+  );
+  const counterEvidence = groundEvidenceQuotes(
+    params.rawCounterEvidence,
+    params.sourceText,
+  );
+  return {
+    evidenceQuotes,
+    counterEvidence,
+    confidenceScore: calibrateConfidenceWithEvidence({
+      modelConfidence: params.modelConfidence,
+      evidenceQuotes,
+      counterEvidence,
+    }),
+  };
+}
+
 export interface PainPointData {
   title: string;
   body: string;
@@ -432,6 +590,10 @@ export interface PainPointData {
   problemCategory?: ProblemCategory;
   urgencySignals?: UrgencySignals;
   postSentiment?: PostSentiment;
+  /** Verbatim quotes from the post/comments that back this pain point. */
+  evidenceQuotes?: GroundedEvidenceQuote[];
+  /** Verbatim quotes from the thread that disagree or contradict the pain point. */
+  counterEvidence?: GroundedEvidenceQuote[];
   targetUser?: string;
   competingProducts?: string[];
   willingnessToPay?: WillingnessToPaySignal;
@@ -463,6 +625,8 @@ export interface RawExtractedPainPoint {
   problemCategory?: string | null;
   urgencySignals?: unknown;
   postSentiment?: string | null;
+  evidenceQuotes?: unknown;
+  counterEvidence?: unknown;
   targetUser?: string | null;
   competingProducts?: string[] | null;
   willingnessToPay?: WillingnessToPaySignal | string | null;
@@ -510,6 +674,7 @@ Core Principles:
 3. Multi-Language Intelligence: Detect the source thread's natural language and output 'originalLanguage' (2-letter ISO 639-1 code e.g., 'en', 'es', 'de', 'fr', 'pt', 'ja', 'zh', 'it', 'nl', 'ru'). ALWAYS translate and write the extracted title, body, featureRequested, targetUser, and summaries in fluent English.
 4. Calibrated Scoring (Full 1-10 Scale): Use the entire spectrum objectively. Assign 9 or 10 when unmistakable evidence is present (explicit budget quote, severe lost hours, broken mission-critical systems, or active churn from expensive incumbents).
 5. Exact Evidence Budgeting: Only populate budget if the author or commenter provides an explicit pricing/budget quote (e.g. "$50/month", "$2k budget", "paying $300/mo to Zapier").
+6. Quote or Downweight: Every pain point MUST include verbatim quotes from the thread in 'evidenceQuotes'. Never invent, merge, or paraphrase quotes. If any post text or comment disagrees or reports the opposite experience, record it in 'counterEvidence'. Do not skip dissenting comments.
 
 Scoring Rubric:
 - painIntensity (1-10):
@@ -542,6 +707,7 @@ Scoring Rubric:
   0.4-0.6 = Moderate evidence; clear struggle but limited context
   0.7-0.8 = High confidence; validated real-world workflow friction
   0.9-1.0 = Outstanding clarity; explicit recurring pain with rich context
+  Evidence caps: no verbatim supporting quote = 0.45 maximum; any counterEvidence quote = 0.6 maximum.
 
 Field Rules:
 - title: 4-10 words in English, concise, specific, non-promotional
@@ -560,6 +726,8 @@ Field Rules:
 - problemCategory: choose exactly one: "workflow" | "pricing" | "reliability" | "onboarding" | "integration" | "performance" | "support" | "other"
 - urgencySignals: object { "level": "acute" | "mild" | "none", "signals": string[] }. Use "acute" for immediate frustration/churn/lost revenue language, "mild" for annoyance or wishlist, "none" when there is no urgency.
 - postSentiment: choose exactly one: "negative" | "mixed" | "neutral" (overall tone of the post, independent of the pain point)
+- evidenceQuotes: array of 1-3 objects { "quote": string, "source": "post" | "comment" }. Each quote MUST be copied exactly word-for-word from the post title/body or a provided comment. If no verbatim quote supports the pain, use [] and keep confidenceScore at 0.45 or lower.
+- counterEvidence: array of objects { "quote": string, "source": "post" | "comment" } copied exactly word-for-word from the post or comments that disagree, dispute, or report the opposite experience. Check every comment. If non-empty, confidenceScore MUST NOT exceed 0.6. Use [] only when nothing pushes back.
 
 Return ONLY valid JSON matching:
 {
@@ -573,6 +741,10 @@ Return ONLY valid JSON matching:
       "featureRequested": "Automated webhook retry queue with instant Telegram/Slack failover alerts",
       "originalLanguage": "en",
       "confidenceScore": 0.95,
+      "evidenceQuotes": [
+        { "quote": "I would pay $50/month for something that just retries dropped webhooks.", "source": "comment" }
+      ],
+      "counterEvidence": [],
       "painIntensity": 9,
       "urgency": 9,
       "monetizationScore": 10,
@@ -606,6 +778,7 @@ Core Extraction Directives:
 4. Commercial Intent: Flag explicit budget quotes, subscription fatigue, or commercial purchase intent with high monetization scores.
 5. Calibrated 1-10 Scoring: Use the full 1-10 spectrum. Assign 9-10 when strong empirical evidence (budget quote, severe time loss, desperate active search) is present.
 6. Zero Fluff: Produce concise, actionable English titles and structured summaries.
+7. Quotes Every Time: Every pain point MUST include verbatim quotes from the thread in 'evidenceQuotes'. Never invent, merge, or paraphrase quotes. Scan every comment for disagreement and record it in 'counterEvidence'. Do not skip dissenting comments.
 
 Scoring Rubric:
 - painIntensity (1-10): 1-3 minor nuisance, 4-6 repeated friction, 7-8 severe bottleneck, 9-10 critical operational/revenue blocker (>5h/wk lost or manual hazard).
@@ -613,7 +786,7 @@ Scoring Rubric:
 - monetizationScore (1-10): 1-3 hobbyist/free, 4-6 indirect commercial context, 7-8 clear SaaS willingness to pay, 9-10 explicit quoted budget or high B2B revenue workflow.
 - marketMaturity (1-10): 1-3 greenfield/unmet, 4-6 emerging, 7-8 fragmented competition, 9-10 saturated with high switching resistance.
 - difficulty: weekend_project (1-2 days, simple CRUD/extension), side_project (1-2 weeks, 1-2 APIs), startup_mvp (1-3 months, full SaaS logic), vc_scale_moat (6+ months, regulatory/data moat).
-- confidenceScore (0.0-1.0): 0.0-0.3 speculative/ambiguous, 0.4-0.6 moderate evidence, 0.7-0.8 validated friction, 0.9-1.0 unequivocal high-fidelity pain with proof.
+- confidenceScore (0.0-1.0): 0.0-0.3 speculative/ambiguous, 0.4-0.6 moderate evidence, 0.7-0.8 validated friction, 0.9-1.0 unequivocal high-fidelity pain with proof. Evidence caps: no verbatim supporting quote = 0.45 maximum; any counterEvidence quote = 0.6 maximum.
 
 Field Specifications:
 - title: 4-10 words in English, specific, objective
@@ -630,6 +803,8 @@ Field Specifications:
 - problemCategory: "workflow" | "pricing" | "reliability" | "onboarding" | "integration" | "performance" | "support" | "other"
 - urgencySignals: { "level": "acute" | "mild" | "none", "signals": string[] } (acute = immediate frustration or forced action, mild = annoyance/wishlist)
 - postSentiment: "negative" | "mixed" | "neutral" (overall post sentiment, independent of pain extraction)
+- evidenceQuotes: array of 1-3 objects { "quote": string, "source": "post" | "comment" } copied exactly word-for-word from the post title/body or a provided comment. If no verbatim quote supports the pain, use [] and keep confidenceScore at 0.45 or lower.
+- counterEvidence: array of objects { "quote": string, "source": "post" | "comment" } copied exactly word-for-word from the post or comments that disagree, dispute, or report the opposite experience. Check every comment. If non-empty, confidenceScore MUST NOT exceed 0.6. Use [] only when nothing pushes back.
 
 Return JSON format strictly:
 {
@@ -643,6 +818,11 @@ Return JSON format strictly:
       "featureRequested": "Real-time bidirectional inventory webhook synchronization",
       "originalLanguage": "en",
       "confidenceScore": 0.94,
+      "evidenceQuotes": [
+        { "quote": "Paying $200/mo to our current sync tool and it still drops quantities weekly.", "source": "post" },
+        { "quote": "We lose a full day every month fixing stock counts by hand.", "source": "comment" }
+      ],
+      "counterEvidence": [],
       "painIntensity": 9,
       "urgency": 9,
       "monetizationScore": 10,
@@ -1028,6 +1208,7 @@ ${customPatternsSection ? `${customPatternsSection}\n\n` : ""}Instructions:
     ) as RawExtractedPainPoint[];
 
     const rawResponsePreview = rawContent.slice(0, 10000);
+    const sourceText = buildExtractionSourceText(post);
 
     return rawPainPoints
       .map((pp: RawExtractedPainPoint) => {
@@ -1087,15 +1268,25 @@ ${customPatternsSection ? `${customPatternsSection}\n\n` : ""}Instructions:
           problemCategory: rawProblemCategory,
           urgencySignals: rawUrgencySignals,
           postSentiment: rawPostSentiment,
+          evidenceQuotes: rawEvidenceQuotes,
+          counterEvidence: rawCounterEvidence,
           ...ppRest
         } = pp;
         const problemCategory = normalizeProblemCategory(rawProblemCategory);
         const urgencySignals = normalizeUrgencySignals(rawUrgencySignals);
         const postSentiment = normalizePostSentiment(rawPostSentiment);
+        const evidence = resolveEvidenceForPost({
+          rawEvidenceQuotes,
+          rawCounterEvidence,
+          sourceText,
+          modelConfidence: confidenceScore,
+        });
 
         return {
           ...ppRest,
-          confidenceScore,
+          confidenceScore: evidence.confidenceScore,
+          evidenceQuotes: evidence.evidenceQuotes,
+          counterEvidence: evidence.counterEvidence,
           targetUser,
           competingProducts,
           willingnessToPay,
@@ -1197,6 +1388,7 @@ Your job is to identify concrete user pain points for each provided thread acros
 Scoring & schema rules:
 - Extract up to 1 critical pain point per thread.
 - Calibration: Use the full 1-10 rating scale. When strong evidence is present (explicit budget quotes, severe hours lost, desperate search for alternatives), assign 9 or 10.
+- Evidence quotes: each pain point MUST include evidenceQuotes copied word-for-word from that thread (post title/body or comments), and counterEvidence copied word-for-word from any post text or comment that disagrees or reports the opposite experience. Never invent, merge, or paraphrase quotes. No verbatim supporting quote caps confidenceScore at 0.45; any counterEvidence caps it at 0.6.
 - Multi-language intelligence: detect originalLanguage (2-letter ISO 639-1 code e.g. "en", "es", "de", "fr", "pt", "ja", "zh") and ALWAYS write all fields (title, body, featureRequested, targetUser) in English.
 - Return JSON strictly formatted with an "extractions" array containing objects with:
   "threadIndex": number (0-based matching input order),
@@ -1219,6 +1411,8 @@ Fields for each pain point:
 - problemCategory: "workflow" | "pricing" | "reliability" | "onboarding" | "integration" | "performance" | "support" | "other"
 - urgencySignals: { "level": "acute" | "mild" | "none", "signals": string[] }
 - postSentiment: "negative" | "mixed" | "neutral" (overall post tone, independent of pain extraction)
+- evidenceQuotes: array of 1-3 objects { quote, source: "post" | "comment" } copied word-for-word from this thread that justify the pain and the confidence score
+- counterEvidence: array of objects { quote, source: "post" | "comment" } copied word-for-word from this thread that disagree or contradict the pain; [] when none
 - difficulty: "weekend_project" | "side_project" | "startup_mvp" | "vc_scale_moat"
 - triedSolutions: string[]
 - budget: array of { quote, amountMinUsd, amountMaxUsd, cadence, annualizedMidpointUsd, source }
@@ -1238,6 +1432,10 @@ Return JSON only:
           "featureRequested": "Real-time webhook sync to warehouse",
           "originalLanguage": "en",
           "confidenceScore": 0.92,
+          "evidenceQuotes": [
+            { "quote": "Paying $300/mo and still having sync errors.", "source": "post" }
+          ],
+          "counterEvidence": [],
           "painIntensity": 9,
           "urgency": 9,
           "monetizationScore": 10,
@@ -1431,10 +1629,16 @@ ${topComments || "  (no comments)"}`;
           typeof pp.confidenceScore === "number" && !isNaN(pp.confidenceScore)
             ? pp.confidenceScore
             : 0.7;
-        const confidenceScore = Number(
+        const modelConfidence = Number(
           Math.max(0, Math.min(1, rawConf)).toFixed(2),
         );
-        if (confidenceScore < MIN_AI_CONFIDENCE_SCORE) continue;
+        const evidence = resolveEvidenceForPost({
+          rawEvidenceQuotes: pp.evidenceQuotes,
+          rawCounterEvidence: pp.counterEvidence,
+          sourceText: buildExtractionSourceText(post),
+          modelConfidence,
+        });
+        if (evidence.confidenceScore < MIN_AI_CONFIDENCE_SCORE) continue;
 
         const targetUser =
           typeof pp.targetUser === "string" && pp.targetUser.trim().length > 0
@@ -1489,7 +1693,9 @@ ${topComments || "  (no comments)"}`;
           urgency: pp.urgency || 5,
           monetizationScore: pp.monetizationScore || 5,
           marketMaturity: pp.marketMaturity || 5,
-          confidenceScore,
+          confidenceScore: evidence.confidenceScore,
+          evidenceQuotes: evidence.evidenceQuotes,
+          counterEvidence: evidence.counterEvidence,
           ...(problemCategory ? { problemCategory } : {}),
           ...(urgencySignals ? { urgencySignals } : {}),
           ...(postSentiment ? { postSentiment } : {}),
@@ -1682,6 +1888,14 @@ function extractPainPointsLocally(post: PostWithComments): PainPointData[] {
       : /\b(but|however|although|mixed|sometimes)\b/.test(lower)
         ? "mixed"
         : "negative";
+  const supportQuote = (post.selftext?.trim() || post.title || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 280);
+  const evidenceQuotes: GroundedEvidenceQuote[] =
+    supportQuote.length >= MIN_QUOTE_LENGTH
+      ? [{ quote: supportQuote, source: "post", verified: true }]
+      : [];
 
   return [
     {
@@ -1693,6 +1907,8 @@ function extractPainPointsLocally(post: PostWithComments): PainPointData[] {
       featureRequested: "Automated workflow tool to solve this bottleneck",
       originalLanguage: detectedLang,
       confidenceScore,
+      evidenceQuotes,
+      counterEvidence: [],
       problemCategory,
       urgencySignals,
       postSentiment,
