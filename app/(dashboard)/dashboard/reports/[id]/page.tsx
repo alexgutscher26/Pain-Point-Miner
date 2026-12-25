@@ -39,6 +39,11 @@ import type {
 import { MetricTooltip } from "@/components/ui/metric-tooltip";
 import { buildAgentPrompt, buildAgentPromptDetails } from "@/lib/agent-prompt";
 import {
+  formatBudgetSignalAmount,
+  partitionBudgetSignals,
+  pickPrimaryBudgetSignal,
+} from "@/lib/budget-signals";
+import {
   buildReportCsv,
   buildReportExportFilename,
   buildReportJson,
@@ -97,11 +102,15 @@ interface PainPoint {
     cadence: "one_time" | "monthly" | "annual" | "unknown";
     annualizedMidpointUsd: number | null;
     source: "post" | "comment";
+    kind?: "actual_spend" | "hypothetical_budget";
   }>;
+  actualSpendSignalCount?: number;
+  hypotheticalBudgetSignalCount?: number;
   hasWillingnessToPay?: boolean;
   budgetSignalSummary?: string | null;
   cluster?: {
     id: string;
+    sourceCount?: number;
     estimatedTamUsdAnnual: number | null;
     budgetSignalCount: number;
     competitorIntel?: CompetitorIntel[];
@@ -377,11 +386,11 @@ function deriveDemand(pain: PainPoint): string {
 }
 
 function derivePricing(pain: PainPoint): string {
-  if (pain.budgetSignals && pain.budgetSignals.length > 0) {
-    const s = pain.budgetSignals[0];
-    if (s.amountMinUsd && s.amountMaxUsd)
-      return `$${s.amountMinUsd}-$${s.amountMaxUsd}/mo`;
-    if (s.amountMinUsd) return `$${s.amountMinUsd}/mo`;
+  // Prefer what buyers already pay over hypothetical willingness to pay.
+  const signal = pickPrimaryBudgetSignal(pain.budgetSignals);
+  if (signal) {
+    const amount = formatBudgetSignalAmount(signal);
+    if (amount) return amount;
   }
   const mon = pain.monetization || 5;
   if (mon >= 8) return "$49-$149/mo";
@@ -892,6 +901,25 @@ export default function ReportDetailPage() {
   const mentionCount = currentPain ? Math.max(1, currentPain.mentions || 1) : 1;
   const demandUnit =
     mentionCount >= 100 ? "thread signals" : "verified mentions";
+  const budgetPartition = partitionBudgetSignals(
+    currentPain?.budgetSignals ?? [],
+  );
+  const budgetSignalGroups = [
+    {
+      key: "actual",
+      title: "Actual spending",
+      description: "Counted in the annual spend estimate.",
+      isActual: true,
+      signals: budgetPartition.actualSpend,
+    },
+    {
+      key: "hypothetical",
+      title: "Hypothetical budgets",
+      description: "Stated willingness to pay. Not counted in TAM.",
+      isActual: false,
+      signals: budgetPartition.hypothetical,
+    },
+  ].filter((group) => group.signals.length > 0);
 
   const agentPromptInput = agentModalOpen ? getAgentPromptInput() : null;
   const agentPromptDetails = agentPromptInput
@@ -1806,28 +1834,54 @@ export default function ReportDetailPage() {
                         <h3 className="font-display mt-3 text-2xl leading-[1.2] font-medium text-neutral-900 sm:text-3xl">
                           Willingness to pay signals
                         </h3>
-                        <div className="mt-6 space-y-4">
-                          {currentPain.budgetSignals.map((signal, sIdx) => (
-                            <article
-                              key={sIdx}
-                              className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs"
-                            >
-                              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3.5">
-                                <span className="text-xs font-medium text-neutral-900 capitalize">
-                                  {signal.source} signal
+                        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-neutral-500">
+                          Actual spending is money people already pay, or a
+                          budget they have committed. Hypothetical budgets are
+                          what people say they would pay. Hypothetical budgets
+                          do not count toward the market estimate.
+                        </p>
+                        <div className="mt-6 space-y-8">
+                          {budgetSignalGroups.map((group) => (
+                            <div key={group.key}>
+                              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                <h4 className="text-sm font-medium text-neutral-900">
+                                  {group.title} ({group.signals.length})
+                                </h4>
+                                <span className="text-xs text-neutral-500">
+                                  {group.description}
                                 </span>
-                                {signal.annualizedMidpointUsd ? (
-                                  <span className="rounded-md bg-[#e8f5ec] px-2 py-1 font-mono text-[11px] font-medium whitespace-nowrap text-[#1c6e30]">
-                                    $
-                                    {signal.annualizedMidpointUsd.toLocaleString()}{" "}
-                                    annualized value
-                                  </span>
-                                ) : null}
                               </div>
-                              <p className="text-sm leading-relaxed text-neutral-600 sm:text-[15px]">
-                                &ldquo;{signal.quote}&rdquo;
-                              </p>
-                            </article>
+                              <div className="mt-3 space-y-4">
+                                {group.signals.map((signal, sIdx) => (
+                                  <article
+                                    key={sIdx}
+                                    className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs"
+                                  >
+                                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3.5">
+                                      <span className="text-xs font-medium text-neutral-900 capitalize">
+                                        {signal.source} signal
+                                      </span>
+                                      {group.isActual ? (
+                                        signal.annualizedMidpointUsd ? (
+                                          <span className="rounded-md bg-[#e8f5ec] px-2 py-1 font-mono text-[11px] font-medium whitespace-nowrap text-[#1c6e30]">
+                                            $
+                                            {signal.annualizedMidpointUsd.toLocaleString()}{" "}
+                                            annualized value
+                                          </span>
+                                        ) : null
+                                      ) : (
+                                        <span className="rounded-md bg-neutral-100 px-2 py-1 font-mono text-[11px] font-medium whitespace-nowrap text-neutral-600">
+                                          Not counted in TAM
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="text-sm leading-relaxed text-neutral-600 sm:text-[15px]">
+                                      &ldquo;{signal.quote}&rdquo;
+                                    </p>
+                                  </article>
+                                ))}
+                              </div>
+                            </div>
                           ))}
                         </div>
                       </section>

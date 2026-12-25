@@ -4,8 +4,9 @@ import { painPoint, painPointCluster } from "@/lib/db/schema";
 import { embedPainPoint } from "@/lib/embeddings";
 import {
   aggregateBudgetSignals,
-  normalizeBudgetSignals,
+  collectBudgetSignalsByAuthor,
 } from "@/lib/budget-signals";
+import { countDistinctComplaintAuthors } from "@/lib/author-dedupe";
 import { aggregateCompetitorIntel } from "@/lib/competitor-intel";
 import { num } from "@/lib/env";
 
@@ -164,14 +165,18 @@ export async function refreshClusterRollups(clusterId: string) {
     where: eq(painPoint.clusterId, clusterId),
     columns: {
       id: true,
+      author: true,
+      redditPostId: true,
+      postUrl: true,
       budget: true,
       triedSolutions: true,
     },
   });
 
-  const budgetSignals = clusterPoints.flatMap((point) =>
-    normalizeBudgetSignals(point.budget),
-  );
+  // Repeated complaints from one author count once as a source and as budget
+  // evidence. Only actual spending contributes to the annual spend estimate.
+  const sourceCount = countDistinctComplaintAuthors(clusterPoints);
+  const budgetSignals = collectBudgetSignalsByAuthor(clusterPoints);
   const { budgetSignalCount, estimatedTamUsdAnnual } =
     aggregateBudgetSignals(budgetSignals);
 
@@ -183,7 +188,8 @@ export async function refreshClusterRollups(clusterId: string) {
   await db
     .update(painPointCluster)
     .set({
-      sourceCount: clusterPoints.length,
+      sourceCount,
+      memberCount: clusterPoints.length,
       budgetSignalCount,
       estimatedTamUsdAnnual,
       competitorIntel,

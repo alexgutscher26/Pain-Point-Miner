@@ -194,6 +194,55 @@ describe("buildAgentPromptInputFromReport", () => {
     expect(input.pain.difficulty).toBe("startup_mvp");
   });
 
+  it("prices from actual spending before hypothetical budgets", () => {
+    const input = buildAgentPromptInputFromReport(
+      makeReport(),
+      makePainPoint({
+        budgetSignals: [
+          {
+            quote: "I would pay $100-$200/mo for this",
+            amountMinUsd: 100,
+            amountMaxUsd: 200,
+            cadence: "monthly",
+            annualizedMidpointUsd: 1800,
+            source: "comment",
+            kind: "hypothetical_budget",
+          },
+          {
+            quote: "We pay $40/mo for a spreadsheet tool",
+            amountMinUsd: 40,
+            amountMaxUsd: 40,
+            cadence: "monthly",
+            annualizedMidpointUsd: 480,
+            source: "post",
+            kind: "actual_spend",
+          },
+        ],
+      }),
+    );
+
+    expect(input.pricing).toBe("$40/mo");
+  });
+
+  it("classifies legacy budget signals during normalization", () => {
+    const normalized = normalizeAgentPainPoint(
+      makePainPoint({
+        budgetSignals: [
+          {
+            quote: "I would pay $100-$200/mo for this",
+            amountMinUsd: 100,
+            amountMaxUsd: 200,
+            cadence: "monthly",
+            annualizedMidpointUsd: 1800,
+            source: "comment",
+          },
+        ],
+      }),
+    );
+
+    expect(normalized.budgetSignals?.[0].kind).toBe("hypothetical_budget");
+  });
+
   it("normalizes missing or invalid optional fields", () => {
     const normalized = normalizeAgentPainPoint(
       makePainPoint({

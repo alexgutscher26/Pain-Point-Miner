@@ -1,3 +1,5 @@
+import { resolveBudgetSignalKind } from "./budget-signals";
+
 export interface ReportExportBudgetSignal {
   quote: string;
   amountMinUsd?: number | null;
@@ -5,6 +7,7 @@ export interface ReportExportBudgetSignal {
   cadence?: string | null;
   annualizedMidpointUsd?: number | null;
   source?: string | null;
+  kind?: string | null;
 }
 
 export interface ReportExportPainPoint {
@@ -76,6 +79,11 @@ function formatBudgetSignal(signal: ReportExportBudgetSignal): string {
   if (signal.source) {
     parts.push(`source: ${signal.source}`);
   }
+  parts.push(
+    resolveBudgetSignalKind(signal) === "actual_spend"
+      ? "actual spending"
+      : "hypothetical budget",
+  );
   return parts.filter(Boolean).join(" ");
 }
 

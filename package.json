@@ -11,6 +11,7 @@
     "test": "vitest run",
     "uptime:check": "node scripts/check-uptime.mjs",
     "db:snapshot": "node scripts/db-snapshot.mjs",
+    "clusters:refresh": "tsx scripts/backfill-cluster-rollups.ts",
     "write": "prettier . --write",
     "format": "prettier . --write",
     "format:check": "prettier . --check",

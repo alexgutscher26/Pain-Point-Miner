@@ -354,4 +354,73 @@ describe("extraction attaches grounded quotes and dissent", () => {
       },
     ]);
   });
+
+  it("separates actual spending from hypothetical budgets during extraction", async () => {
+    const extraction = {
+      painPoints: [
+        {
+          title: "Inventory Sync Drops Quantities",
+          body: "Merchants lose time reconciling stock counts.",
+          painIntensity: 8,
+          urgency: 7,
+          monetizationScore: 8,
+          marketMaturity: 6,
+          confidenceScore: 0.92,
+          evidenceQuotes: [
+            { quote: "it drops quantities weekly", source: "post" },
+          ],
+          counterEvidence: [],
+          sentiment: "frustrated",
+          difficulty: "side_project",
+          triedSolutions: [],
+          budget: [
+            {
+              quote:
+                "We pay $200/mo for a sync tool and it drops quantities weekly.",
+              source: "post",
+              kind: "hypothetical_budget",
+            },
+            {
+              quote: "I would pay $40/month for this.",
+              source: "comment",
+              kind: "actual_spend",
+            },
+          ],
+        },
+      ],
+    };
+
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          choices: [{ message: { content: JSON.stringify(extraction) } }],
+        }),
+    } as Response);
+
+    const result = await extractPainPoints(
+      post,
+      [],
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { stream: false },
+    );
+
+    expect(result).toHaveLength(1);
+    expect(result[0].budget).toMatchObject([
+      {
+        quote:
+          "We pay $200/mo for a sync tool and it drops quantities weekly.",
+        kind: "actual_spend",
+        annualizedMidpointUsd: 2400,
+      },
+      {
+        quote: "I would pay $40/month for this.",
+        kind: "hypothetical_budget",
+        annualizedMidpointUsd: 480,
+      },
+    ]);
+  });
 });

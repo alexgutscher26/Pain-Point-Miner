@@ -4,6 +4,11 @@ import {
   type AgentPromptInput,
   type AgentPromptPainPoint,
 } from "@/lib/agent-prompt";
+import {
+  formatBudgetSignalAmount,
+  normalizeBudgetSignals,
+  pickPrimaryBudgetSignal,
+} from "@/lib/budget-signals";
 
 type Difficulty = AgentPromptPainPoint["difficulty"];
 
@@ -186,11 +191,11 @@ function deriveCompetition(pain: AgentReportPainPoint): string {
 }
 
 function derivePricing(pain: AgentReportPainPoint): string {
-  if (pain.budgetSignals && pain.budgetSignals.length > 0) {
-    const signal = pain.budgetSignals[0];
-    if (signal.amountMinUsd && signal.amountMaxUsd)
-      return `$${signal.amountMinUsd}-$${signal.amountMaxUsd}/mo`;
-    if (signal.amountMinUsd) return `$${signal.amountMinUsd}/mo`;
+  // Prefer what buyers already pay over hypothetical willingness to pay.
+  const signal = pickPrimaryBudgetSignal(pain.budgetSignals);
+  if (signal) {
+    const amount = formatBudgetSignalAmount(signal);
+    if (amount) return amount;
   }
   const mon = pain.monetization || 5;
   if (mon >= 8) return "$49-$149/mo";
@@ -259,7 +264,7 @@ export function normalizeAgentPainPoint(
     evidenceQuotes: pain.evidenceQuotes ?? [],
     counterEvidence: pain.counterEvidence ?? [],
     difficulty,
-    budgetSignals: pain.budgetSignals ?? [],
+    budgetSignals: normalizeBudgetSignals(pain.budgetSignals ?? []),
     hasWillingnessToPay: Boolean(pain.hasWillingnessToPay),
     budgetSignalSummary: pain.budgetSignalSummary ?? null,
     cluster: pain.cluster

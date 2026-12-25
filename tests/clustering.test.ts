@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { clusterPainPoint, mergeDriftingClusters } from "@/lib/clustering";
+import {
+  clusterPainPoint,
+  mergeDriftingClusters,
+  refreshClusterRollups,
+} from "@/lib/clustering";
 
 const mockExecute = vi.fn();
 const mockFindFirst = vi.fn();
@@ -94,6 +98,76 @@ describe("clusterPainPoint", () => {
     await expect(
       clusterPainPoint("pain-invalid", "user-1", "workspace-1"),
     ).rejects.toThrow("Pain point pain-invalid not found");
+  });
+});
+
+describe("refreshClusterRollups", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("dedupes sources by author and counts only actual spending toward TAM", async () => {
+    mockFindMany.mockResolvedValue([
+      {
+        id: "pain-1",
+        author: "Alice",
+        redditPostId: "t1",
+        postUrl: "https://reddit.com/r/saas/1",
+        budget: [
+          {
+            quote: "I would pay $100/month for this",
+            amountMinUsd: 100,
+            amountMaxUsd: 100,
+            cadence: "monthly",
+            source: "post",
+          },
+        ],
+        triedSolutions: [],
+      },
+      {
+        id: "pain-2",
+        author: "u/alice",
+        redditPostId: "t2",
+        postUrl: "https://reddit.com/r/saas/2",
+        budget: [
+          {
+            quote: "I would pay $100/month for this",
+            amountMinUsd: 100,
+            amountMaxUsd: 100,
+            cadence: "monthly",
+            source: "post",
+          },
+        ],
+        triedSolutions: [],
+      },
+      {
+        id: "pain-3",
+        author: "bob",
+        redditPostId: "t3",
+        postUrl: "https://reddit.com/r/saas/3",
+        budget: [
+          {
+            quote: "We pay $200/mo to Zapier",
+            amountMinUsd: 200,
+            amountMaxUsd: 200,
+            cadence: "monthly",
+            source: "post",
+          },
+        ],
+        triedSolutions: [],
+      },
+    ]);
+
+    await refreshClusterRollups("cluster-1");
+
+    expect(mockSet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceCount: 2,
+        memberCount: 3,
+        budgetSignalCount: 2,
+        estimatedTamUsdAnnual: 2400,
+      }),
+    );
   });
 });
 

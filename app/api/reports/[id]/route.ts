@@ -19,9 +19,12 @@ import { toOpportunityScore, toValidationScore } from "@/lib/dashboard-metrics";
 import {
   hasWillingnessToPaySignals,
   normalizeBudgetSignals,
+  partitionBudgetSignals,
+  pickPrimaryBudgetSignal,
   summarizeBudgetSignal,
   type BudgetSignal,
 } from "@/lib/budget-signals";
+import { countDistinctComplaintAuthors } from "@/lib/author-dedupe";
 import { getPlanEntitlements } from "@/lib/plan-gating";
 import { resolveCurrentPlan, resolvePlanContext } from "@/lib/plan-resolver";
 import { getTimeWindowLabel, normalizeTimeWindow } from "@/lib/time-window";
@@ -277,6 +280,8 @@ interface DBPainPoint {
   id: string;
   title: string;
   body: string;
+  author?: string | null;
+  redditPostId?: string | null;
   postUrl: string | null;
   score: number;
   urgency: number;
@@ -294,6 +299,7 @@ interface DBPainPoint {
   counterEvidence?: unknown;
   painPointCluster?: {
     id: string;
+    sourceCount?: number;
     estimatedTamUsdAnnual: number | null;
     budgetSignalCount: number;
     competitorIntel?: any;
@@ -410,6 +416,7 @@ export async function GET(
             painPointCluster: {
               columns: {
                 id: true,
+                sourceCount: true,
                 estimatedTamUsdAnnual: true,
                 budgetSignalCount: true,
                 competitorIntel: true,
@@ -457,6 +464,7 @@ export async function GET(
                 painPointCluster: {
                   columns: {
                     id: true,
+                    sourceCount: true,
                     estimatedTamUsdAnnual: true,
                     budgetSignalCount: true,
                     competitorIntel: true,
@@ -596,6 +604,8 @@ export async function GET(
 
     const enrichedPainPoints = painPoints.map((point) => {
       const budgetSignals = normalizeBudgetSignals(point.budget);
+      const { actualSpend, hypothetical } =
+        partitionBudgetSignals(budgetSignals);
       const topCommentScores = (point.painPointComments ?? [])
         .map((comment) => comment.score ?? 0)
         .slice(0, 3);
@@ -618,6 +628,8 @@ export async function GET(
       return {
         ...point,
         budgetSignals,
+        actualSpendSignalCount: actualSpend.length,
+        hypotheticalBudgetSignalCount: hypothetical.length,
         hasWillingnessToPay: hasWillingnessToPaySignals(budgetSignals),
         upvoteSignal,
         userUpvotes,
@@ -641,10 +653,8 @@ export async function GET(
         : opportunityScore >= 50
           ? "Solid Opportunity"
           : "Niche Requirement";
-    const totalMentions = painPoints.reduce(
-      (sum, point) => sum + Math.max(1, point.mentionCount || 0),
-      0,
-    );
+    // Repeated complaints from the same author count once, not once per post.
+    const totalMentions = countDistinctComplaintAuthors(painPoints);
     const saasOpportunities: SaaSOpportunity[] = painPoints
       .map((pp) => {
         const weightedScore = Math.round(
@@ -758,7 +768,7 @@ export async function GET(
         {
           label: "Mentions",
           value: totalMentions.toString(),
-          sub: "Mention count insights",
+          sub: "Distinct complaint authors",
           icon: "Users",
           color: "text-emerald-500",
           bg: "bg-emerald-500/10",
@@ -796,6 +806,8 @@ export async function GET(
               subreddits: pp.subreddit ? [pp.subreddit] : [],
               sentiment: "Neutral",
               budgetSignals: [],
+              actualSpendSignalCount: 0,
+              hypotheticalBudgetSignalCount: 0,
               hasWillingnessToPay: false,
               budgetSignalSummary: "Locked",
               cluster: null,
@@ -831,6 +843,7 @@ export async function GET(
             pp.painPointComments ?? [],
           );
           const allEvidenceQuotes = [...evidenceQuotes, ...counterEvidence];
+          const primaryBudgetSignal = pickPrimaryBudgetSignal(pp.budgetSignals);
           return {
             userLanguage: buildUserLanguageReport({
               title: pp.title,
@@ -857,14 +870,16 @@ export async function GET(
             subreddits: [pp.subreddit],
             sentiment: pp.sentiment,
             budgetSignals: pp.budgetSignals,
+            actualSpendSignalCount: pp.actualSpendSignalCount,
+            hypotheticalBudgetSignalCount: pp.hypotheticalBudgetSignalCount,
             hasWillingnessToPay: pp.hasWillingnessToPay,
-            budgetSignalSummary:
-              pp.budgetSignals.length > 0
-                ? summarizeBudgetSignal(pp.budgetSignals[0])
-                : null,
+            budgetSignalSummary: primaryBudgetSignal
+              ? summarizeBudgetSignal(primaryBudgetSignal)
+              : null,
             cluster: pp.painPointCluster
               ? {
                   id: pp.painPointCluster.id,
+                  sourceCount: pp.painPointCluster.sourceCount ?? 0,
                   estimatedTamUsdAnnual:
                     pp.painPointCluster.estimatedTamUsdAnnual ?? null,
                   budgetSignalCount: pp.painPointCluster.budgetSignalCount ?? 0,

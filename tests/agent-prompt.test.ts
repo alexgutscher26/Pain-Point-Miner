@@ -157,6 +157,61 @@ describe("buildAgentPrompt", () => {
     expect(prompt).not.toContain("/mo one-time");
   });
 
+  it("separates actual spending from hypothetical budgets and excludes hypothetical from spend", () => {
+    const prompt = buildAgentPrompt(
+      baseInput({
+        pain: {
+          ...baseInput().pain,
+          budgetSignals: [
+            {
+              quote: "We pay $300/month for Zapier today.",
+              amountMinUsd: 300,
+              amountMaxUsd: 300,
+              cadence: "monthly",
+              annualizedMidpointUsd: 3600,
+              source: "post",
+              kind: "actual_spend",
+            },
+            {
+              quote: "I would pay $100/mo for this",
+              amountMinUsd: 100,
+              amountMaxUsd: 100,
+              cadence: "monthly",
+              annualizedMidpointUsd: 1200,
+              source: "comment",
+              kind: "hypothetical_budget",
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(prompt).toContain(
+      "Estimated annual spend (actual spending only; hypothetical budgets excluded):** $25,000,000",
+    );
+    expect(prompt).toContain(
+      "Actual spending and stated budgets (counted toward the annual spend estimate):",
+    );
+    expect(prompt).toContain(
+      "Hypothetical budgets (stated willingness to pay, not counted in TAM):",
+    );
+    expect(prompt.indexOf("We pay $300/month for Zapier today.")).toBeLessThan(
+      prompt.indexOf("I would pay $100/mo for this"),
+    );
+    expect(prompt).toContain("$300/mo (≈ $3,600/yr annualized)");
+  });
+
+  it("does not present hypothetical budgets as current spend", () => {
+    const prompt = buildAgentPrompt(baseInput());
+
+    expect(prompt).toContain(
+      "Actual spending and stated budgets: none captured. Do not treat hypothetical budgets as current spend.",
+    );
+    expect(prompt).toContain(
+      "Hypothetical budgets (stated willingness to pay, not counted in TAM):",
+    );
+  });
+
   it("handles minimal and edge-case input without broken placeholders", () => {
     const prompt = buildAgentPrompt(
       baseInput({

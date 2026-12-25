@@ -2,6 +2,7 @@ import type {
   ReportExportInput,
   ReportExportPainPoint,
 } from "@/lib/report-export";
+import { resolveBudgetSignalKind } from "./budget-signals";
 
 export const NOTION_API_VERSION = "2022-06-28";
 const NOTION_API_BASE = "https://api.notion.com/v1";
@@ -134,6 +135,11 @@ function formatBudgetSignal(
     parts.push(`~$${Math.round(signal.annualizedMidpointUsd)}/year`);
   }
   if (signal.source) parts.push(`source: ${signal.source}`);
+  parts.push(
+    resolveBudgetSignalKind(signal) === "actual_spend"
+      ? "actual spending"
+      : "hypothetical budget",
+  );
   return parts.filter(Boolean).join(" — ");
 }
 

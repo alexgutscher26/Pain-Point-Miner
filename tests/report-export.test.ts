@@ -58,6 +58,7 @@ describe("report export", () => {
     expect(lines[0]).toContain("Direct Thread URL");
     expect(lines[1]).toContain('"Missed calls, ""lost"" revenue"');
     expect(lines[1]).toContain("$150-$300");
+    expect(lines[1]).toContain("hypothetical budget");
     expect(lines[1]).toContain("ServiceTitan (4 mentions)");
     expect(lines[1]).toContain(
       "https://reddit.com/r/smallbusiness/comments/abc",

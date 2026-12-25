@@ -1,4 +1,5 @@
 import { buildIdeaBlueprint, type IdeaBlueprint } from "./idea-blueprint";
+import { partitionBudgetSignals, type BudgetKind } from "./budget-signals";
 
 export type AgentPromptBudgetSignal = {
   quote: string;
@@ -7,6 +8,7 @@ export type AgentPromptBudgetSignal = {
   cadence: "one_time" | "monthly" | "annual" | "unknown";
   annualizedMidpointUsd: number | null;
   source: "post" | "comment";
+  kind?: BudgetKind;
 };
 
 export type AgentPromptEvidenceQuote = {
@@ -223,37 +225,61 @@ function buildSourceThreadLines(pain: AgentPromptPainPoint): string[] {
   return links;
 }
 
+function formatBudgetSignalLine(signal: AgentPromptBudgetSignal): string {
+  const suffix =
+    signal.cadence === "monthly"
+      ? "/mo"
+      : signal.cadence === "annual"
+        ? "/yr"
+        : signal.cadence === "one_time"
+          ? " (one-time)"
+          : "";
+  let amountText = "amount not specified";
+  if (hasAmount(signal.amountMinUsd) && hasAmount(signal.amountMaxUsd)) {
+    amountText =
+      signal.amountMinUsd === signal.amountMaxUsd
+        ? `${formatUsd(signal.amountMinUsd)}${suffix}`
+        : `${formatUsd(signal.amountMinUsd)}–${formatUsd(signal.amountMaxUsd)}${suffix}`;
+  } else if (hasAmount(signal.amountMinUsd)) {
+    amountText = `${formatUsd(signal.amountMinUsd)}${suffix}`;
+  } else if (hasAmount(signal.amountMaxUsd)) {
+    amountText = `up to ${formatUsd(signal.amountMaxUsd)}${suffix}`;
+  }
+  const annual = hasAmount(signal.annualizedMidpointUsd)
+    ? ` (≈ ${formatUsd(signal.annualizedMidpointUsd)}/yr annualized)`
+    : "";
+  return `- ${dataSpan(signal.quote, 600)} — ${amountText}${annual}. Source: Reddit ${signal.source}.`;
+}
+
 function buildBudgetSignalLines(signals?: AgentPromptBudgetSignal[]): string[] {
   if (!signals || signals.length === 0) {
     return [
       "- No explicit budget quote was captured. Validate willingness to pay with 5–10 customer interviews before locking paid tiers.",
     ];
   }
-  return signals.slice(0, 5).map((signal) => {
-    const suffix =
-      signal.cadence === "monthly"
-        ? "/mo"
-        : signal.cadence === "annual"
-          ? "/yr"
-          : signal.cadence === "one_time"
-            ? " (one-time)"
-            : "";
-    let amountText = "amount not specified";
-    if (hasAmount(signal.amountMinUsd) && hasAmount(signal.amountMaxUsd)) {
-      amountText =
-        signal.amountMinUsd === signal.amountMaxUsd
-          ? `${formatUsd(signal.amountMinUsd)}${suffix}`
-          : `${formatUsd(signal.amountMinUsd)}–${formatUsd(signal.amountMaxUsd)}${suffix}`;
-    } else if (hasAmount(signal.amountMinUsd)) {
-      amountText = `${formatUsd(signal.amountMinUsd)}${suffix}`;
-    } else if (hasAmount(signal.amountMaxUsd)) {
-      amountText = `up to ${formatUsd(signal.amountMaxUsd)}${suffix}`;
-    }
-    const annual = hasAmount(signal.annualizedMidpointUsd)
-      ? ` (≈ ${formatUsd(signal.annualizedMidpointUsd)}/yr annualized)`
-      : "";
-    return `- ${dataSpan(signal.quote, 600)} — ${amountText}${annual}. Source: Reddit ${signal.source}.`;
-  });
+
+  const { actualSpend, hypothetical } = partitionBudgetSignals(signals);
+  const lines: string[] = [];
+
+  if (actualSpend.length > 0) {
+    lines.push(
+      "Actual spending and stated budgets (counted toward the annual spend estimate):",
+      ...actualSpend.slice(0, 5).map(formatBudgetSignalLine),
+    );
+  } else {
+    lines.push(
+      "Actual spending and stated budgets: none captured. Do not treat hypothetical budgets as current spend.",
+    );
+  }
+
+  if (hypothetical.length > 0) {
+    lines.push(
+      "Hypothetical budgets (stated willingness to pay, not counted in TAM):",
+      ...hypothetical.slice(0, 5).map(formatBudgetSignalLine),
+    );
+  }
+
+  return lines;
 }
 
 function buildCompetitorLines(
@@ -476,8 +502,8 @@ function renderAgentPrompt(
   const whyNowLines = buildWhyNowLines(input.whyNow);
   const tam = pain.cluster?.estimatedTamUsdAnnual;
   const tamLine = hasAmount(tam)
-    ? `${formatUsd(tam)} estimated annual TAM`
-    : "not quantified";
+    ? formatUsd(tam)
+    : "not quantified (no actual spend signals)";
   const reportTitle = clean(input.reportTitle) || input.ideaTitle;
   const reportCategory = clean(input.reportCategory) || "General SaaS";
   const reportMeta = [
@@ -526,7 +552,7 @@ function renderAgentPrompt(
 - **Pricing anchor:** ${input.pricing} (self-serve subscription, monthly and annual options)
 - **Year-1 revenue target:** ${input.year1ARR}
 - **Revenue ceiling:** ${input.revenueCeiling}
-- **Estimated TAM:** ${tamLine}
+- **Estimated annual spend (actual spending only; hypothetical budgets excluded):** ${tamLine}
 - **Difficulty:** ${input.difficultyLabel} (${difficultyLabels[pain.difficulty]})
 - **Validation score:** ${input.validationScore}/10
 - **Demand and signal scores:** ${mentionCount} ${mentionLabel} across ${subredditList}; pain intensity ${pain.intensity}/10; willingness to pay ${pain.monetization}/10; market maturity ${pain.maturity}/10; urgency: ${urgencyLabel}; sentiment: ${clean(pain.sentiment) || "neutral"}.

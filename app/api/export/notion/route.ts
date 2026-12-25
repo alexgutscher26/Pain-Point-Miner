@@ -5,6 +5,7 @@ import { requireApiContext } from "@/lib/api-auth";
 import {
   hasWillingnessToPaySignals,
   normalizeBudgetSignals,
+  pickPrimaryBudgetSignal,
   summarizeBudgetSignal,
 } from "@/lib/budget-signals";
 import { db } from "@/lib/db";
@@ -56,6 +57,7 @@ type ExportPainPointRecord = ScraperForExport["painPoints"][number];
 
 function toExportPainPoint(point: ExportPainPointRecord) {
   const budgetSignals = normalizeBudgetSignals(point.budget);
+  const summarySignal = pickPrimaryBudgetSignal(budgetSignals);
   const commentScores = (point.painPointComments ?? [])
     .map((comment) => comment.score ?? 0)
     .slice(0, 3);
@@ -105,10 +107,11 @@ function toExportPainPoint(point: ExportPainPointRecord) {
       cadence: signal.cadence,
       annualizedMidpointUsd: signal.annualizedMidpointUsd,
       source: signal.source,
+      kind: signal.kind,
     })),
     hasWillingnessToPay: hasWillingnessToPaySignals(budgetSignals),
-    budgetSignalSummary: budgetSignals[0]
-      ? summarizeBudgetSignal(budgetSignals[0])
+    budgetSignalSummary: summarySignal
+      ? summarizeBudgetSignal(summarySignal)
       : null,
     difficulty: point.difficulty,
     postUrl: point.postUrl,

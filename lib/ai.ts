@@ -2,6 +2,7 @@ import {
   normalizeBudgetSignals,
   type BudgetSignal,
   type BudgetCadence,
+  type BudgetKind,
 } from "@/lib/budget-signals";
 import type { MiningDepth } from "@/lib/mining-presets";
 import { str } from "@/lib/env";
@@ -444,7 +445,7 @@ export const COUNTER_EVIDENCE_CONFIDENCE_CAP = 0.6;
 const MIN_QUOTE_LENGTH = 8;
 
 /** Bump when prompt evidence rules change so cached extractions are refreshed. */
-export const EXTRACTION_PROMPT_REVISION = "evidence-v1";
+export const EXTRACTION_PROMPT_REVISION = "evidence-v2";
 
 function normalizeForGrounding(text: string): string {
   return text
@@ -640,6 +641,7 @@ export interface RawExtractedPainPoint {
         cadence?: BudgetCadence;
         annualizedMidpointUsd?: number | null;
         source?: "post" | "comment";
+        kind?: BudgetKind | string | null;
       }>
     | string;
   switchingCosts?: string;
@@ -673,7 +675,7 @@ Core Principles:
 2. Signal Greedy: Extract emerging friction even if niche. If a user describes a manual spreadsheet workaround, broken integration, or missing tool, treat it as a high-potential SaaS opportunity.
 3. Multi-Language Intelligence: Detect the source thread's natural language and output 'originalLanguage' (2-letter ISO 639-1 code e.g., 'en', 'es', 'de', 'fr', 'pt', 'ja', 'zh', 'it', 'nl', 'ru'). ALWAYS translate and write the extracted title, body, featureRequested, targetUser, and summaries in fluent English.
 4. Calibrated Scoring (Full 1-10 Scale): Use the entire spectrum objectively. Assign 9 or 10 when unmistakable evidence is present (explicit budget quote, severe lost hours, broken mission-critical systems, or active churn from expensive incumbents).
-5. Exact Evidence Budgeting: Only populate budget if the author or commenter provides an explicit pricing/budget quote (e.g. "$50/month", "$2k budget", "paying $300/mo to Zapier").
+5. Exact Evidence Budgeting: Only populate budget if the author or commenter provides an explicit pricing, spending, or budget quote (e.g. "$50/month", "$2k budget", "paying $300/mo to Zapier"). Separate actual spending from hypothetical budgets. Set budget[].kind to "actual_spend" when the quote describes money already being spent or a committed budget (paying, spending, subscription cost, "our budget is"). Set budget[].kind to "hypothetical_budget" when the quote describes what someone would pay ("I would pay", "willing to pay", "could pay"). Never mark hypothetical willingness to pay as actual spending.
 6. Quote or Downweight: Every pain point MUST include verbatim quotes from the thread in 'evidenceQuotes'. Never invent, merge, or paraphrase quotes. If any post text or comment disagrees or reports the opposite experience, record it in 'counterEvidence'. Do not skip dissenting comments.
 
 Scoring Rubric:
@@ -716,10 +718,11 @@ Field Rules:
 - competingProducts: array of tool/competitor names or []
 - willingnessToPay: choose exactly one: "free_only" | "paid_signal" | "explicit_budget" | "unknown"
 - featureRequested: specific capability/feature requested in English or ""
-- budget: [] unless explicit pricing quotes are stated
+- budget: [] unless explicit pricing, spending, or budget quotes are stated
 - budget[].quote: exact quotation text from post or comment
 - budget[].source: "post" or "comment"
 - budget[].cadence: "one_time" | "monthly" | "annual" | "unknown"
+- budget[].kind: "actual_spend" (already paying, current subscription, or stated budget) or "hypothetical_budget" ("would pay", "willing to pay")
 - switchingCosts: context string if vendor lock-in or migration pain is mentioned, otherwise ""
 - triedSolutions: string[] of past tools, manual scripts, or workarounds attempted
 - sentiment: choose exactly one: "frustrated" | "curious" | "desperate" | "neutral" | "angry"
@@ -756,7 +759,8 @@ Return ONLY valid JSON matching:
           "amountMaxUsd": 50,
           "cadence": "monthly",
           "annualizedMidpointUsd": 600,
-          "source": "comment"
+          "source": "comment",
+          "kind": "hypothetical_budget"
         }
       ],
       "switchingCosts": "Existing Zapier zaps must be redirected to webhook endpoint",
@@ -775,7 +779,7 @@ Core Extraction Directives:
 1. Root-Cause Precision: Drill through surface venting to the root technical, operational, or financial friction.
 2. Multi-Language Intelligence: Detect the source language, set 'originalLanguage' as a 2-letter ISO code (e.g., 'en', 'es', 'de', 'fr', 'pt', 'ja', 'zh'), and write all output fields in English.
 3. Market & Persona Identification: Isolate the exact role experiencing this pain and all incumbent tools or manual workarounds mentioned.
-4. Commercial Intent: Flag explicit budget quotes, subscription fatigue, or commercial purchase intent with high monetization scores.
+4. Commercial Intent: Flag explicit spending and budget quotes, subscription fatigue, or commercial purchase intent with high monetization scores. Keep actual spending separate from hypothetical budgets: current subscriptions, bills, and stated budgets are actual spending; "would pay" or "willing to pay" is hypothetical.
 5. Calibrated 1-10 Scoring: Use the full 1-10 spectrum. Assign 9-10 when strong empirical evidence (budget quote, severe time loss, desperate active search) is present.
 6. Zero Fluff: Produce concise, actionable English titles and structured summaries.
 7. Quotes Every Time: Every pain point MUST include verbatim quotes from the thread in 'evidenceQuotes'. Never invent, merge, or paraphrase quotes. Scan every comment for disagreement and record it in 'counterEvidence'. Do not skip dissenting comments.
@@ -796,7 +800,7 @@ Field Specifications:
 - willingnessToPay: "free_only" | "paid_signal" | "explicit_budget" | "unknown"
 - featureRequested: specific requested capability in English or ""
 - originalLanguage: 2-letter ISO code of source text (e.g. "en", "es", "de", "fr", "pt")
-- budget: [] unless explicit pricing quotes are present (quote, amountMinUsd, amountMaxUsd, cadence, annualizedMidpointUsd, source)
+- budget: [] unless explicit pricing, spending, or budget quotes are present (quote, amountMinUsd, amountMaxUsd, cadence, annualizedMidpointUsd, source, kind). kind is "actual_spend" for current or committed spending and "hypothetical_budget" for what someone would pay. Never mark hypothetical budgets as actual spending.
 - switchingCosts: string context if migration or legacy lock-in is mentioned
 - triedSolutions: string[] of past attempts or workarounds
 - sentiment: "frustrated" | "curious" | "desperate" | "neutral" | "angry"
@@ -834,7 +838,8 @@ Return JSON format strictly:
           "amountMaxUsd": 200,
           "cadence": "monthly",
           "annualizedMidpointUsd": 2400,
-          "source": "post"
+          "source": "post",
+          "kind": "actual_spend"
         }
       ],
       "switchingCosts": "SKU catalog mapping and barcode data must be transferred",
@@ -1415,7 +1420,7 @@ Fields for each pain point:
 - counterEvidence: array of objects { quote, source: "post" | "comment" } copied word-for-word from this thread that disagree or contradict the pain; [] when none
 - difficulty: "weekend_project" | "side_project" | "startup_mvp" | "vc_scale_moat"
 - triedSolutions: string[]
-- budget: array of { quote, amountMinUsd, amountMaxUsd, cadence, annualizedMidpointUsd, source }
+- budget: array of { quote, amountMinUsd, amountMaxUsd, cadence, annualizedMidpointUsd, source, kind }. kind is "actual_spend" for current or committed spending (paying now, subscriptions, stated budgets) and "hypothetical_budget" for what someone would pay ("I would pay", "willing to pay"). Never count hypothetical budgets as actual spending.
 
 Return JSON only:
 {
@@ -1450,7 +1455,8 @@ Return JSON only:
               "amountMaxUsd": 300,
               "cadence": "monthly",
               "annualizedMidpointUsd": 3600,
-              "source": "post"
+              "source": "post",
+              "kind": "actual_spend"
             }
           ]
         }
